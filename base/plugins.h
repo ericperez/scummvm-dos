@@ -336,6 +336,10 @@ public:
 	virtual void loadDetectionPlugin() {}
 	virtual void unloadDetectionPlugin() {}
 
+	virtual bool isAllDetectionLoaded() const {
+		return false;
+	}
+
 	// Functions used only by the cached PluginManager
 	virtual void loadAllPlugins();
 	virtual void loadAllPluginsOfType(PluginType type);
@@ -371,6 +375,9 @@ public:
 #ifndef DETECTION_STATIC
 	void loadDetectionPlugin() override;
 	void unloadDetectionPlugin() override;
+	bool isAllDetectionLoaded() const override {
+		return _isDetectionLoaded;
+	}
 #endif
 
 	void loadAllPlugins() override {} 	// we don't allow these

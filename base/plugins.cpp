@@ -649,6 +649,8 @@ QualifiedGameList EngineManager::findGamesMatching(const Common::String &engineI
 				results.push_back(QualifiedGameDescriptor(engine.getName(), pluginResult));
 			}
 		}
+	} else if (PluginMan.isAllDetectionLoaded()) {
+		results = findGameInLoadedPlugins(gameId);
 	} else {
 		// This is a slow path, we have to scan the list of plugins
 		PluginMan.loadFirstPlugin();
