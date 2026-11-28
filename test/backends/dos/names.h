@@ -5,7 +5,7 @@
 /**
  * Names on the DOS port: the 8.3 name DOS gives a file (without a long file name driver an engine's
  * translations.dat is TRANSLAT.DAT, and the program has to look for that), and the language that goes
- * with a CONFIG.SYS country. See dos-names.h.
+ * with a CONFIG.SYS country, and the names screenshots are saved under. See dos-names.h.
  */
 class DosNamesTestSuite : public CxxTest::TestSuite {
 public:
@@ -81,6 +81,38 @@ public:
 				TS_ASSERT(s.size() - dot - 1 <= 3);
 			}
 		}
+	}
+
+	void test_screenshot_names_with_long_names_are_the_sdl_backends_own() {
+		TS_ASSERT_EQUALS(dosScreenshotName("monkey2", 0, "png", true), "scummvm-monkey2-00000.png");
+		TS_ASSERT_EQUALS(dosScreenshotName("monkey2", 42, "bmp", true), "scummvm-monkey2-00042.bmp");
+		TS_ASSERT_EQUALS(dosScreenshotName("", 7, "png", true), "scummvm-00007.png");    // the launcher
+		TS_ASSERT_EQUALS(dosScreenshotName("monkey2", 99999, "png", true), "scummvm-monkey2-99999.png");
+	}
+
+	void test_screenshot_names_without_long_names_fit_83() {
+		TS_ASSERT_EQUALS(dosScreenshotName("monkey2", 0, "png", false), "SCUM0000.PNG");
+		TS_ASSERT_EQUALS(dosScreenshotName("monkey2", 9999, "bmp", false), "SCUM9999.BMP");
+		TS_ASSERT_EQUALS(dosScreenshotName("", 12, "png", false), "SCUM0012.PNG");
+		TS_ASSERT(dosNameFits83(dosScreenshotName("a-very-long-target-name", 1234, "png", false)));
+	}
+
+	void test_screenshot_names_without_long_names_differ_after_dos_cuts_them() {
+		// With long names, DOS without a long file name driver would cut them all to the same name
+		TS_ASSERT_EQUALS(dosShortName(dosScreenshotName("monkey2", 0, "png", true)),
+		                 dosShortName(dosScreenshotName("monkey2", 1, "png", true)));
+		// The 8.3 ones are left as they are, one for each number
+		for (uint number = 0; number < 10000; number += 101) {
+			const Common::String shortName = dosScreenshotName("monkey2", number, "png", false);
+			TS_ASSERT_EQUALS(dosShortName(shortName), shortName);
+			TS_ASSERT(shortName != dosScreenshotName("monkey2", number + 1, "png", false));
+		}
+	}
+
+	void test_screenshot_names_run_out_so_the_search_ends() {
+		TS_ASSERT(dosScreenshotName("monkey2", 10000, "png", false).empty());
+		TS_ASSERT(dosScreenshotName("monkey2", 100000, "png", true).empty());
+		TS_ASSERT(!dosScreenshotName("monkey2", 9999, "png", false).empty());
 	}
 
 	void test_countries_and_their_languages() {

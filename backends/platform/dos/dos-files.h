@@ -42,6 +42,17 @@ class DefaultSaveFileManager;
  */
 DefaultSaveFileManager *dosCreateSaveFileManager();
 
+/**
+ * The name of a screenshot: the SDL backends' own with a long file name driver, an 8.3 one without
+ * (dosScreenshotName in dos-names.h).
+ *
+ * @param target            the running target, or empty in the launcher
+ * @param screenshotNumber  the number of the screenshot, from 0
+ * @param extension         the file type, without the dot ("png" or "bmp")
+ * @return the name, or an empty string once the numbers have run out
+ */
+Common::String dosScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension);
+
 /** A language code such as "de_DE" from the country set in CONFIG.SYS (en_US if unknown). */
 Common::String dosSystemLanguage();
 

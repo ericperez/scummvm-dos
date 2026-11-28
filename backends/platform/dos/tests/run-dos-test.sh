@@ -27,11 +27,14 @@
 #                   stay as they were (not white)
 #   nomouse         no mouse driver: one warning in the log, a reminder on leaving, a clean exit (nomousesdl: the same
 #                   on the SDL3 build)
+#   shotsdl         the SDL3 build without long file names: two screenshots taken as Alt+S takes them are two PNG
+#                   files with 8.3 names, not one cut-down name written over
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
 #   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe and nomouse (default: build-dos-testbed)
-#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, mptdxesdl and nomousesdl (default: build-dos-sdl-testbed)
+#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl and shotsdl (default:
+#                   build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
 . "$(dirname "$0")/common.sh"
 
@@ -44,7 +47,7 @@ case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
   plugadd|plugsmoke|mpt|mptdxe|nomouse) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
+  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
 esac
 WORK=${DOS_TEST_WORK:-$SRC/build-dos-tests}
@@ -584,6 +587,33 @@ print(sum(1 for b in d[:200000] if b))" "$LAST")
     [ "$WARNINGS" = 1 ] || fail "$WARNINGS no-mouse-driver warnings in the log, not 1"
     tr -d '\r' < "$RUN/OUT.TXT" | grep -q "^ScummVM: no mouse driver is loaded" || fail "no reminder on leaving"
     ok "no mouse driver: one warning in the log, a reminder on leaving, a clean exit"
+    ;;
+
+  shotsdl)
+    # Without a long file name driver, DOS cuts "scummvm-testbed-00000.png" to SCUMMVM-.PNG: every later name is
+    # then taken, and the search for a free one never ends. Screenshots taken as the hotkey takes them
+    # (SCUMMVM_DOS_SAVESHOTS) must be PNG files of the screen, each with a name of its own
+    write_conf "$CONF" 64 "$(printf '[dos]\nlfn=false\n')"
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    printf '[scummvm]\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n' > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 120 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c "set SCUMMVM_DOS_SAVESHOTS=6" -c "set SCUMMVM_DOS_QUITAT=21" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
+    SAVED=$(echo "$LOG" | grep -c "Saved screenshot 'SCUM[0-9]*\.PNG'")
+    [ "$SAVED" -ge 2 ] || fail "only $SAVED screenshots saved"
+    ls "$RUN" | grep -qi '^scummvm-\.png$' && fail "a screenshot was saved under the long name, cut to SCUMMVM-.PNG"
+    FILES=$(ls "$RUN" | grep -ci '^scum[0-9][0-9][0-9][0-9]\.png$')
+    [ "$FILES" -eq "$SAVED" ] || fail "$SAVED screenshots saved, but $FILES SCUMnnnn.PNG files"
+    INFO=$(python3 "$TESTS_DIR/png-info.py" "$RUN"/SCUM[0-9]*.PNG) || fail "a screenshot is not a PNG file: $INFO"
+    echo "$INFO" | awk '$2 < 320 || $3 < 200 { exit 1 }' || fail "a screenshot is smaller than the game: $INFO"
+    NONBLACK=$(echo "$INFO" | awk '{ if ($4 > most) most = $4 } END { print most + 0 }')
+    [ "$NONBLACK" -gt 1000 ] || fail "every screenshot is black"
+    ok "$FILES screenshots without long file names: $(echo "$INFO" | awk '{ file = $1; sub(/.*\//, "", file); printf "%s %dx%d ", file, $2, $3 }')"
     ;;
 
   *)

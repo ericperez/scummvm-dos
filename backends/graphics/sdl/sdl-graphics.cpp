@@ -385,6 +385,11 @@ bool SdlGraphicsManager::createOrUpdateWindow(int width, int height, const Uint3
 }
 #endif
 
+#ifdef USE_DOS_SDL
+// In backends/platform/dos/dos-files.cpp: the name of a screenshot, 8.3 without a long file name driver
+Common::String dosScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension);
+#endif
+
 void SdlGraphicsManager::saveScreenshot() {
 	Common::String filename;
 
@@ -403,8 +408,16 @@ void SdlGraphicsManager::saveScreenshot() {
 #endif
 
 	for (int n = 0;; n++) {
+#ifdef USE_DOS_SDL
+		filename = dosScreenshotFileName(currentTarget, n, extension);
+		if (filename.empty()) {
+			warning("Could not save screenshot: no free file name");
+			return;
+		}
+#else
 		filename = Common::String::format("scummvm%s%s-%05d.%s", currentTarget.empty() ? "" : "-",
 		                                  currentTarget.c_str(), n, extension);
+#endif
 
 		Common::FSNode file = Common::FSNode(screenshotsPath.appendComponent(filename));
 		if (!file.exists()) {

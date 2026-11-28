@@ -51,6 +51,10 @@ bool longFileNames() {
 
 } // End of anonymous namespace
 
+Common::String dosScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension) {
+	return dosScreenshotName(target, screenshotNumber, extension, longFileNames());
+}
+
 DefaultSaveFileManager *dosCreateSaveFileManager() {
 	return new DOSSaveFileManager(longFileNames);
 }

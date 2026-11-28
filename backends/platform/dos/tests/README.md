@@ -18,7 +18,7 @@ The suites are in `test/backends/dos/` (`test/module.mk` takes every `*.h` there
 | `DosVesaTestSuite` | VESA BIOS blocks: mode fields, usable modes, high colour fields, display pages, memory banks | `dos-vesainfo.h` |
 | `DosDitherTestSuite` | 256-colour dithering: palette, tables, the line converter against the plain one; the overlay's fixed 3-3-2 palette | `dos-dither.h` |
 | `DosModesTestSuite` | choosing the launcher's resolution (EDID, VESA mode lists), the SDL build's scale factor and video modes, and which modes the monitor and the video memory can take | `dos-modes.h` |
-| `DosNamesTestSuite` | 8.3 names, CONFIG.SYS country to language | `dos-names.h` |
+| `DosNamesTestSuite` | 8.3 names, screenshot names with and without long file names, CONFIG.SYS country to language | `dos-names.h` |
 | `DosNetParseTestSuite` | dotted addresses in network byte order, as SDL_net holds them | `dos-netparse.h` |
 | `DosJoystickTestSuite` | game port buttons, calibration, cursor speed | `dos-joystick.h` |
 | `DosFileSysTestSuite` | engine data found by its long name when DOS lists it under the 8.3 one; savegames with long names found, written and renamed with and without a long file name driver, in both directions; savegames already in the current folder (the empty save path) listed (a folder made for the test, `test/system/temp_directory.h`) | `dos-filesys.h` |
@@ -78,6 +78,7 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `palsdl` | the SDL3 build: a 320x200 screen in 256 colours, filled with colour 200, then a palette update of colours 0-15 only, as SCUMM games make every frame: in a screenshot colour 200 is still as it was, not white | `SCUMMVM_DOS_PALTEST`, `SCUMMVM_DOS_QUITAT` |
 | `nomouse` | with DOSBox-X's own mouse driver off (`int33=false`; the `testbed` build, or `TESTBED_BUILD`): one WARNING in the log that no mouse driver is loaded, the same reminder printed again once the program has left, and the program still ends with status 0 | `SCUMMVM_DOS_QUITAT` |
 | `nomousesdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
+| `shotsdl` | the SDL3 build without a long file name driver (`lfn=false`; `build-dos-sdl-testbed`, or `SDL_BUILD`): screenshots taken as Alt+S takes them are PNG files of the screen named `SCUM0000.PNG`, `SCUM0001.PNG`, ..., not one long name cut to `SCUMMVM-.PNG` (after which no free name is found); the program ends with status 0 | `SCUMMVM_DOS_SAVESHOTS`, `SCUMMVM_DOS_QUITAT` |
 
 `SCUMMVM_DOS_TESTEXIT=1` makes the program leave as soon as the self-tests have run.
 
@@ -92,5 +93,6 @@ its file's extension names: MOD, S3M, XM or IT); nothing is downloaded.
 * `check-openmpt-dxe.sh [build ...]`: the engines OPENMPT.DXE is loaded for are those whose `configure.engine` needs `universaltracker`; in each plug-in build given, the program has no libopenmpt code, `openmpt.dxe` exports only its entry point and `dist/` has it next to the program
 * `run-dxe-experiment.sh` (with `dos-programs/dxetest/`): a C++ module linked by the plug-in build's own script (`dxe-link.sh`) and loaded with DJGPP's `dlopen` does what an engine plug-in does: virtual calls, global constructors and destructors, `std::string`, exceptions in both directions, `dlclose`. `measure-dxe-engines.sh`: packages the engines of a finished static build as DXE modules and reports their sizes and what they need from the program (the measurement that came before the plug-in build)
 * `check-plugin-config.sh`, `check-plugin-build.sh`, `check-plugin-ram.sh`: the plug-in build is configured (and a static one left alone), built (plug-ins with 8.3 names, the program free of engines, the export table complete), and needs less RAM to reach the launcher: see `../PLUGINS.md`. `check-no-regression.sh`: `make test` and the DOS tests of the static build still pass
+* `png-info.py`: reads the tests' screenshots (signature, size, pixels that are not black) with nothing but Python's own modules
 * `check-docs.sh`: the notes (`FEATURES.md`, this file, the libraries' README) describe what the port does now
 * `tools/gen-codepages.py` (one folder up) regenerates `dos-codepages.h` from Python's codecs

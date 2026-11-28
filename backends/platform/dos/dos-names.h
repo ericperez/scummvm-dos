@@ -19,7 +19,7 @@
  *
  */
 
-// 8.3 file names and CONFIG.SYS country codes; no DOS calls, so unit tested on the host
+// 8.3 file names, screenshot names and CONFIG.SYS country codes; no DOS calls, so unit tested on the host
 
 #ifndef BACKENDS_PLATFORM_DOS_NAMES_H
 #define BACKENDS_PLATFORM_DOS_NAMES_H
@@ -95,6 +95,35 @@ inline void dosSaveAliases(const Common::String &name, Common::Array<Common::Str
 		out.push_back(clean.substr(0, 6) + Common::String::format("~%d", n) + suffix);
 
 	out.push_back(clean.substr(0, 8) + suffix);
+}
+
+/**
+ * The name of a screenshot, for the backends' "first free number" loop.
+ *
+ * With long file names it is the SDL backends' own: "scummvm-<target>-<n>.<extension>", n in five digits
+ * ("scummvm-<n>.<extension>" without a target). Without them DOS would cut every such name to the same
+ * "SCUMMVM-.PNG", so it is "SCUM<n>.<EXTENSION>" instead, n in four digits, without the target.
+ *
+ * @param target            the running target, or empty in the launcher
+ * @param screenshotNumber  the number of the screenshot, from 0
+ * @param extension         the file type, without the dot ("png" or "bmp")
+ * @param longNames         whether names longer than 8.3 can be used
+ * @return the name, or an empty string once screenshotNumber is too large for its digits (above 99999, or
+ *         9999 without long names), so a search for a free name always ends
+ */
+inline Common::String dosScreenshotName(const Common::String &target, uint screenshotNumber, const char *extension, bool longNames) {
+	if (longNames) {
+		if (screenshotNumber > 99999)
+			return Common::String();
+		return Common::String::format("scummvm%s%s-%05u.%s", target.empty() ? "" : "-", target.c_str(), screenshotNumber,
+		                              extension);
+	}
+
+	if (screenshotNumber > 9999)
+		return Common::String();
+	Common::String ext(extension);
+	ext.toUppercase();
+	return Common::String::format("SCUM%04u.%s", screenshotNumber, ext.c_str());
 }
 
 /** The ScummVM language for a CONFIG.SYS country code; "en_US" if unknown */
