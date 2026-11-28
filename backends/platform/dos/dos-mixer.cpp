@@ -28,6 +28,7 @@
 
 #include "backends/platform/dos/dos-mixer.h"
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/textconsole.h"
 
 DOSMixerManager::DOSMixerManager() :
@@ -89,7 +90,7 @@ void DOSMixerManager::init() {
 
 void DOSMixerManager::logDevice() {
 	if (_hardware) {
-		warning("DOS audio: Sound Blaster at %x, IRQ %d, DMA %d, HDMA %d, DSP %d.%02d: %u Hz %s, %s",
+		debug(1, "DOS audio: Sound Blaster at %x, IRQ %d, DMA %d, HDMA %d, DSP %d.%02d: %u Hz %s, %s",
 		        _sb.getBase(), _sb.getIrq(), _sb.getDma(), _sb.getHdma(), _sb.getDspMajor(), _sb.getDspMinor(), _rate,
 		        _sb.isStereo16() ? "16-bit stereo" : "8-bit mono",
 		        _sb.isIrqDriven() ? "interrupt handler active" : "polled only");

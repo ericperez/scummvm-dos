@@ -229,15 +229,23 @@ enum {
 static bool g_guiChosen = false, g_guiValid = false;
 static uint g_guiW = 0, g_guiH = 0;
 
-// What choosing it found: decided before the window opens, while the screen is in text mode, so warned
+// What choosing it found: decided before the window opens, while the screen is in text mode, so logged
 // by dosLogStartup(). Made on first use: a global object would need a global constructor
-static Common::StringArray *g_guiNotes = nullptr;
+static Common::StringArray *g_guiNotes = nullptr;    ///< as debug messages
+static Common::StringArray *g_guiWarnings = nullptr; ///< what went wrong, as warnings
 
-/** Keep a note for dosLogStartup() to warn. */
+/** Keep a note for dosLogStartup() to log as a debug message. */
 static void addGuiNote(const Common::String &note) {
 	if (!g_guiNotes)
 		g_guiNotes = new Common::StringArray();
 	g_guiNotes->push_back(note);
+}
+
+/** Keep a note of what went wrong for dosLogStartup() to warn. */
+static void addGuiWarning(const Common::String &note) {
+	if (!g_guiWarnings)
+		g_guiWarnings = new Common::StringArray();
+	g_guiWarnings->push_back(note);
 }
 
 /**
@@ -267,7 +275,7 @@ bool dosGuiResolution(uint &width, uint &height) {
 	int explicitW = 0, explicitH = 0;
 	const bool wantExplicit = setting != "auto" && dosParseSize(setting.c_str(), explicitW, explicitH);
 	if (setting != "auto" && !wantExplicit)
-		addGuiNote(Common::String::format("DOSGFX: dos_gui_mode '%s' is not 'auto' or a size like 800x600; using auto", setting.c_str()));
+		addGuiWarning(Common::String::format("DOSGFX: dos_gui_mode '%s' is not 'auto' or a size like 800x600; using auto", setting.c_str()));
 
 	int maxW = 1024, maxH = 768;
 	Common::String maxSetting;
@@ -276,7 +284,7 @@ bool dosGuiResolution(uint &width, uint &height) {
 	if (const char *env = getenv("SCUMMVM_DOS_GUI_MAX"))
 		maxSetting = env;
 	if (!maxSetting.empty() && !dosParseSize(maxSetting.c_str(), maxW, maxH)) {
-		addGuiNote(Common::String::format("DOSGFX: dos_gui_max '%s' is not a size like 1024x768; using 1024x768", maxSetting.c_str()));
+		addGuiWarning(Common::String::format("DOSGFX: dos_gui_max '%s' is not a size like 1024x768; using 1024x768", maxSetting.c_str()));
 		maxW = 1024;
 		maxH = 768;
 	}
@@ -298,7 +306,7 @@ bool dosGuiResolution(uint &width, uint &height) {
 				return true;
 			}
 		}
-		addGuiNote(Common::String::format("DOSGFX: no %dx%d mode; choosing one", explicitW, explicitH));
+		addGuiWarning(Common::String::format("DOSGFX: no %dx%d mode; choosing one", explicitW, explicitH));
 	}
 
 	// What the monitor says it is (the modes larger than that are left out of sizes already)
@@ -310,7 +318,7 @@ bool dosGuiResolution(uint &width, uint &height) {
 
 	DosModeSize best;
 	if (!dosChooseGuiMode(sizes, count, maxW, maxH, haveNative, nativeW, nativeH, best)) {
-		addGuiNote(Common::String::format("DOSGFX: no 16 or 32-bit mode suits (limit %dx%d); the menus stay at 640x480", maxW, maxH));
+		addGuiWarning(Common::String::format("DOSGFX: no 16 or 32-bit mode suits (limit %dx%d); the menus stay at 640x480", maxW, maxH));
 		return false;
 	}
 
@@ -446,9 +454,15 @@ void dosPumpAudio() {
 
 // Called once the window is open (base/main.cpp): what start-up found goes to the log, not the text screen
 void dosLogStartup() {
+	if (g_guiWarnings) {
+		for (uint note = 0; note < g_guiWarnings->size(); note++)
+			warning("%s", (*g_guiWarnings)[note].c_str());
+		delete g_guiWarnings;
+		g_guiWarnings = nullptr;
+	}
 	if (g_guiNotes) {
 		for (uint i = 0; i < g_guiNotes->size(); i++)
-			warning("%s", (*g_guiNotes)[i].c_str());
+			debug(1, "%s", (*g_guiNotes)[i].c_str());
 		delete g_guiNotes;
 		g_guiNotes = nullptr;
 	}

@@ -34,6 +34,7 @@
 #if defined(USE_DOS_DRIVER)
 
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/events.h"
 #include "common/fs.h"
 #include "common/textconsole.h"
@@ -228,7 +229,7 @@ void OSystem_DOS::initBackend() {
 	dosKeyboardInit();
 	if (getenv("SCUMMVM_DOS_JOYSTICK")) {
 		if (dosJoystickInit())
-			warning("DOS: joystick found on the game port (moves the cursor, buttons click)");
+			debug(1, "DOS: joystick found on the game port (moves the cursor, buttons click)");
 		else
 			warning("DOS: SCUMMVM_DOS_JOYSTICK is set but no joystick answered on the game port");
 	}

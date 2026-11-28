@@ -42,6 +42,7 @@
 
 #include "common/archive.h"
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/fs.h"
 #include "common/path.h"
 #include "common/system.h"
@@ -344,10 +345,10 @@ bool DosAudioCDManager::openDrive(int letter) {
 	const Common::String driver = known ? Common::String::format("device status %04X", (unsigned)device) : "no device status";
 
 	if (readToc())
-		warning("DOS: CD audio from drive %c: (MSCDEX %d.%02d, %s), music tracks %d to %d", 'A' + letter,
+		debug(1, "DOS: CD audio from drive %c: (MSCDEX %d.%02d, %s), music tracks %d to %d", 'A' + letter,
 		        version / 100, version % 100, driver.c_str(), _toc.first, _toc.last);
 	else
-		warning("DOS: CD audio from drive %c: (MSCDEX %d.%02d, %s), no disc to read yet", 'A' + letter,
+		debug(1, "DOS: CD audio from drive %c: (MSCDEX %d.%02d, %s), no disc to read yet", 'A' + letter,
 		        version / 100, version % 100, driver.c_str());
 	return true;
 }
@@ -461,7 +462,7 @@ void DosAudioCDManager::raiseCdInput() {
 			warning("DOS: the sound card at %x has its CD input silent, and no SB16 mixer to raise it with", base);
 			return;
 		}
-		warning("DOS: the sound card's CD input was silent: SB16 mixer at %x, CD volume %d to %d of 31, output switches %02X to %02X, until ScummVM quits",
+		debug(1, "DOS: the sound card's CD input was silent: SB16 mixer at %x, CD volume %d to %d of 31, output switches %02X to %02X, until ScummVM quits",
 		        base, left >> 3, (silent ? level : left) >> 3, switches, newSwitches);
 	} else if (mixer == kDosCdMixerSbPro) {
 		const uint8 cd = mixerRead(base, kDosCdMixerSbProCd);
@@ -475,7 +476,7 @@ void DosAudioCDManager::raiseCdInput() {
 			warning("DOS: the sound card at %x has its CD input silent, and no SB Pro mixer to raise it with", base);
 			return;
 		}
-		warning("DOS: the sound card's CD input was silent: SB Pro mixer at %x, CD volume %02X to %02X, until ScummVM quits",
+		debug(1, "DOS: the sound card's CD input was silent: SB Pro mixer at %x, CD volume %02X to %02X, until ScummVM quits",
 		        base, cd, level);
 	}
 }
@@ -524,7 +525,7 @@ bool DosAudioCDManager::play(int track, int numLoops, int startFrame, int durati
 
 	if (!_toldPlaying) {
 		_toldPlaying = true;
-		warning("DOS: CD drive %c: plays disc track %d; its music goes by the drive's audio cable to the sound card's CD input",
+		debug(1, "DOS: CD drive %c: plays disc track %d; its music goes by the drive's audio cable to the sound card's CD input",
 		        'A' + _drive, physical);
 	}
 

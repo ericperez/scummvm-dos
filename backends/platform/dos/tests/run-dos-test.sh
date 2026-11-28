@@ -149,7 +149,7 @@ case "$NAME" in
     python3 "$TESTS_DIR/gen-test-cd.py" "$RUN" image > /dev/null || fail "cannot make the test CD image"
     run_dosbox "$CONF" 90 -c "mount c $RUN" -c "imgmount d $RUN/AUDIO.CUE -t iso" -c "c:" \
       -c "set SCUMMVM_DOS_TESTEXIT=1" -c "set SCUMMVM_DOS_CDTEST=drive" \
-      -c "SCUMMVM.EXE" -c "exit"
+      -c "SCUMMVM.EXE -d1" -c "exit"
     LOG=$(program_log)
     echo "$LOG" | grep -q "CDTEST: disc tracks 1-3 lengths 300,450,225" || fail "the table of contents of the disc was not read right"
     echo "$LOG" | grep -q "CDTEST: FAILED" && fail "a CD audio check failed"
@@ -378,7 +378,7 @@ case "$NAME" in
     run_dosbox "$CONF" 120 -c "mount c $RUN" -c "c:" \
       -c "set SCUMMVM_DOS_GUI_MODE=$GUIMODE" -c "set SCUMMVM_DOS_GUI_DEPTH=$GUIDEPTH" -c "set SCUMMVM_DOS_VERIFY=1" \
       -c "set SCUMMVM_DOS_QUITAT=25" ${BANK:+-c "set SCUMMVM_DOS_BANKED=1"} \
-      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "2 display pages" || fail "the display did not use two pages"
@@ -538,7 +538,7 @@ case "$NAME" in
     write_conf "$CONF" 64
     run_dosbox "$CONF" 60 -c "mount c $RUN" -c "c:" \
       -c "set SCUMMVM_DOS_EDID_SIZE=640x480" -c "set SCUMMVM_DOS_GUI_MODE=800x600" -c "set SCUMMVM_DOS_QUITAT=10" \
-      -c "SCUMMVM.EXE" -c "exit"
+      -c "SCUMMVM.EXE -d1" -c "exit"
     LOG=$(program_log)
     echo "$LOG" | grep -q "pretending the monitor reports 640x480" || fail "the pretended monitor size was not used"
     echo "$LOG" | grep -q "modes too large for the monitor (640x480).* 800x600" || fail "800x600 was not left out for the monitor"

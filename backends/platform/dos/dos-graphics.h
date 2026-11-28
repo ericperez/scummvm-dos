@@ -314,8 +314,9 @@ private:
 	int _guiW, _guiH;
 	bool _fittingNoted;                 ///< listFittingModes() named the modes it dropped
 
-	/** What choosing a mode found, warned once the screen is in a graphics mode (logModeNotes()) */
-	Common::StringArray _modeNotes;
+	/** What choosing a mode found, logged once the screen is in a graphics mode (logModeNotes()) */
+	Common::StringArray _modeNotes;    ///< as debug messages
+	Common::StringArray _modeWarnings; ///< what went wrong, as warnings
 	void logModeNotes();
 
 	#ifdef USE_RGB_COLOR

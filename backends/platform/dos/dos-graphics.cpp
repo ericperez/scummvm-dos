@@ -213,10 +213,10 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	#endif
 
 	if (_useVesa)
-		warning("DOSGFX: VESA mode %dx%d, %s", width, height,
+		debug(1, "DOSGFX: VESA mode %dx%d, %s", width, height,
 		        _vesa.isLinear() ? "linear framebuffer" : "banked access");
 	else
-		warning("DOSGFX: VGA mode 13h, %dx%d", width, height);
+		debug(1, "DOSGFX: VGA mode 13h, %dx%d", width, height);
 
 	// The frame that is sent to video memory has to hold the whole screen
 	if ((size_t)_physW * _physH > _compositeSize) {
@@ -273,12 +273,16 @@ bool DOSGraphicsManager::isLauncherContext() {
 }
 
 // What choosing a mode found (chooseGuiMode(), listDirectModes()) is often decided before the mode is set,
-// while the screen is still in text mode: warned once it is in a graphics mode, so that it goes to the log only
+// while the screen is still in text mode: logged once it is in a graphics mode, so that it goes to the log only.
+// What went wrong is warned, the rest is a debug message
 void DOSGraphicsManager::logModeNotes() {
 	if (!_modeSet)
 		return;
+	for (uint note = 0; note < _modeWarnings.size(); note++)
+		warning("%s", _modeWarnings[note].c_str());
 	for (uint i = 0; i < _modeNotes.size(); i++)
-		warning("%s", _modeNotes[i].c_str());
+		debug(1, "%s", _modeNotes[i].c_str());
+	_modeWarnings.clear();
 	_modeNotes.clear();
 }
 
@@ -312,7 +316,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	int explicitW = 0, explicitH = 0;
 	bool wantExplicit = setting != "auto" && dosParseSize(setting.c_str(), explicitW, explicitH);
 	if (setting != "auto" && !wantExplicit)
-		_modeNotes.push_back(Common::String::format("DOSGFX: dos_gui_mode '%s' is not 'auto' or a size like 800x600; using auto", setting.c_str()));
+		_modeWarnings.push_back(Common::String::format("DOSGFX: dos_gui_mode '%s' is not 'auto' or a size like 800x600; using auto", setting.c_str()));
 
 	int maxW = 1024, maxH = 768;
 	Common::String maxSetting;
@@ -321,7 +325,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	if (const char *env = getenv("SCUMMVM_DOS_GUI_MAX"))
 		maxSetting = env;
 	if (!maxSetting.empty() && !dosParseSize(maxSetting.c_str(), maxW, maxH)) {
-		_modeNotes.push_back(Common::String::format("DOSGFX: dos_gui_max '%s' is not a size like 1024x768; using 1024x768", maxSetting.c_str()));
+		_modeWarnings.push_back(Common::String::format("DOSGFX: dos_gui_max '%s' is not a size like 1024x768; using 1024x768", maxSetting.c_str()));
 		maxW = 1024;
 		maxH = 768;
 	}
@@ -341,7 +345,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	int vbeVersion = 0;
 	int count = listFittingModes(modes, 64, &vbeVersion);
 	if (!count) {
-		_modeNotes.push_back(Common::String::format("DOSGFX: no 256 colour VESA modes (VBE %d.%d); menus use VGA mode 13h",
+		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 colour VESA modes (VBE %d.%d); menus use VGA mode 13h",
 		                     vbeVersion >> 8, vbeVersion & 0xFF));
 		return false;
 	}
@@ -374,7 +378,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 
 	DosModeSize best;
 	if (!dosChooseGuiMode(modes, count, maxW, maxH, haveNative, nativeW, nativeH, best)) {
-		_modeNotes.push_back(Common::String::format("DOSGFX: no 256 colour mode suits (limit %dx%d); menus use VGA mode 13h", maxW, maxH));
+		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 colour mode suits (limit %dx%d); menus use VGA mode 13h", maxW, maxH));
 		return false;
 	}
 
@@ -1170,9 +1174,9 @@ void DOSGraphicsManager::setupPageFlipping() {
 	const int pages = _vesa.setupPages();
 	if (pages >= 2) {
 		_flipping = true;
-		warning("DOSGFX: %d display pages: drawing to a hidden page, switching at the vertical retrace", pages);
+		debug(1, "DOSGFX: %d display pages: drawing to a hidden page, switching at the vertical retrace", pages);
 	} else if (pageFlipWanted()) {
-		warning("DOSGFX: no page flipping in this mode (too little video memory, or the card cannot switch pages)");
+		debug(1, "DOSGFX: no page flipping in this mode (too little video memory, or the card cannot switch pages)");
 	}
 }
 
@@ -1889,7 +1893,7 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 	_scale = 1;
 	_dither = false;
 
-	warning("DOSGFX: VESA mode %dx%d, %d-bit colour (%d-%d-%d), %s", _physW, _physH, m.bpp,
+	debug(1, "DOSGFX: VESA mode %dx%d, %d-bit colour (%d-%d-%d), %s", _physW, _physH, m.bpp,
 	        m.redSize, m.greenSize, m.blueSize, _vesa.isLinear() ? "linear framebuffer" : "banked access");
 
 	// The frame that is sent to video memory: two bytes a pixel
@@ -1949,7 +1953,7 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 	_offX = (_physW - (int)_pendingW * scale) / 2;
 	_offY = (_physH - (int)_pendingH * scale) / 2;
 	if (scale != 1)
-		warning("DOSGFX: %ux%u game shown doubled", _pendingW, _pendingH);
+		debug(1, "DOSGFX: %ux%u game shown doubled", _pendingW, _pendingH);
 
 	// The game's pixels onto the card's, when they are laid out differently
 	if (_pendingFormat == _physFormat) {
@@ -2144,7 +2148,7 @@ void DOSGraphicsManager::chooseGuiDepth() {
 	}
 	if (pick < 0) {
 		if (depth == "16")
-			_modeNotes.push_back(Common::String::format("DOSGFX: no high colour mode of %dx%d; menus use 256 colours", _guiW, _guiH));
+			_modeWarnings.push_back(Common::String::format("DOSGFX: no high colour mode of %dx%d; menus use 256 colours", _guiW, _guiH));
 		return;
 	}
 

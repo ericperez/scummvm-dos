@@ -42,6 +42,7 @@
 #include "audio/mpu401.h"
 #include "audio/musicplugin.h"
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/error.h"
 #include "common/str.h"
 #include "common/textconsole.h"
@@ -161,7 +162,7 @@ public:
 			return MERR_DEVICE_NOT_AVAILABLE;
 
 		_open = true;
-		warning("DOS MIDI: MPU-401 at %x in UART mode, %s", g_port, _mt32 ? "Roland MT-32" : "General MIDI");
+		debug(1, "DOS MIDI: MPU-401 at %x in UART mode, %s", g_port, _mt32 ? "Roland MT-32" : "General MIDI");
 		return 0;
 	}
 
