@@ -588,7 +588,11 @@ void OSystem_SDL_DOS::delayMillis(uint msecs) {
 	const uint32 now = getMillis();
 
 	if (_shotEveryMs && now >= _shotAtMs) {
+		#ifdef USE_PNG
 		Common::String name = Common::String::format("SHOT%04u.PNG", (uint)++_shotsTaken);
+		#else
+		Common::String name = Common::String::format("SHOT%04u.BMP", (uint)++_shotsTaken);
+		#endif
 		_shotAtMs = now + _shotEveryMs;
 		if (SdlGraphicsManager *gfx = dynamic_cast<SdlGraphicsManager *>(_graphicsManager))
 			warning("DOS test: screenshot %s %s", name.c_str(), gfx->saveScreenshot(Common::Path(name)) ? "saved" : "FAILED");

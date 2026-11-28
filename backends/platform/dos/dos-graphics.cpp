@@ -24,22 +24,29 @@
 
 #include <dpmi.h>
 #include <pc.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/movedata.h>
 #include <time.h>
 
 #include "backends/platform/dos/dos-graphics.h"
+#include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-input.h"
 
 #include "common/config-manager.h"
-#include "common/endian.h"
+#include "common/file.h"
+#include "common/fs.h"
 #include "common/rect.h"
 #include "common/str.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 #include "engines/engine.h"
+#include "graphics/surface.h"
+#ifdef USE_PNG
+#include "image/png.h"
+#else
+#include "image/bmp.h"
+#endif
 
 static const uint32 kVideoMemory = 0xA0000;
 
@@ -1355,54 +1362,82 @@ void DOSGraphicsManager::updateScreen() {
 		verifyFrame();
 
 	if (_shotInterval && (uint64)uclock() >= _shotNext) {
-		saveScreenshot();
+		saveTestScreenshot();
 		_shotNext = (uint64)uclock() + _shotInterval;
 	}
 }
 
+// A PNG where ScummVM can write one, a BMP otherwise, as the SDL backends write their screenshots
+#ifdef USE_PNG
+static bool writeScreenshot(Common::WriteStream &out, const Graphics::Surface &data, const byte *palette) {
+	return Image::writePNG(out, data, palette);
+}
+#else
+static bool writeScreenshot(Common::WriteStream &out, const Graphics::Surface &data, const byte *palette) {
+	return Image::writeBMP(out, data, palette);
+}
+#endif
+
 void DOSGraphicsManager::saveScreenshot() {
-	if (!_modeSet || _shotCount >= 9999)
+	if (!_modeSet)
 		return;
+
+	const Common::Path screenshotsPath = ConfMan.getPath("screenshotpath");
+	const Common::String currentTarget = ConfMan.getActiveDomainName();
+	#ifdef USE_PNG
+	const char *extension = "png";
+	#else
+	const char *extension = "bmp";
+	#endif
+
+	// The first free name; the names run out, so this always ends
+	Common::String filename;
+	for (uint number = 0;; number++) {
+		filename = dosScreenshotFileName(currentTarget, number, extension);
+		if (filename.empty()) {
+			warning("Could not save screenshot: no free file name");
+			return;
+		}
+		if (!Common::FSNode(screenshotsPath.appendComponent(filename)).exists())
+			break;
+	}
+
+	if (saveScreenshot(screenshotsPath.appendComponent(filename))) {
+		if (screenshotsPath.empty())
+			debug("Saved screenshot '%s' in current directory", filename.c_str());
+		else
+			debug("Saved screenshot '%s' in directory '%s'", filename.c_str(),
+			      screenshotsPath.toString(Common::Path::kNativeSeparator).c_str());
+	} else {
+		if (screenshotsPath.empty())
+			warning("Could not save screenshot in current directory");
+		else
+			warning("Could not save screenshot in directory '%s'", screenshotsPath.toString(Common::Path::kNativeSeparator).c_str());
+	}
+}
+
+bool DOSGraphicsManager::saveScreenshot(const Common::Path &path) const {
+	if (!_modeSet || !_composite)
+		return false;
+
+	Common::DumpFile out;
+	if (!out.open(path))
+		return false;
+
+	Graphics::Surface data;
 
 	#ifdef USE_RGB_COLOR
 	if (_physBpp == 2) {
-		saveScreenshot16();
-		return;
+		data.init(_physW, _physH, _physW * 2, _composite, _physFormat);
+		const bool success = writeScreenshot(out, data, nullptr);
+		out.finalize();
+		return success && !out.err();
 	}
 	#endif
 
-	char name[16];
-	_shotCount++;
-	snprintf(name, sizeof(name), "shot%04u.bmp", _shotCount);
-
-	FILE *f = fopen(name, "wb");
-	if (!f)
-		return;
-
-	// 8-bit BMP: file header, info header, 256 BGRA palette entries, rows
-	// stored bottom to top, each padded to a multiple of 4 bytes
-	const int w = _physW, h = _physH;
-	const int rowBytes = (w + 3) & ~3;
-	const unsigned dataOffset = 14 + 40 + 1024;
-
-	uint8 header[14 + 40];
-	memset(header, 0, sizeof(header));
-	header[0] = 'B';
-	header[1] = 'M';
-	WRITE_LE_UINT32(header + 2, dataOffset + rowBytes * h);
-	WRITE_LE_UINT32(header + 10, dataOffset);
-	WRITE_LE_UINT32(header + 14, 40);          // size of the info header
-	WRITE_LE_UINT32(header + 18, w);
-	WRITE_LE_UINT32(header + 22, h);
-	WRITE_LE_UINT16(header + 26, 1);           // planes
-	WRITE_LE_UINT16(header + 28, 8);           // bits per pixel
-	WRITE_LE_UINT32(header + 34, rowBytes * h);
-	WRITE_LE_UINT32(header + 46, 256);         // colours used
-	fwrite(header, 1, sizeof(header), f);
-
-	// The palette the screen shows now: the fixed 3-3-2 one for the overlay,
-	// otherwise the game's (the DAC keeps only the top 6 bits of each part)
-	uint8 pal[1024];
+	// The palette the screen shows now: the fixed 3-3-2 one for the overlay, the colour cube for a dithered
+	// high colour game, otherwise the game's (the DAC keeps only the top 6 bits of each part)
+	byte palette[256 * 3];
 	#ifdef USE_RGB_COLOR
 	uint8 cube[256][3];
 	dosDitherPalette(cube);
@@ -1425,20 +1460,28 @@ void DOSGraphicsManager::saveScreenshot() {
 			g = _palette[i * 3 + 1] & 0xFC;
 			b = _palette[i * 3 + 2] & 0xFC;
 		}
-		pal[i * 4 + 0] = b;
-		pal[i * 4 + 1] = g;
-		pal[i * 4 + 2] = r;
-		pal[i * 4 + 3] = 0;
+		palette[i * 3 + 0] = r;
+		palette[i * 3 + 1] = g;
+		palette[i * 3 + 2] = b;
 	}
-	fwrite(pal, 1, sizeof(pal), f);
 
-	static const uint8 zeros[4] = { 0, 0, 0, 0 };
-	for (int y = h - 1; y >= 0; y--) {
-		fwrite(_composite + y * w, 1, w, f);
-		if (rowBytes > w)
-			fwrite(zeros, 1, rowBytes - w, f);
-	}
-	fclose(f);
+	data.init(_physW, _physH, _physW, _composite, Graphics::PixelFormat::createFormatCLUT8());
+	const bool success = writeScreenshot(out, data, palette);
+	out.finalize();
+	return success && !out.err();
+}
+
+void DOSGraphicsManager::saveTestScreenshot() {
+	if (!_modeSet || _shotCount >= 9999)
+		return;
+
+	_shotCount++;
+	#ifdef USE_PNG
+	const Common::String name = Common::String::format("SHOT%04u.PNG", _shotCount);
+	#else
+	const Common::String name = Common::String::format("SHOT%04u.BMP", _shotCount);
+	#endif
+	warning("DOS test: screenshot %s %s", name.c_str(), saveScreenshot(Common::Path(name)) ? "saved" : "FAILED");
 }
 
 // Overlay
@@ -2274,7 +2317,7 @@ void DOSGraphicsManager::selfTest16() {
 			warpMouse(w / 2, h / 2);
 
 			updateScreen();
-			saveScreenshot();
+			saveTestScreenshot();
 		}
 	}
 
@@ -2286,51 +2329,6 @@ void DOSGraphicsManager::selfTest16() {
 	        _physW, _physH, _physBpp);
 	updateScreen();
 	warning("DOSGFX selftest: done");
-}
-
-// A 24-bit BMP of what the screen shows, the cursor included
-void DOSGraphicsManager::saveScreenshot16() {
-	char name[16];
-	_shotCount++;
-	snprintf(name, sizeof(name), "shot%04u.bmp", _shotCount);
-
-	FILE *f = fopen(name, "wb");
-	if (!f)
-		return;
-
-	const int w = _physW, h = _physH;
-	const int rowBytes = (w * 3 + 3) & ~3;
-	const unsigned dataOffset = 14 + 40;
-
-	uint8 header[14 + 40];
-	memset(header, 0, sizeof(header));
-	header[0] = 'B';
-	header[1] = 'M';
-	WRITE_LE_UINT32(header + 2, dataOffset + rowBytes * h);
-	WRITE_LE_UINT32(header + 10, dataOffset);
-	WRITE_LE_UINT32(header + 14, 40);
-	WRITE_LE_UINT32(header + 18, w);
-	WRITE_LE_UINT32(header + 22, h);
-	WRITE_LE_UINT16(header + 26, 1);
-	WRITE_LE_UINT16(header + 28, 24);
-	WRITE_LE_UINT32(header + 34, rowBytes * h);
-	fwrite(header, 1, sizeof(header), f);
-
-	uint8 *row = new uint8[rowBytes];
-	for (int y = h - 1; y >= 0; y--) {
-		memset(row, 0, rowBytes);
-		const uint16 *s = (const uint16 *)(_composite + (size_t)y * w * 2);
-		for (int x = 0; x < w; x++) {
-			uint8 r, g, b;
-			_physFormat.colorToRGB(s[x], r, g, b);
-			row[x * 3 + 0] = b;
-			row[x * 3 + 1] = g;
-			row[x * 3 + 2] = r;
-		}
-		fwrite(row, 1, rowBytes, f);
-	}
-	delete[] row;
-	fclose(f);
 }
 
 #endif // USE_RGB_COLOR

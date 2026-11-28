@@ -42,7 +42,7 @@ Legend: **same** = as other builds, **new** = added in the parity work (2026-11-
 | FriBidi (right-to-left text) | yes | **new**: stable and all (Arabic, Hebrew, Persian: the launcher mirrors and the text runs right to left; tried with Hebrew) | new |
 | Theora, MPEG-2, Bink, Indeo, QuickTime, Smacker video | yes | yes (stable and all) | same |
 | VP8 / VP9 (libvpx) | yes | left out: only SLUDGE games' cutscenes use it; they are skipped (with a log line) and the game goes on | not yet |
-| Screenshots (Alt+S) | PNG | **new**: Alt+S saves `SHOT0001.BMP`, `SHOT0002.BMP`, ... in the current folder (BMP, not PNG) | new |
+| Screenshots (Alt+S) | PNG | **new**: PNG, named and placed as on the other ports (`scummvm-<target>-00000.png` in `screenshotpath`, or the current folder); without a long file name driver `SCUM0000.PNG`, `SCUM0001.PNG`, ... on both builds | new |
 
 ## The Graphics options tab
 
@@ -182,7 +182,6 @@ What the SDL3 build gives up or has not got, and is not done for now:
 * **`KEYB` layouts, code pages and AltGr** (`dos-keyboard.cpp`, `dos-keymap.h`, `dos-codepages.h`): not used, SDL's
   keyboard driver hooks IRQ 1 itself, so keys are those of a US keyboard.
 * **The mouse wheel**, unless SDL's mouse driver gives it.
-* **Alt+S screenshots as BMP** (`SHOT0001.BMP`): ScummVM's own screenshot function is used.
 * **Cooperative threads.** SDL's DOS threads switch only at `SDL_Delay` and when events are pumped, and its sound
   thread makes one device buffer per switch, so an engine that polls rarely starves the sound (KQ6's speech was
   choppy: about half the sound was made). Two things in `dos-sdl.cpp` carry it: every event poll gives the sound thread

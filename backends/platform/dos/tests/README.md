@@ -66,7 +66,7 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `plugall` | the stable plug-in build (`PLUGIN_BUILD`): every one of its engine plug-ins (about 110) loads and unloads once, found by its file name, and the heap comes back to where it was | `SCUMMVM_DOS_PLUGINTEST=all` |
 | `plugadd` | `--add --path=... --recursive` with no game data: a folder holding only an empty file `TESTBED` is found through the detection plug-in, added as `testbed`, and the plug-in is unloaded again (the `testbed` build, `TESTBED_BUILD`) | `SCUMMVM_DOS_PLUGLOG` |
 | `plugsmoke` | with no game data: the Testbed engine runs through its plug-in, draws, and is left from inside it with the plug-in unloaded; there is no warning about a missing mouse driver | `SCUMMVM_DOS_QUITAT` |
-| `smoke` | the launcher comes up and draws | `SCUMMVM_DOS_SHOTS` |
+| `smoke` | the launcher comes up and draws (`SCUMMVM_DOS_SHOTS` screenshots are `SHOT0001.PNG`, ... on both backends; `png-info.py` reads them) | `SCUMMVM_DOS_SHOTS` |
 | `mpt` | libopenmpt on four module formats: a MOD, an S3M, an XM and an IT file (`gen-test-mod.py`) each open through ScummVM's tracker stream (`audio/mods/universaltracker.cpp`) and give sound, as a Testbed game starts (`build-dos-testbed`, or `TESTBED_BUILD`) | `SCUMMVM_DOS_MPTTEST=file;file...` |
 | `mptdxe` | tracker music in the plug-in build (`build-dos-testbed`, or `TESTBED_BUILD`) is `OPENMPT.DXE`, next to the program and not taken for a plug-in: the launcher alone does not load it; a Testbed game does, a MOD file (`gen-test-mod.py`) plays through it with sound, and it is unloaded after the engine's plug-in; the program ends with status 0 | `SCUMMVM_DOS_PLUGLOG`, `SCUMMVM_DOS_MPTTEST=file` |
 | `mptdxesdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
@@ -78,7 +78,8 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `palsdl` | the SDL3 build: a 320x200 screen in 256 colours, filled with colour 200, then a palette update of colours 0-15 only, as SCUMM games make every frame: in a screenshot colour 200 is still as it was, not white | `SCUMMVM_DOS_PALTEST`, `SCUMMVM_DOS_QUITAT` |
 | `nomouse` | with DOSBox-X's own mouse driver off (`int33=false`; the `testbed` build, or `TESTBED_BUILD`): one WARNING in the log that no mouse driver is loaded, the same reminder printed again once the program has left, and the program still ends with status 0 | `SCUMMVM_DOS_QUITAT` |
 | `nomousesdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
-| `shotsdl` | the SDL3 build without a long file name driver (`lfn=false`; `build-dos-sdl-testbed`, or `SDL_BUILD`): screenshots taken as Alt+S takes them are PNG files of the screen named `SCUM0000.PNG`, `SCUM0001.PNG`, ..., not one long name cut to `SCUMMVM-.PNG` (after which no free name is found); the program ends with status 0 | `SCUMMVM_DOS_SAVESHOTS`, `SCUMMVM_DOS_QUITAT` |
+| `shot` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): screenshots taken as Alt+S takes them are PNG files of the screen named `SCUM0000.PNG`, `SCUM0001.PNG`, ..., not one long name cut to `SCUMMVM-.PNG` (after which no free name is found); the program ends with status 0 | `SCUMMVM_DOS_SAVESHOTS`, `SCUMMVM_DOS_QUITAT` |
+| `shotsdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
 
 `SCUMMVM_DOS_TESTEXIT=1` makes the program leave as soon as the self-tests have run.
 

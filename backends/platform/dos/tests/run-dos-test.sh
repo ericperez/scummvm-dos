@@ -27,12 +27,12 @@
 #                   stay as they were (not white)
 #   nomouse         no mouse driver: one warning in the log, a reminder on leaving, a clean exit (nomousesdl: the same
 #                   on the SDL3 build)
-#   shotsdl         the SDL3 build without long file names: two screenshots taken as Alt+S takes them are two PNG
-#                   files with 8.3 names, not one cut-down name written over
+#   shot            without long file names, two screenshots taken as Alt+S takes them are two PNG files with 8.3
+#                   names, not one cut-down name written over (shotsdl: the same on the SDL3 build)
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe and nomouse (default: build-dos-testbed)
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse and shot (default: build-dos-testbed)
 #   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl and shotsdl (default:
 #                   build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
@@ -46,7 +46,7 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
   sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
 esac
@@ -280,14 +280,12 @@ case "$NAME" in
     LOG=$(program_log)
     echo "$LOG" | grep -qi "DOSPLUGIN: loaded TESTBED.DXE" || fail "the Testbed plug-in was not loaded"
     echo "$LOG" | grep -qi "DOSPLUGIN: unloaded TESTBED.DXE" || fail "the Testbed plug-in was not unloaded"
-    SHOTS=$(ls "$RUN" | grep -ci '^shot.*bmp$')
+    SHOTS=$(ls "$RUN" | grep -ci '^shot.*png$')
     [ "$SHOTS" -ge 3 ] || fail "only $SHOTS screenshots: the engine did not run"
     echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
     echo "$LOG" | grep -q "no mouse driver" && fail "a no-mouse-driver warning, although DOSBox-X has a mouse driver"
     # Testbed's first frames are mostly black: some screenshot must show something
-    NONBLACK=$(python3 -c "
-import sys
-print(max(sum(1 for b in open(f,'rb').read()[1078:][:200000] if b) for f in sys.argv[1:]))" "$RUN"/SHOT*.BMP)
+    NONBLACK=$(python3 "$TESTS_DIR/png-info.py" "$RUN"/SHOT*.PNG | awk '{ if ($4 > most) most = $4 } END { print most + 0 }')
     [ "$NONBLACK" -gt 1000 ] || fail "every screenshot is black"
     ok "Testbed ran through its plug-in, $SHOTS screenshots"
     ;;
@@ -395,15 +393,12 @@ print(max(sum(1 for b in open(f,'rb').read()[1078:][:200000] if b) for f in sys.
     write_conf "$CONF" 64
     run_dosbox "$CONF" 60 -c "mount c $RUN" -c "c:" \
       -c "set SCUMMVM_DOS_SHOTS=5" -c "SCUMMVM.EXE" -c "exit"
-    SHOTS=$(ls "$RUN" | grep -ci '^shot.*bmp$')
+    SHOTS=$(ls "$RUN" | grep -ci '^shot.*png$')
     [ "$SHOTS" -ge 3 ] || fail "the launcher: only $SHOTS screenshots, the program did not run"
     program_log | grep -qi "ERROR:" && fail "the log has an error"
     # A black screen would mean it drew nothing
-    LAST=$(ls "$RUN"/SHOT*.BMP | tail -2 | head -1)
-    NONBLACK=$(python3 -c "
-import sys
-d=open(sys.argv[1],'rb').read()[1078:]
-print(sum(1 for b in d[:200000] if b))" "$LAST")
+    LAST=$(ls "$RUN"/SHOT*.PNG | tail -2 | head -1)
+    NONBLACK=$(python3 "$TESTS_DIR/png-info.py" "$LAST" | awk '{ print $4 + 0 }')
     [ "$NONBLACK" -gt 1000 ] || fail "the launcher: the screen is black"
     ok "the launcher ran, $SHOTS screenshots"
     ;;
@@ -589,7 +584,7 @@ print(sum(1 for b in d[:200000] if b))" "$LAST")
     ok "no mouse driver: one warning in the log, a reminder on leaving, a clean exit"
     ;;
 
-  shotsdl)
+  shot|shotsdl)
     # Without a long file name driver, DOS cuts "scummvm-testbed-00000.png" to SCUMMVM-.PNG: every later name is
     # then taken, and the search for a free one never ends. Screenshots taken as the hotkey takes them
     # (SCUMMVM_DOS_SAVESHOTS) must be PNG files of the screen, each with a name of its own

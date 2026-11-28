@@ -26,6 +26,7 @@
 #include "backends/platform/dos/dos-banner.h"
 #include "backends/platform/dos/dos-dither.h"
 #include "backends/platform/dos/dos-vesa.h"
+#include "common/path.h"
 #include "common/rect.h"
 #include "common/str-array.h"
 #include "graphics/surface.h"
@@ -138,10 +139,19 @@ public:
 	void getGameMouse(int &x, int &y) const;
 
 	/**
-	 * Save the screen as SHOT0001.BMP, SHOT0002.BMP... in the current directory
-	 * (also every so many seconds with SCUMMVM_DOS_SHOTS=<seconds>).
+	 * Save what the screen shows as the SDL backends do: in the folder "screenshotpath" names (the current
+	 * one if empty), under the first free name dosScreenshotFileName() gives, as a PNG (a BMP without PNG
+	 * support).
 	 */
 	void saveScreenshot() override;
+
+	/**
+	 * Save what the screen shows, the cursor included, as a PNG (a BMP without PNG support).
+	 *
+	 * @param path  the file to write
+	 * @return whether it was written
+	 */
+	bool saveScreenshot(const Common::Path &path) const;
 
 	#ifdef USE_RGB_COLOR
 	/** Testing aid (SCUMMVM_DOS_SELFTEST16=1): a screenshot in each high colour format */
@@ -206,7 +216,6 @@ private:
 	void rebuildCursorMap16();
 	void drawCursor16(byte *dst, const Common::Rect &clip);
 	void verifyFrame16();
-	void saveScreenshot16();
 
 	// A high colour game on a 256 colour screen (see dos-dither.h)
 
@@ -349,7 +358,8 @@ private:
 	byte *_vramBuf;
 	unsigned _verifyFrames, _verifyBad;
 
-	// Periodic screenshots (SCUMMVM_DOS_SHOTS)
+	// Periodic screenshots (SCUMMVM_DOS_SHOTS): SHOT0001.PNG, SHOT0002.PNG... in the current folder
+	void saveTestScreenshot();
 
 	uint64 _shotInterval;       ///< in uclock() ticks, 0 = off
 	uint64 _shotNext;

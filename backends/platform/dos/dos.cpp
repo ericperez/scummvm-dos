@@ -128,6 +128,9 @@ private:
 	void parseScriptedClicks(const char *spec);
 	void scriptedClicks();
 
+	// Testing aid, from SCUMMVM_DOS_SAVESHOTS="seconds": the screenshot Alt+S takes, every so many seconds
+	uint32 _saveShotEveryMs, _saveShotAtMs;
+
 	// Testing aid, from SCUMMVM_DOS_RTL="seconds": return to the launcher at that time
 	uint32 _rtlAtMs;
 	bool _rtlSent;
@@ -147,6 +150,7 @@ OSystem_DOS::OSystem_DOS() :
 	_queueHead(0), _queueCount(0),
 	_mouseX(-1), _mouseY(-1), _mouseButtons(0),
 	_clickCount(0), _clickNext(0), _clickPhase(0), _clickAt(0),
+	_saveShotEveryMs(0), _saveShotAtMs(0),
 	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false) {
 	_lastError[0] = '\0';
 	_fsFactory = new POSIXFilesystemFactory();
@@ -222,6 +226,10 @@ void OSystem_DOS::initBackend() {
 	if (const char *clicks = getenv("SCUMMVM_DOS_CLICKS"))
 		parseScriptedClicks(clicks);
 
+	if (const char *saveShots = getenv("SCUMMVM_DOS_SAVESHOTS")) {
+		_saveShotEveryMs = (uint32)atoi(saveShots) * 1000;
+		_saveShotAtMs = _saveShotEveryMs;
+	}
 	if (const char *rtl = getenv("SCUMMVM_DOS_RTL"))
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
 	if (const char *quit = getenv("SCUMMVM_DOS_QUITAT"))
@@ -413,7 +421,7 @@ void OSystem_DOS::pollInput() {
 	// Keyboard; keys that don't fit in the queue wait in the keyboard buffer
 	DosKey key;
 	while (_queueCount < kQueueSize - 2 && dosKeyboardNextKey(key)) {
-		// Alt+S takes a screenshot (SHOT0001.BMP, ...), as in the other ports
+		// Alt+S takes a screenshot (scummvm-<target>-00000.png, ...), as in the other ports
 		if (key.pressed && !key.repeat && key.state.keycode == Common::KEYCODE_s && (key.state.flags & Common::KBD_ALT)) {
 			_dosGfx->saveScreenshot();
 			continue;
@@ -455,6 +463,11 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 		}
 	}
 
+	if (_saveShotEveryMs && getMillis() >= _saveShotAtMs) {
+		_saveShotAtMs = getMillis() + _saveShotEveryMs;
+		warning("DOS test: taking a screenshot as Alt+S does");
+		_dosGfx->saveScreenshot();
+	}
 	if (_rtlAtMs && !_rtlSent && getMillis() >= _rtlAtMs) {
 		_rtlSent = true;
 		Common::Event ev;
