@@ -1,7 +1,5 @@
 #include <cxxtest/TestSuite.h>
 
-#include <string.h>
-
 #include "backends/platform/dos/dos-banner.h"
 
 /**
@@ -48,57 +46,62 @@ public:
 	}
 
 	void test_wrap_short() {
-		char out[64];
-		TS_ASSERT_EQUALS(dosBannerWrap("Hello\n", 20, 3, out, sizeof(out)), 1);
-		TS_ASSERT_EQUALS(strcmp(out, "Hello\n"), 0);
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("Hello\n", 20, 3, out), 1);
+		TS_ASSERT_EQUALS(out, "Hello\n");
 	}
 
 	void test_wrap_at_spaces() {
-		char out[64];
-		TS_ASSERT_EQUALS(dosBannerWrap("one two three four", 9, 5, out, sizeof(out)), 3);
-		TS_ASSERT_EQUALS(strcmp(out, "one two\nthree\nfour\n"), 0);
-		TS_ASSERT_EQUALS(dosBannerWrap("one two three four", 10, 5, out, sizeof(out)), 2);
-		TS_ASSERT_EQUALS(strcmp(out, "one two\nthree four\n"), 0);
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("one two three four", 9, 5, out), 3);
+		TS_ASSERT_EQUALS(out, "one two\nthree\nfour\n");
+		TS_ASSERT_EQUALS(dosBannerWrap("one two three four", 10, 5, out), 2);
+		TS_ASSERT_EQUALS(out, "one two\nthree four\n");
 	}
 
 	void test_wrap_exact_width() {
-		char out[64];
-		TS_ASSERT_EQUALS(dosBannerWrap("abcd efgh", 4, 5, out, sizeof(out)), 2);
-		TS_ASSERT_EQUALS(strcmp(out, "abcd\nefgh\n"), 0);
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("abcd efgh", 4, 5, out), 2);
+		TS_ASSERT_EQUALS(out, "abcd\nefgh\n");
 	}
 
 	void test_wrap_long_word() {
-		char out[64];
-		TS_ASSERT_EQUALS(dosBannerWrap("abcdefghij", 4, 5, out, sizeof(out)), 3);
-		TS_ASSERT_EQUALS(strcmp(out, "abcd\nefgh\nij\n"), 0);
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("abcdefghij", 4, 5, out), 3);
+		TS_ASSERT_EQUALS(out, "abcd\nefgh\nij\n");
 	}
 
 	void test_wrap_newlines() {
-		char out[64];
-		TS_ASSERT_EQUALS(dosBannerWrap("ab\n\ncd\n", 10, 5, out, sizeof(out)), 2);
-		TS_ASSERT_EQUALS(strcmp(out, "ab\ncd\n"), 0);
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("ab\n\ncd\n", 10, 5, out), 2);
+		TS_ASSERT_EQUALS(out, "ab\ncd\n");
 	}
 
 	void test_wrap_max_lines() {
-		char out[64];
-		TS_ASSERT_EQUALS(dosBannerWrap("aa bb cc dd", 2, 2, out, sizeof(out)), 2);
-		TS_ASSERT_EQUALS(strcmp(out, "aa\nbb\n"), 0);
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("aa bb cc dd", 2, 2, out), 2);
+		TS_ASSERT_EQUALS(out, "aa\nbb\n");
 	}
 
 	void test_wrap_launch_message() {
 		// The message the launcher logs as a game starts, on the 320x200 screen: all of it, broken between words
 		const char *msg = "User picked target 'testbed' (engine ID 'testbed', game ID 'testbed')...\n";
 		const DosBannerLayout l = dosBannerLayout(320, 200);
-		char out[256];
-		const int lines = dosBannerWrap(msg, l.perLine, l.maxLines, out, sizeof(out));
-		TS_ASSERT_EQUALS(strcmp(out, "User picked target 'testbed' (engine ID\n'testbed', game ID 'testbed')...\n"), 0);
+		Common::String out;
+		const int lines = dosBannerWrap(msg, l.perLine, l.maxLines, out);
+		TS_ASSERT_EQUALS(out, "User picked target 'testbed' (engine ID\n'testbed', game ID 'testbed')...\n");
 		TS_ASSERT_EQUALS(lines, 2);
 	}
 
-	void test_wrap_small_buffer() {
-		// Room for "abc\ndef\n" and its terminator only
-		char out[9];
-		TS_ASSERT_EQUALS(dosBannerWrap("abc def ghi", 3, 5, out, sizeof(out)), 2);
-		TS_ASSERT_EQUALS(strcmp(out, "abc\ndef\n"), 0);
+	void test_wrap_has_no_limit_but_the_lines() {
+		// The lines are not cut short by a buffer: every line that fits the screen is there
+		Common::String out;
+		TS_ASSERT_EQUALS(dosBannerWrap("abc def ghi", 3, 5, out), 3);
+		TS_ASSERT_EQUALS(out, "abc\ndef\nghi\n");
+		Common::String longWord;
+		for (int letter = 0; letter < 400; letter++)
+			longWord += (char)('a' + letter % 26);
+		TS_ASSERT_EQUALS(dosBannerWrap(longWord.c_str(), 10, 50, out), 40);
+		TS_ASSERT_EQUALS(out.size(), 440u);
 	}
 };

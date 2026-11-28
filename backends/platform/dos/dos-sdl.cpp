@@ -366,8 +366,8 @@ bool dosBannerDraw(SDL_Surface *surface) {
 	if (!g_banner[0] || !surface || !loadRomFont())
 		return false;
 	const DosBannerLayout layout = dosBannerLayout(surface->w, surface->h);
-	char lines[sizeof(g_banner) * 2];
-	dosBannerWrap(g_banner, layout.perLine, layout.maxLines, lines, sizeof(lines));
+	Common::String lines;
+	dosBannerWrap(g_banner, layout.perLine, layout.maxLines, lines);
 
 	const int bpp = SDL_BYTESPERPIXEL(surface->format);
 	if (bpp != 2 && bpp != 4)
@@ -377,7 +377,7 @@ bool dosBannerDraw(SDL_Surface *surface) {
 		SDL_FillSurfaceRect(surface, nullptr, 0);
 
 	int x = layout.margin, y = layout.margin;
-	for (uint i = 0; lines[i]; i++) {
+	for (uint i = 0; i < lines.size(); i++) {
 		const char c = lines[i];
 		if (c == '\n') {
 			x = layout.margin;

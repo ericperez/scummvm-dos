@@ -22,8 +22,7 @@
 #ifndef BACKENDS_PLATFORM_DOS_BANNER_H
 #define BACKENDS_PLATFORM_DOS_BANNER_H
 
-#include <stddef.h>
-#include <string.h>
+#include "common/str.h"
 
 // The banner shown until a game draws, in the 8x8 BIOS font; no DOS calls, so unit tested
 // on the host
@@ -60,16 +59,20 @@ static inline DosBannerLayout dosBannerLayout(int width, int height) {
 }
 
 /**
- * Word-wrap text into out: at most maxLines lines of perLine characters, each ending in a
- * newline (long words are cut, empty lines dropped). Returns the number of lines.
+ * Word-wrap text: at most maxLines lines of perLine characters, each ending in a newline (long
+ * words are cut, empty lines dropped).
+ *
+ * @param text      the text to wrap
+ * @param perLine   the characters that fit across
+ * @param maxLines  the lines that fit down
+ * @param out       set to the lines
+ * @return the number of lines
  */
-static inline int dosBannerWrap(const char *text, int perLine, int maxLines, char *out, size_t outSize) {
-	size_t used = 0;
+static inline int dosBannerWrap(const char *text, int perLine, int maxLines, Common::String &out) {
 	int lines = 0;
 	const char *p = text;
-	if (outSize)
-		out[0] = '\0';
-	if (perLine < 1 || !outSize)
+	out.clear();
+	if (perLine < 1)
 		return 0;
 
 	while (*p && lines < maxLines) {
@@ -96,12 +99,8 @@ static inline int dosBannerWrap(const char *text, int perLine, int maxLines, cha
 		while (keep > 0 && p[keep - 1] == ' ')
 			keep--;
 
-		if (used + keep + 2 > outSize)
-			break;
-		memcpy(out + used, p, keep);
-		used += keep;
-		out[used++] = '\n';
-		out[used] = '\0';
+		out += Common::String(p, keep);
+		out += '\n';
 		lines++;
 
 		p += take;

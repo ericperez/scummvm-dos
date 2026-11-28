@@ -1050,8 +1050,8 @@ void DOSGraphicsManager::showBanner(const char *text) {
 		return;
 
 	const DosBannerLayout layout = dosBannerLayout(_physW, _physH);
-	char wrapped[512];
-	if (!dosBannerWrap(text, layout.perLine, layout.maxLines, wrapped, sizeof(wrapped)))
+	Common::String wrapped;
+	if (!dosBannerWrap(text, layout.perLine, layout.maxLines, wrapped))
 		return;
 
 	clearBanner();
