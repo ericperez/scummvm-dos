@@ -34,6 +34,7 @@
 #include "backends/platform/dos/dos-input.h"
 
 #include "common/config-manager.h"
+#include "common/endian.h"
 #include "common/file.h"
 #include "common/fs.h"
 #include "common/rect.h"
@@ -1137,9 +1138,7 @@ void DOSGraphicsManager::drawBanner(byte *dst, const Common::Rect &clip) {
 						if (bpp == 1) {
 							dst[py * _physW + px] = (byte)color;
 						} else {
-							byte *q = dst + ((size_t)py * _physW + px) * 2;
-							q[0] = color & 0xFF;
-							q[1] = (color >> 8) & 0xFF;
+							WRITE_UINT16(dst + ((size_t)py * _physW + px) * 2, color);
 						}
 					}
 				}
