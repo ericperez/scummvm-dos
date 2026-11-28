@@ -29,12 +29,15 @@
 #                   on the SDL3 build)
 #   shot            without long file names, two screenshots taken as Alt+S takes them are two PNG files with 8.3
 #                   names, not one cut-down name written over (shotsdl: the same on the SDL3 build)
+#   names           without long file names: saves of two targets DOS cuts to the same 8.3 name, and save 100 of a
+#                   game whose extension it cuts, are kept apart; the configuration is saved and read back (namessdl:
+#                   the same on the SDL3 build; nameslfn: with long file names)
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse and shot (default: build-dos-testbed)
-#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl and shotsdl (default:
-#                   build-dos-sdl-testbed)
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names and nameslfn (default: build-dos-testbed)
+#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl and namessdl
+#                   (default: build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
 . "$(dirname "$0")/common.sh"
 
@@ -46,8 +49,8 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
 esac
 WORK=${DOS_TEST_WORK:-$SRC/build-dos-tests}
@@ -609,6 +612,45 @@ case "$NAME" in
     NONBLACK=$(echo "$INFO" | awk '{ if ($4 > most) most = $4 } END { print most + 0 }')
     [ "$NONBLACK" -gt 1000 ] || fail "every screenshot is black"
     ok "$FILES screenshots without long file names: $(echo "$INFO" | awk '{ file = $1; sub(/.*\//, "", file); printf "%s %dx%d ", file, $2, $3 }')"
+    ;;
+
+  names|namessdl|nameslfn)
+    # Without a long file name driver DOS cuts monkey2-vga.000 and monkey2-ega.000 both to MONKEY2-.000, and
+    # savetest.s100 to SAVETEST.S10, the name of save 10: the save manager must keep each save apart, and leave
+    # alone a cut name either target could have. Two runs: the second finds the configuration the first saved
+    LONGNAMES=false
+    [ "$NAME" = nameslfn ] && LONGNAMES=true
+    write_conf "$CONF" 64 "$(printf '[dos]\nlfn=%s\n' "$LONGNAMES")"
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    printf '[scummvm]\r\n\r\n' > "$RUN/SCUMMVM.INI"
+    for target in monkey2-vga monkey2-ega savetest; do
+      printf '[%s]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n\r\n' "$target" >> "$RUN/SCUMMVM.INI"
+    done
+    printf 'OLD' > "$RUN/MONKEY2-.000"
+    printf 'TEN' > "$RUN/SAVETEST.S10"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    # The SDL3 build has no SCUMMVM_DOS_TESTEXIT: it leaves at once with SCUMMVM_DOS_QUITAT
+    LEAVE="set SCUMMVM_DOS_TESTEXIT=1"
+    [ "$NAME" = namessdl ] && LEAVE="set SCUMMVM_DOS_QUITAT=1"
+    run_dosbox "$CONF" 120 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c "set SCUMMVM_DOS_SAVETEST=1" -c "$LEAVE" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c 'copy SCUMMVM.LOG RUN1.LOG' \
+      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+    exited_cleanly
+    FIRST=$(tr -d '\r' < "$RUN/RUN1.LOG" 2>/dev/null)
+    echo "$FIRST" | grep "SAVETEST: FAILED" && fail "a save check failed"
+    echo "$FIRST" | grep -q "SAVETEST: OK [0-9]* checks" || fail "the save self-test did not finish"
+    program_log | grep -q "SAVETEST: OK the configuration of the last run was read back" || fail "the second run did not find the configuration the first saved"
+    [ "$(cat "$RUN/MONKEY2-.000")" = OLD ] || fail "MONKEY2-.000 was written over"
+    [ "$(cat "$RUN/SAVETEST.S10")" = TEN ] || fail "SAVETEST.S10, save 10, was written over"
+    if [ "$LONGNAMES" = true ]; then
+      [ -f "$RUN/monkey2-vga.000" ] && [ -f "$RUN/savetest.s100" ] || fail "with long file names the saves did not keep their long names: $(ls "$RUN" | tr '\n' ' ')"
+    else
+      LONG=$(ls "$RUN" | awk -F. 'length($1) > 8 || length($2) > 3 { print }' | grep -vi '^dosbox')
+      [ -z "$LONG" ] || fail "a name that does not fit 8.3 was written without long file names: $LONG"
+    fi
+    ok "$(echo "$FIRST" | grep -o 'SAVETEST: OK [0-9]* checks' | sed 's/SAVETEST: OK //'), $(echo "$FIRST" | grep -o '[a-z]* long file names' | head -1); the configuration read back by a second run"
     ;;
 
   *)

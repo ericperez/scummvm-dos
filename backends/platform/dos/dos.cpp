@@ -450,6 +450,8 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 			dosKeyboardSelfTest();
 		if (const char *cdMode = getenv("SCUMMVM_DOS_CDTEST"))
 			dosCdSelfTest(cdMode);
+		if (getenv("SCUMMVM_DOS_SAVETEST"))
+			dosSaveSelfTest();
 		#ifdef DYNAMIC_MODULES
 		if (const char *engines = getenv("SCUMMVM_DOS_PLUGINTEST"))
 			dosPluginSelfTest(engines);

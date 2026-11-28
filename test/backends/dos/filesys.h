@@ -208,6 +208,103 @@ public:
 		#endif
 	}
 
+	void test_a_cut_extension_is_not_taken_for_another_save() {
+		#ifndef USE_CLOUD
+		if (_dir.empty())
+			return;
+		// "savetest.s100" cut to 8.3 is "savetest.s10", the name of save 10: that file is not save 100
+		write("savetest.s10", "TEN");
+		DOSSaveFileManager saves(withoutLongNames);
+
+		TS_ASSERT(!saves.exists("savetest.s100"));
+		Common::InSaveFile *in = saves.openForLoading("savetest.s100");
+		TS_ASSERT(in == nullptr);
+		delete in;
+		TS_ASSERT(!saves.removeSavefile("savetest.s100"));
+		TS_ASSERT(exists("savetest.s10"));
+
+		// Save 100 gets a name of its own, and save 10 is left as it was
+		write(saves, "savetest.s100");
+		TS_ASSERT_EQUALS(read("savetest.s10"), "TEN");
+		TS_ASSERT(saves.exists("savetest.s100"));
+		#endif
+	}
+
+	void test_targets_cut_to_the_same_name_do_not_take_each_others_saves() {
+		#ifndef USE_CLOUD
+		if (_dir.empty())
+			return;
+		ConfMan.addGameDomain("monkey2-vga");
+		ConfMan.addGameDomain("monkey2-ega");
+		// A save DJGPP cut to 8.3 without a driver: it could be either target's, so it is neither's
+		write("monkey2-.000", "OLD");
+		DOSSaveFileManager saves(withoutLongNames);
+
+		TS_ASSERT(!saves.exists("monkey2-vga.000"));
+		TS_ASSERT(!saves.exists("monkey2-ega.000"));
+		TS_ASSERT_EQUALS(saves.listSavefiles("monkey2-vga.###").size(), 0u);
+		TS_ASSERT(!saves.removeSavefile("monkey2-ega.000"));
+		TS_ASSERT_EQUALS(read("monkey2-.000"), "OLD");
+
+		// Each target's saves go to a name of their own, and each reads back its own
+		write(saves, "monkey2-vga.000", "VGA");
+		write(saves, "monkey2-ega.000", "EGA");
+		TS_ASSERT_EQUALS(load(saves, "monkey2-vga.000"), "VGA");
+		TS_ASSERT_EQUALS(load(saves, "monkey2-ega.000"), "EGA");
+		TS_ASSERT_EQUALS(saves.listSavefiles("monkey2-vga.###").size(), 1u);
+		TS_ASSERT_EQUALS(read("monkey2-.000"), "OLD");
+
+		ConfMan.removeGameDomain("monkey2-vga");
+		ConfMan.removeGameDomain("monkey2-ega");
+		#endif
+	}
+
+	void test_a_cut_name_only_one_target_has_is_still_found() {
+		#ifndef USE_CLOUD
+		if (_dir.empty())
+			return;
+		ConfMan.addGameDomain("monkey2-vga");
+		ConfMan.addGameDomain("monkey2");
+		write("monkey2-.000", "OLD");
+		DOSSaveFileManager saves(withoutLongNames);
+
+		// "monkey2.000" fits 8.3 and is its own name: the cut name can only be monkey2-vga's
+		TS_ASSERT(saves.exists("monkey2-vga.000"));
+		TS_ASSERT_EQUALS(load(saves, "monkey2-vga.000"), "OLD");
+
+		ConfMan.removeGameDomain("monkey2-vga");
+		ConfMan.removeGameDomain("monkey2");
+		#endif
+	}
+
+	void test_targets_with_the_same_hashed_name_are_not_saved_over_each_other() {
+		#ifndef USE_CLOUD
+		if (_dir.empty())
+			return;
+		// The port's hashed 8.3 name of both is colli695.000: the second target cannot save, rather than write
+		// over the first one's save
+		ConfMan.addGameDomain("collide408");
+		ConfMan.addGameDomain("collide512");
+		Common::Array<Common::String> first, second;
+		dosSaveAliases("collide408.000", first);
+		dosSaveAliases("collide512.000", second);
+		TS_ASSERT_EQUALS(first[0], second[0]);
+
+		DOSSaveFileManager saves(withoutLongNames);
+		Common::OutSaveFile *out = saves.openForSaving("collide512.000", false);
+		TS_ASSERT(out == nullptr);
+		delete out;
+		TS_ASSERT(!exists(first[0]));
+		// With long file names each keeps its own name
+		DOSSaveFileManager longSaves(withLongNames);
+		write(longSaves, "collide512.000");
+		TS_ASSERT(exists("collide512.000"));
+
+		ConfMan.removeGameDomain("collide408");
+		ConfMan.removeGameDomain("collide512");
+		#endif
+	}
+
 	void test_a_save_is_removed_by_its_long_name() {
 		#ifndef USE_CLOUD
 		if (_dir.empty())
@@ -267,15 +364,36 @@ private:
 		delete out;
 	}
 
+	/** What a file in the folder holds */
+	Common::String read(const char *name) {
+		Common::FSNode node(Common::Path(_dir + "/" + name, '/'));
+		Common::SeekableReadStream *in = node.createReadStream();
+		if (!in)
+			return Common::String();
+		Common::String text = in->readString(0, in->size());
+		delete in;
+		return text;
+	}
+
 	#ifndef USE_CLOUD
-	void write(DOSSaveFileManager &saves, const char *name) {
+	void write(DOSSaveFileManager &saves, const char *name, const char *text = "SAVE") {
 		Common::OutSaveFile *out = saves.openForSaving(name, false);
 		TS_ASSERT(out != nullptr);
 		if (!out)
 			return;
-		out->writeString("SAVE");
+		out->writeString(text);
 		out->finalize();
 		delete out;
+	}
+
+	/** What the save called `name` holds */
+	Common::String load(DOSSaveFileManager &saves, const char *name) {
+		Common::InSaveFile *in = saves.openForLoading(name);
+		if (!in)
+			return Common::String();
+		Common::String text = in->readString(0, in->size());
+		delete in;
+		return text;
 	}
 	#endif
 

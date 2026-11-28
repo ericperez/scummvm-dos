@@ -596,6 +596,8 @@ void OSystem_SDL_DOS::initBackend() {
 		if (SdlGraphicsManager *gfx = dynamic_cast<SdlGraphicsManager *>(_graphicsManager))
 			dosPaletteSelfTest(gfx);
 	}
+	if (getenv("SCUMMVM_DOS_SAVETEST"))
+		dosSaveSelfTest();
 }
 
 void OSystem_SDL_DOS::delayMillis(uint msecs) {

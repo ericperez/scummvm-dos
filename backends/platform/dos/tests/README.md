@@ -21,7 +21,7 @@ The suites are in `test/backends/dos/` (`test/module.mk` takes every `*.h` there
 | `DosNamesTestSuite` | 8.3 names, screenshot names with and without long file names, CONFIG.SYS country to language | `dos-names.h` |
 | `DosNetParseTestSuite` | dotted addresses in network byte order, as SDL_net holds them | `dos-netparse.h` |
 | `DosJoystickTestSuite` | game port buttons, calibration, cursor speed | `dos-joystick.h` |
-| `DosFileSysTestSuite` | engine data found by its long name when DOS lists it under the 8.3 one; savegames with long names found, written and renamed with and without a long file name driver, in both directions; savegames already in the current folder (the empty save path) listed (a folder made for the test, `test/system/temp_directory.h`) | `dos-filesys.h` |
+| `DosFileSysTestSuite` | engine data found by its long name when DOS lists it under the 8.3 one; savegames with long names found, written and renamed with and without a long file name driver, in both directions; a name DOS cuts to another save's (two targets, or a cut extension) or a hashed name two targets share is not taken for the save; savegames already in the current folder (the empty save path) listed (a folder made for the test, `test/system/temp_directory.h`) | `dos-filesys.h` |
 | `DosBannerTestSuite` | the message shown while a game starts: its size on each resolution, broken into lines that fit the screen | `dos-banner.h` |
 
 They need a native build tree (default `build-host-test` in the source folder, or `SCUMMVM_HOST_TREE=...`), configured from this source
@@ -78,6 +78,9 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `palsdl` | the SDL3 build: a 320x200 screen in 256 colours, filled with colour 200, then a palette update of colours 0-15 only, as SCUMM games make every frame: in a screenshot colour 200 is still as it was, not white | `SCUMMVM_DOS_PALTEST`, `SCUMMVM_DOS_QUITAT` |
 | `nomouse` | with DOSBox-X's own mouse driver off (`int33=false`; the `testbed` build, or `TESTBED_BUILD`): one WARNING in the log that no mouse driver is loaded, the same reminder printed again once the program has left, and the program still ends with status 0 | `SCUMMVM_DOS_QUITAT` |
 | `nomousesdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
+| `names` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): the saves of `monkey2-vga` and `monkey2-ega` (both cut to `MONKEY2-.000`) and save 100 of `savetest` (cut to `SAVETEST.S10`, save 10's name) are written, read back, listed and removed through the save manager without another save's file being taken; files left under the cut names are untouched; no name longer than 8.3 is written; a second run finds the configuration the first saved | `SCUMMVM_DOS_SAVETEST`, `SCUMMVM_DOS_TESTEXIT` |
+| `namessdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | `SCUMMVM_DOS_SAVETEST`, `SCUMMVM_DOS_QUITAT` |
+| `nameslfn` | the same with long file names (`lfn=true`): the saves keep their long names | `SCUMMVM_DOS_SAVETEST`, `SCUMMVM_DOS_TESTEXIT` |
 | `shot` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): screenshots taken as Alt+S takes them are PNG files of the screen named `SCUM0000.PNG`, `SCUM0001.PNG`, ..., not one long name cut to `SCUMMVM-.PNG` (after which no free name is found); the program ends with status 0 | `SCUMMVM_DOS_SAVESHOTS`, `SCUMMVM_DOS_QUITAT` |
 | `shotsdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
 

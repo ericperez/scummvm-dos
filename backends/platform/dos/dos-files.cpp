@@ -74,6 +74,84 @@ void dosAddDataFolders(Common::SearchSet &set, int priority) {
 	}
 }
 
+namespace {
+
+int g_saveTestFailures = 0;
+int g_saveTestChecks = 0;
+
+void saveTestCheck(bool passed, const char *what) {
+	g_saveTestChecks++;
+	if (!passed) {
+		g_saveTestFailures++;
+		warning("SAVETEST: FAILED %s", what);
+	}
+}
+
+bool saveTestWrite(const Common::String &name, const Common::String &text) {
+	Common::OutSaveFile *out = g_system->getSavefileManager()->openForSaving(name, false);
+	if (!out)
+		return false;
+	out->writeString(text);
+	out->finalize();
+	const bool written = !out->err();
+	delete out;
+	return written;
+}
+
+Common::String saveTestRead(const Common::String &name, bool raw) {
+	Common::SaveFileManager *saves = g_system->getSavefileManager();
+	Common::InSaveFile *in = raw ? saves->openRawFile(name) : saves->openForLoading(name);
+	if (!in)
+		return Common::String();
+	Common::String text = in->readString(0, in->size());
+	delete in;
+	return text;
+}
+
+} // End of anonymous namespace
+
+void dosSaveSelfTest() {
+	Common::SaveFileManager *saves = g_system->getSavefileManager();
+	warning("SAVETEST: start, %s long file names", longFileNames() ? "with" : "without");
+
+	// The next run: the configuration the first one saved is there
+	if (ConfMan.hasKey("dos_savetest_runs", Common::ConfigManager::kApplicationDomain)) {
+		const int runs = ConfMan.getInt("dos_savetest_runs", Common::ConfigManager::kApplicationDomain);
+		warning("SAVETEST: OK the configuration of the last run was read back (run %d)", runs + 1);
+		return;
+	}
+
+	// The runtime test leaves MONKEY2-.000 ("OLD", a cut name both targets have) and SAVETEST.S10 ("TEN", save 10)
+	saveTestCheck(!saves->exists("monkey2-vga.000"), "monkey2-vga.000 is taken to be MONKEY2-.000");
+	saveTestCheck(!saves->exists("monkey2-ega.000"), "monkey2-ega.000 is taken to be MONKEY2-.000");
+	saveTestCheck(saves->listSavefiles("monkey2-vga.###").empty(), "monkey2-vga lists another target's save");
+
+	saveTestCheck(saveTestWrite("monkey2-vga.000", "VGA"), "monkey2-vga.000 cannot be written");
+	saveTestCheck(saveTestWrite("monkey2-ega.000", "EGA"), "monkey2-ega.000 cannot be written");
+	saveTestCheck(saveTestRead("monkey2-vga.000", false) == "VGA", "monkey2-vga.000 does not read back");
+	saveTestCheck(saveTestRead("monkey2-ega.000", false) == "EGA", "monkey2-ega.000 does not read back");
+	saveTestCheck(saves->listSavefiles("monkey2-vga.###").size() == 1, "monkey2-vga does not list its one save");
+
+	saveTestCheck(!saves->exists("savetest.s100"), "save 100 is taken to be save 10");
+	saveTestCheck(saveTestWrite("savetest.s100", "HUNDRED"), "savetest.s100 cannot be written");
+	saveTestCheck(saveTestRead("savetest.s100", false) == "HUNDRED", "savetest.s100 does not read back");
+	saveTestCheck(saveTestRead("savetest.s10", true) == "TEN", "save 10 was written over");
+
+	saveTestCheck(saves->removeSavefile("monkey2-ega.000"), "monkey2-ega.000 cannot be removed");
+	saveTestCheck(!saves->exists("monkey2-ega.000"), "monkey2-ega.000 is still there");
+	saveTestCheck(saveTestRead("monkey2-vga.000", false) == "VGA", "monkey2-vga.000 went with it");
+	saveTestCheck(saveTestRead("monkey2-.000", true) == "OLD", "MONKEY2-.000 was written over or removed");
+
+	// The configuration: saved now, read back by the next run
+	ConfMan.setInt("dos_savetest_runs", 1, Common::ConfigManager::kApplicationDomain);
+	ConfMan.flushToDisk();
+
+	if (g_saveTestFailures)
+		warning("SAVETEST: FAILED %d of %d checks", g_saveTestFailures, g_saveTestChecks);
+	else
+		warning("SAVETEST: OK %d checks", g_saveTestChecks);
+}
+
 Common::String dosSystemLanguage() {
 	// INT 21h, AX=3800h: country information. The country code comes back in BX.
 	__dpmi_regs r;
