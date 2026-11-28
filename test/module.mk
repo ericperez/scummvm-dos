@@ -59,6 +59,10 @@ endif
 	TEST_LIBS += engines/ultima/libultima.a
 endif
 
+ifdef ENABLE_SCI
+	TESTS += $(srcdir)/test/engines/sci/*.h
+endif
+
 ifeq ($(ENABLE_TWINE), STATIC_PLUGIN)
 	TESTS += $(srcdir)/test/engines/twine/*.h
 	TEST_LIBS += engines/twine/libtwine.a

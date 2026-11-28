@@ -298,8 +298,7 @@ void Portrait::doit(Common::Point position, uint16 resourceId, uint16 noun, uint
 			do {
 				g_sci->getEngineState()->sleep(1);
 				curEvent = _event->getSciEvent(kSciEventAny);
-				if (curEvent.type == kSciEventMousePress ||
-					(curEvent.type == kSciEventKeyDown && curEvent.character == kSciKeyEsc) ||
+				if (isSkipSpeechEvent(curEvent) ||
 					g_sci->getEngineState()->abortScriptProcessing == kAbortQuitGame ||
 					g_sci->getEngineState()->_delayedRestoreGameId != -1)
 					userAbort = true;
@@ -321,8 +320,7 @@ void Portrait::doit(Common::Point position, uint16 resourceId, uint16 noun, uint
 				do {
 					g_sci->getEngineState()->sleep(1);
 					curEvent = _event->getSciEvent(kSciEventAny);
-					if (curEvent.type == kSciEventMousePress ||
-						(curEvent.type == kSciEventKeyDown && curEvent.character == kSciKeyEsc) ||
+					if (isSkipSpeechEvent(curEvent) ||
 						g_sci->getEngineState()->abortScriptProcessing == kAbortQuitGame)
 						userAbort = true;
 					curPosition = _audio->getAudioPosition();
@@ -379,8 +377,7 @@ void Portrait::doit(Common::Point position, uint16 resourceId, uint16 noun, uint
 		do {
 			g_sci->getEngineState()->sleep(1);
 			curEvent = _event->getSciEvent(kSciEventAny);
-			if (curEvent.type == kSciEventMousePress ||
-				(curEvent.type == kSciEventKeyboard && curEvent.data == kSciKeyEsc) ||
+			if (isSkipSpeechEvent(curEvent) ||
 				g_sci->getEngineState()->abortScriptProcessing == kAbortQuitGame)
 				userAbort = true;
 			curPosition = _audio->getAudioPosition();
