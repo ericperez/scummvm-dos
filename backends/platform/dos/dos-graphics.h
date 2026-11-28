@@ -26,6 +26,7 @@
 #include "backends/platform/dos/dos-banner.h"
 #include "backends/platform/dos/dos-dither.h"
 #include "backends/platform/dos/dos-vesa.h"
+#include "common/events.h"
 #include "common/path.h"
 #include "common/rect.h"
 #include "common/str-array.h"
@@ -41,7 +42,11 @@
  *
  * SCUMMVM_DOS_VERIFY=1 checks video memory against a full redraw after every update.
  */
-class DOSGraphicsManager : public GraphicsManager {
+namespace Common {
+class Keymap;
+}
+
+class DOSGraphicsManager : public GraphicsManager, public Common::EventObserver {
 public:
 	enum {
 		kVgaWidth = 320,     ///< Physical screen of VGA mode 13h
@@ -152,6 +157,16 @@ public:
 	 * @return whether it was written
 	 */
 	bool saveScreenshot(const Common::Path &path) const;
+
+	/**
+	 * The backend's graphics actions, as SdlGraphicsManager::getKeymap() has them: "Save screenshot" (Alt+S).
+	 *
+	 * @return a new keymap, for OSystem::getGlobalKeymaps()
+	 */
+	Common::Keymap *getKeymap();
+
+	/** Carry out the actions of getKeymap(); registered as an event observer by the backend. */
+	bool notifyEvent(const Common::Event &event) override;
 
 	#ifdef USE_RGB_COLOR
 	/** Testing aid (SCUMMVM_DOS_SELFTEST16=1): a screenshot in each high colour format */

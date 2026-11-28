@@ -42,7 +42,7 @@ Legend: **same** = as other builds, **new** = added in the parity work (2026-11-
 | FriBidi (right-to-left text) | yes | **new**: stable and all (Arabic, Hebrew, Persian: the launcher mirrors and the text runs right to left; tried with Hebrew) | new |
 | Theora, MPEG-2, Bink, Indeo, QuickTime, Smacker video | yes | yes (stable and all) | same |
 | VP8 / VP9 (libvpx) | yes | left out: only SLUDGE games' cutscenes use it; they are skipped (with a log line) and the game goes on | not yet |
-| Screenshots (Alt+S) | PNG | **new**: PNG, named and placed as on the other ports (`scummvm-<target>-00000.png` in `screenshotpath`, or the current folder); without a long file name driver `SCUM0000.PNG`, `SCUM0001.PNG`, ... on both builds | new |
+| Screenshots (Alt+S) | PNG | **new**: Alt+S is the "Save screenshot" action of the Graphics keymap, so it can be remapped, as on the SDL backends; PNG, named and placed as on the other ports (`scummvm-<target>-00000.png` in `screenshotpath`, or the current folder); without a long file name driver `SCUM0000.PNG`, `SCUM0001.PNG`, ... on both builds | new |
 
 ## The Graphics options tab
 

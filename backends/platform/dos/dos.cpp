@@ -39,6 +39,8 @@
 #include "common/textconsole.h"
 
 #include "backends/events/default/default-events.h"
+#include "backends/keymapper/hardware-input.h"
+#include "backends/keymapper/keymap.h"
 #include "backends/log/log.h"
 #include "backends/fs/posix/posix-fs-factory.h"
 #include "backends/modular-backend.h"
@@ -88,6 +90,9 @@ public:
 	void addSysArchivesToSearchSet(Common::SearchSet &s, int priority) override;
 	Common::String getSystemLanguage() const override;
 
+	Common::KeymapArray getGlobalKeymaps() override;
+	Common::HardwareInputSet *getHardwareInputSet() override;
+
 private:
 	Common::WriteStream *createLogFile();
 	void openLog();
@@ -128,7 +133,7 @@ private:
 	void parseScriptedClicks(const char *spec);
 	void scriptedClicks();
 
-	// Testing aid, from SCUMMVM_DOS_SAVESHOTS="seconds": the screenshot Alt+S takes, every so many seconds
+	// Testing aid, from SCUMMVM_DOS_SAVESHOTS="seconds": Alt+S pressed every so many seconds
 	uint32 _saveShotEveryMs, _saveShotAtMs;
 
 	// Testing aid, from SCUMMVM_DOS_RTL="seconds": return to the launcher at that time
@@ -161,6 +166,8 @@ static OSystem_DOS *g_dosSystem = nullptr;
 
 OSystem_DOS::~OSystem_DOS() {
 	g_dosSystem = nullptr;
+	if (_eventManager && _dosGfx)
+		_eventManager->getEventDispatcher()->unregisterObserver(_dosGfx);
 	// A run that never got as far as initBackend() (--add, --list-games) still has its log
 	openLog();
 	delete _logger;
@@ -210,6 +217,8 @@ void OSystem_DOS::initBackend() {
 
 	_timerManager = new DefaultTimerManager();
 	_eventManager = new DefaultEventManager(this);
+	// The graphics actions of the Graphics keymap (Alt+S)
+	_eventManager->getEventDispatcher()->registerObserver(_dosGfx, 10, false);
 	_savefileManager = dosCreateSaveFileManager();
 	_graphicsManager = _dosGfx;
 	_dosMixer = new DOSMixerManager(); // Sound Blaster, or silence without one
@@ -421,12 +430,6 @@ void OSystem_DOS::pollInput() {
 	// Keyboard; keys that don't fit in the queue wait in the keyboard buffer
 	DosKey key;
 	while (_queueCount < kQueueSize - 2 && dosKeyboardNextKey(key)) {
-		// Alt+S takes a screenshot (scummvm-<target>-00000.png, ...), as in the other ports
-		if (key.pressed && !key.repeat && key.state.keycode == Common::KEYCODE_s && (key.state.flags & Common::KBD_ALT)) {
-			_dosGfx->saveScreenshot();
-			continue;
-		}
-
 		Common::Event ev;
 		ev.type = key.pressed ? Common::EVENT_KEYDOWN : Common::EVENT_KEYUP;
 		ev.kbd = key.state;
@@ -465,8 +468,14 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 
 	if (_saveShotEveryMs && getMillis() >= _saveShotAtMs) {
 		_saveShotAtMs = getMillis() + _saveShotEveryMs;
-		warning("DOS test: taking a screenshot as Alt+S does");
-		_dosGfx->saveScreenshot();
+		// Alt+S, pressed and let go, through the keymapper
+		warning("DOS test: pressing Alt+S");
+		Common::Event press;
+		press.type = Common::EVENT_KEYDOWN;
+		press.kbd = Common::KeyState(Common::KEYCODE_s, 's', Common::KBD_ALT);
+		pushEvent(press);
+		press.type = Common::EVENT_KEYUP;
+		pushEvent(press);
 	}
 	if (_rtlAtMs && !_rtlSent && getMillis() >= _rtlAtMs) {
 		_rtlSent = true;
@@ -612,6 +621,23 @@ void OSystem_DOS::addSysArchivesToSearchSet(Common::SearchSet &s, int priority) 
 Common::String OSystem_DOS::getSystemLanguage() const {
 	// From the country set in CONFIG.SYS
 	return dosSystemLanguage();
+}
+
+// As OSystem_SDL::getGlobalKeymaps(): the global keymaps, and the graphics manager's
+Common::KeymapArray OSystem_DOS::getGlobalKeymaps() {
+	Common::KeymapArray globalMaps = BaseBackend::getGlobalKeymaps();
+	globalMaps.push_back(_dosGfx->getKeymap());
+	return globalMaps;
+}
+
+// As OSystem_SDL::getHardwareInputSet(): the mouse and the keyboard (the game port moves the cursor itself)
+Common::HardwareInputSet *OSystem_DOS::getHardwareInputSet() {
+	using namespace Common;
+
+	CompositeHardwareInputSet *inputSet = new CompositeHardwareInputSet();
+	inputSet->addHardwareInputSet(new MouseHardwareInputSet(defaultMouseButtons));
+	inputSet->addHardwareInputSet(new KeyboardHardwareInputSet(defaultKeys, defaultModifiers));
+	return inputSet;
 }
 
 int main(int argc, char *argv[]) {

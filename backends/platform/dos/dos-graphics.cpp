@@ -33,6 +33,9 @@
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-input.h"
 
+#include "backends/keymapper/action.h"
+#include "backends/keymapper/keymap.h"
+
 #include "common/config-manager.h"
 #include "common/endian.h"
 #include "common/file.h"
@@ -40,6 +43,7 @@
 #include "common/rect.h"
 #include "common/str.h"
 #include "common/textconsole.h"
+#include "common/translation.h"
 #include "common/util.h"
 #include "engines/engine.h"
 #include "graphics/surface.h"
@@ -1376,6 +1380,38 @@ static bool writeScreenshot(Common::WriteStream &out, const Graphics::Surface &d
 	return Image::writeBMP(out, data, palette);
 }
 #endif
+
+// The custom backend action events of getKeymap()
+enum DosGraphicsAction {
+	kDosActionSaveScreenshot = 100
+};
+
+Common::Keymap *DOSGraphicsManager::getKeymap() {
+	using namespace Common;
+
+	Keymap *keymap = new Keymap(Keymap::kKeymapTypeGlobal, "dos-graphics", _("Graphics"));
+
+	Action *action = new Action("SCRS", _("Save screenshot"));
+	action->addDefaultInputMapping("A+s");
+	action->setCustomBackendActionEvent(kDosActionSaveScreenshot);
+	keymap->addAction(action);
+
+	return keymap;
+}
+
+bool DOSGraphicsManager::notifyEvent(const Common::Event &event) {
+	if (event.type != Common::EVENT_CUSTOM_BACKEND_ACTION_START)
+		return false;
+
+	switch ((DosGraphicsAction)event.customType) {
+	case kDosActionSaveScreenshot:
+		saveScreenshot();
+		return true;
+
+	default:
+		return false;
+	}
+}
 
 void DOSGraphicsManager::saveScreenshot() {
 	if (!_modeSet)
