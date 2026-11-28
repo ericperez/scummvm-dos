@@ -14,7 +14,7 @@ dither.h   DosDitherTestSuite   15 dos-dither.h
 modes.h    DosModesTestSuite    37 dos-modes.h
 names.h    DosNamesTestSuite    17 dos-names.h
 netparse.h DosNetParseTestSuite 10 dos-netparse.h
-joystick.h DosJoystickTestSuite 10 dos-joystick.h
+joystick.h DosJoystickTestSuite 12 dos-joystick.h
 filesys.h  DosFileSysTestSuite  19 dos-filesys.h
 banner.h   DosBannerTestSuite   10 dos-banner.h
 scancodes.h DosScanCodesTestSuite 20 dos-scancodes.h

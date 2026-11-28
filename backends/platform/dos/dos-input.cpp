@@ -170,7 +170,7 @@ void dosMouseSetPosition(int x, int y) {
 	__dpmi_int(0x33, &r);
 }
 
-// Joystick on the game port, moving the mouse cursor
+// Joystick on the game port, as ScummVM's joystick events
 
 // Port 0x201: a write starts the axis timers, which run longer for more resistance;
 // bits 0-3 read set while they run, and bits 4-7 are the buttons, clear when pressed
@@ -182,8 +182,38 @@ static const int kJoyTimeout = 8000;
 static bool g_joyPresent = false;
 static int g_joyCenterX = 0, g_joyCenterY = 0; ///< timer length with the stick centred, in port reads
 static uint32 g_joyLastMs = 0;
-static int g_joyButtons = 0;
-static int g_joyFracX = 0, g_joyFracY = 0;     ///< pixels not yet moved, in thousandths
+static int g_joyButtons = 0;                    ///< the buttons last reported pressed (dosJoyButtons())
+static int16 g_joyPositions[2] = { 0, 0 };      ///< the axis positions last reported
+
+// Testing aid, from SCUMMVM_DOS_JOYTEST=1: no port reads, but a stick that is centred, then has button 1
+// pressed and let go, then is pushed all the way right and let go again (g_joyTestScript)
+static bool g_joyTest = false;
+static uint32 g_joyTestNowMs = 0;   ///< the time of the reading asked for
+static uint32 g_joyTestStartMs = 0; ///< the time of the first reading after start-up, 0 before it
+
+struct DosJoyTestStep {
+	uint32 untilMs; ///< from the first reading
+	int rawX, rawY, buttons;
+};
+static const DosJoyTestStep g_joyTestScript[] = {
+	{ 1000, 100, 100, 0 },   // centred
+	{ 1300, 100, 100, 1 },   // button 1 pressed
+	{ 1500, 100, 100, 0 },
+	{ 3000, 200, 100, 0 },   // all the way right
+	{ 0xFFFFFFFF, 100, 100, 0 }
+};
+
+static void joyTestRead(int &rawX, int &rawY, int &buttons) {
+	if (!g_joyTestStartMs && g_joyTestNowMs)
+		g_joyTestStartMs = g_joyTestNowMs;
+	const uint32 elapsed = g_joyTestStartMs ? g_joyTestNowMs - g_joyTestStartMs : 0;
+	uint step = 0;
+	while (elapsed >= g_joyTestScript[step].untilMs)
+		step++;
+	rawX = g_joyTestScript[step].rawX;
+	rawY = g_joyTestScript[step].rawY;
+	buttons = g_joyTestScript[step].buttons;
+}
 
 /** One reading of the first stick. False if an axis timer never ran out. */
 static bool joyReadOnce(int &x, int &y, int &buttons) {
@@ -211,6 +241,11 @@ static bool joyReadOnce(int &x, int &y, int &buttons) {
 
 /** A reading free of the delays that an interrupt in the middle of it adds: the shorter of two. */
 static bool joyRead(int &x, int &y, int &buttons) {
+	if (g_joyTest) {
+		joyTestRead(x, y, buttons);
+		return true;
+	}
+
 	int x1, y1, b1, x2, y2, b2;
 	if (!joyReadOnce(x1, y1, b1))
 		return false;
@@ -232,6 +267,7 @@ bool dosJoystickInit() {
 	const char *wanted = getenv("SCUMMVM_DOS_JOYSTICK");
 	if (!wanted || wanted[0] == '0')
 		return false;
+	g_joyTest = getenv("SCUMMVM_DOS_JOYTEST") != nullptr;
 
 	// The stick must be centred now. Take a few readings: all must complete, and
 	// agree with each other to within a quarter.
@@ -257,39 +293,58 @@ bool dosJoystickInit() {
 	return true;
 }
 
-void dosJoystickUpdate(uint32 nowMs, int &buttons) {
-	buttons = g_joyButtons;
-	if (!g_joyPresent || !g_mouseAvailable)
-		return;
+bool dosJoystickPresent() {
+	return g_joyPresent;
+}
+
+int dosJoystickUpdate(uint32 nowMs, Common::Event *events) {
+	if (!g_joyPresent)
+		return 0;
 
 	// About 30 times a second: each reading holds the program up for as long as the timers run
-	uint32 dt = nowMs - g_joyLastMs;
-	if (g_joyLastMs != 0 && dt < 33)
-		return;
+	if (g_joyLastMs != 0 && nowMs - g_joyLastMs < 33)
+		return 0;
 	g_joyLastMs = nowMs;
-	if (dt > 100)
-		dt = 100;
 
 	int x, y, b;
+	g_joyTestNowMs = nowMs;
 	if (!joyRead(x, y, b))
-		return; // a failed reading changes nothing
+		return 0; // a failed reading changes nothing
 
-	g_joyButtons = b;
-	buttons = b;
+	int count = 0;
 
-	// How far each axis moves the cursor (dos-joystick.h): a dead zone in the middle,
-	// and a gentle curve so that small movements are precise
-	int axes[2] = { x, y };
-	int centres[2] = { g_joyCenterX, g_joyCenterY };
-	int *fracs[2] = { &g_joyFracX, &g_joyFracY };
-	int moves[2];
-	for (int a = 0; a < 2; a++) {
-		// A full deflection crosses the screen in a second
-		moves[a] = dosJoyAxisMove(axes[a], centres[a], *fracs[a], a == 0 ? g_screenW : g_screenH, (int)dt);
+	// The axes (dos-joystick.h): a dead zone in the middle, then the whole range of a joystick axis
+	const int raws[2] = { x, y };
+	const int centres[2] = { g_joyCenterX, g_joyCenterY };
+	const int axisIds[2] = { Common::JOYSTICK_AXIS_LEFT_STICK_X, Common::JOYSTICK_AXIS_LEFT_STICK_Y };
+	for (int axis = 0; axis < 2; axis++) {
+		const int16 position = dosJoyAxisPosition(raws[axis], centres[axis]);
+		if (position == g_joyPositions[axis])
+			continue;
+		g_joyPositions[axis] = position;
+		Common::Event &event = events[count++];
+		event = Common::Event();
+		event.type = Common::EVENT_JOYAXIS_MOTION;
+		event.joystick.axis = axisIds[axis];
+		event.joystick.position = position;
+		if (g_joyTest)
+			warning("JOYTEST: axis %d at %d", axis, position);
 	}
 
-	if (moves[0] || moves[1])
-		dosMouseSetPosition(CLIP(g_lastX + moves[0], 0, g_screenW - 1), CLIP(g_lastY + moves[1], 0, g_screenH - 1));
+	// The buttons that went down or up
+	for (int button = 0; button < kDosJoyButtons; button++) {
+		const int bit = 1 << button;
+		if ((b & bit) == (g_joyButtons & bit))
+			continue;
+		Common::Event &event = events[count++];
+		event = Common::Event();
+		event.type = (b & bit) ? Common::EVENT_JOYBUTTON_DOWN : Common::EVENT_JOYBUTTON_UP;
+		event.joystick.button = dosJoyButtonId(button);
+		if (g_joyTest)
+			warning("JOYTEST: button %d %s", button + 1, (b & bit) ? "down" : "up");
+	}
+	g_joyButtons = b;
+	return count;
 }
 
 // The BIOS fallback: presses only, no releases (see dosKeyboardNextKey())

@@ -32,11 +32,16 @@
 #   names           without long file names: saves of two targets DOS cuts to the same 8.3 name, and save 100 of a
 #                   game whose extension it cuts, are kept apart; the configuration is saved and read back (namessdl:
 #                   the same on the SDL3 build; nameslfn: with long file names)
+#   joy             the joystick's events go through the keymapper: its stick moves the cursor (the virtual mouse),
+#                   its first button is a left click (a scripted stick, SCUMMVM_DOS_JOYTEST)
+#   joyport         DOSBox-X's joystick on the game port is found, and the keymapper knows its inputs
+#   joysdl          the SDL3 build opens the game port joystick through SDL's joystick driver
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names and nameslfn (default: build-dos-testbed)
-#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl and namessdl
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy and joyport (default:
+#                   build-dos-testbed)
+#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl and joysdl
 #                   (default: build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
 . "$(dirname "$0")/common.sh"
@@ -49,8 +54,8 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
 esac
 WORK=${DOS_TEST_WORK:-$SRC/build-dos-tests}
@@ -651,6 +656,52 @@ case "$NAME" in
       [ -z "$LONG" ] || fail "a name that does not fit 8.3 was written without long file names: $LONG"
     fi
     ok "$(echo "$FIRST" | grep -o 'SAVETEST: OK [0-9]* checks' | sed 's/SAVETEST: OK //'), $(echo "$FIRST" | grep -o '[a-z]* long file names' | head -1); the configuration read back by a second run"
+    ;;
+
+  joy|joyport)
+    # joy: a stick scripted by SCUMMVM_DOS_JOYTEST (centred; button 1 pressed and let go; pushed all the way right
+    # for a second and a half) on the launcher: its events arrive, the keymapper makes a left click of the button
+    # and the virtual mouse moves the cursor right. joyport: DOSBox-X's own joystick, read through the game port
+    write_conf "$CONF" 64 "$(printf '[joystick]\njoysticktype=2axis\n')"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    SCRIPTED=
+    [ "$NAME" = joy ] && SCRIPTED=1
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
+      -c "set SCUMMVM_DOS_JOYSTICK=1" ${SCRIPTED:+-c "set SCUMMVM_DOS_JOYTEST=1"} -c "set SCUMMVM_DOS_QUITAT=10" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    echo "$LOG" | grep -q "DOS: joystick found on the game port" || fail "no joystick was found on the game port"
+    echo "$LOG" | grep -q "No hardware input were defined" && fail "the keymapper was given no hardware inputs"
+    echo "$LOG" | grep -q "HardwareInput with ID 'JOY_" && fail "the keymapper does not know the joystick's inputs"
+    echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
+    if [ -z "$SCRIPTED" ]; then
+      echo "$LOG" | grep -q "JOYTEST" && fail "the scripted stick was used"
+      ok "DOSBox-X's joystick found on the game port, the keymapper knows its inputs"
+    fi
+    echo "$LOG" | grep -q "JOYTEST: axis 0 at 32767" || fail "no axis event for the stick pushed right"
+    echo "$LOG" | grep -q "JOYTEST: button 1 down" || fail "no button event"
+    echo "$LOG" | grep -q "JOYTEST: left button down" || fail "button 1 was not made a left click"
+    echo "$LOG" | grep -q "JOYTEST: left button up" || fail "the left click was not let go"
+    MOVED=$(echo "$LOG" | sed -n 's/.*JOYTEST: cursor moved right from \([0-9]*\) to \([0-9]*\).*/\1 \2/p' | tail -1)
+    [ -n "$MOVED" ] && [ $(( $(echo "$MOVED" | cut -d' ' -f2) - $(echo "$MOVED" | cut -d' ' -f1) )) -ge 200 ] \
+      || fail "the virtual mouse did not move the cursor right (${MOVED:-not at all})"
+    ok "button 1 a left click, the stick pushed right moved the cursor from $(echo "$MOVED" | sed 's/ / to /')"
+    ;;
+
+  joysdl)
+    # The SDL3 build: SDL's DOS joystick driver finds DOSBox-X's joystick on the game port and ScummVM opens it,
+    # as on the other SDL platforms; the keymapper then knows the joystick's inputs
+    write_conf "$CONF" 64 "$(printf '[joystick]\njoysticktype=2axis\n')"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" -c "set SCUMMVM_DOS_QUITAT=6" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    echo "$LOG" | grep -q "Using joystick: DOS Gameport Joystick" || fail "SDL did not open the game port joystick"
+    echo "$LOG" | grep -q "HardwareInput with ID 'JOY_" && fail "the keymapper does not know the joystick's inputs"
+    echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
+    ok "SDL opened the game port joystick; the keymapper knows its inputs"
     ;;
 
   *)

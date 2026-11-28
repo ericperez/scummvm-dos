@@ -20,7 +20,7 @@ The suites are in `test/backends/dos/` (`test/module.mk` takes every `*.h` there
 | `DosModesTestSuite` | choosing the launcher's resolution (EDID, VESA mode lists), the SDL build's scale factor and video modes, and which modes the monitor and the video memory can take | `dos-modes.h` |
 | `DosNamesTestSuite` | 8.3 names, screenshot names with and without long file names, CONFIG.SYS country to language | `dos-names.h` |
 | `DosNetParseTestSuite` | dotted addresses in network byte order, as SDL_net holds them | `dos-netparse.h` |
-| `DosJoystickTestSuite` | game port buttons, calibration, cursor speed | `dos-joystick.h` |
+| `DosJoystickTestSuite` | game port buttons and the joystick buttons they are, calibration, axis positions (the dead zone, the full range) | `dos-joystick.h` |
 | `DosFileSysTestSuite` | engine data found by its long name when DOS lists it under the 8.3 one; savegames with long names found, written and renamed with and without a long file name driver, in both directions; a name DOS cuts to another save's (two targets, or a cut extension) or a hashed name two targets share is not taken for the save; savegames already in the current folder (the empty save path) listed (a folder made for the test, `test/system/temp_directory.h`) | `dos-filesys.h` |
 | `DosBannerTestSuite` | the message shown while a game starts: its size on each resolution, broken into lines that fit the screen | `dos-banner.h` |
 
@@ -81,6 +81,9 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `names` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): the saves of `monkey2-vga` and `monkey2-ega` (both cut to `MONKEY2-.000`) and save 100 of `savetest` (cut to `SAVETEST.S10`, save 10's name) are written, read back, listed and removed through the save manager without another save's file being taken; files left under the cut names are untouched; no name longer than 8.3 is written; a second run finds the configuration the first saved | `SCUMMVM_DOS_SAVETEST`, `SCUMMVM_DOS_TESTEXIT` |
 | `namessdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | `SCUMMVM_DOS_SAVETEST`, `SCUMMVM_DOS_QUITAT` |
 | `nameslfn` | the same with long file names (`lfn=true`): the saves keep their long names | `SCUMMVM_DOS_SAVETEST`, `SCUMMVM_DOS_TESTEXIT` |
+| `joy` | the joystick's events go through the keymapper (the `testbed` build, or `TESTBED_BUILD`): a stick scripted by `SCUMMVM_DOS_JOYTEST` (button 1 pressed and let go, then pushed all the way right) gives axis and button events, the left click of the default keymap, and the virtual mouse moves the launcher's cursor to the right | `SCUMMVM_DOS_JOYSTICK`, `SCUMMVM_DOS_JOYTEST`, `SCUMMVM_DOS_QUITAT` |
+| `joyport` | DOSBox-X's own joystick (`joysticktype=2axis`) is found on the game port, and the keymapper knows the joystick's inputs | `SCUMMVM_DOS_JOYSTICK`, `SCUMMVM_DOS_QUITAT` |
+| `joysdl` | the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`): SDL's DOS joystick driver finds DOSBox-X's joystick and ScummVM opens it; the keymapper knows its inputs | `SCUMMVM_DOS_QUITAT` |
 | `shot` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): screenshots taken as Alt+S takes them are PNG files of the screen named `SCUM0000.PNG`, `SCUM0001.PNG`, ..., not one long name cut to `SCUMMVM-.PNG` (after which no free name is found); the program ends with status 0 | `SCUMMVM_DOS_SAVESHOTS`, `SCUMMVM_DOS_QUITAT` |
 | `shotsdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
 

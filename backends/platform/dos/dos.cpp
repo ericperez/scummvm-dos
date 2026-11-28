@@ -66,6 +66,41 @@
 	#include "backends/platform/dos/dos-net.h"
 #endif
 
+/**
+ * Testing aid (SCUMMVM_DOS_JOYTEST, with SCUMMVM_DOS_JOYSTICK): logs what the keymapper makes of the joystick's
+ * events, the left clicks and how far the cursor goes.
+ */
+class DosJoyTestObserver : public Common::EventObserver {
+public:
+	DosJoyTestObserver() : _firstX(-1), _farthestX(-1) {}
+
+	bool notifyEvent(const Common::Event &event) override {
+		switch (event.type) {
+		case Common::EVENT_LBUTTONDOWN:
+			warning("JOYTEST: left button down at %d,%d", event.mouse.x, event.mouse.y);
+			break;
+		case Common::EVENT_LBUTTONUP:
+			warning("JOYTEST: left button up at %d,%d", event.mouse.x, event.mouse.y);
+			break;
+		case Common::EVENT_MOUSEMOVE:
+			if (_firstX < 0)
+				_firstX = _farthestX = event.mouse.x;
+			if (event.mouse.x > _farthestX + 20) {
+				_farthestX = event.mouse.x;
+				warning("JOYTEST: cursor moved right from %d to %d", _firstX, _farthestX);
+			}
+			break;
+		default:
+			break;
+		}
+		return false;
+	}
+
+private:
+	int _firstX;    ///< where the first move put the cursor
+	int _farthestX; ///< the farthest right logged
+};
+
 class OSystem_DOS : public ModularMixerBackend, public ModularGraphicsBackend, Common::EventSource {
 public:
 	OSystem_DOS();
@@ -93,6 +128,7 @@ public:
 
 	Common::KeymapArray getGlobalKeymaps() override;
 	Common::HardwareInputSet *getHardwareInputSet() override;
+	bool hasFeature(Feature feature) override;
 
 private:
 	Common::WriteStream *createLogFile();
@@ -229,9 +265,12 @@ void OSystem_DOS::initBackend() {
 	dosKeyboardInit();
 	if (getenv("SCUMMVM_DOS_JOYSTICK")) {
 		if (dosJoystickInit())
-			debug(1, "DOS: joystick found on the game port (moves the cursor, buttons click)");
+			debug(1, "DOS: joystick found on the game port (its stick moves the virtual mouse, buttons A and B click)");
 		else
 			warning("DOS: SCUMMVM_DOS_JOYSTICK is set but no joystick answered on the game port");
+		// Testing aid: what the keymapper makes of the joystick's events goes to the log
+		if (getenv("SCUMMVM_DOS_JOYTEST"))
+			_eventManager->getEventDispatcher()->registerObserver(new DosJoyTestObserver(), 1, true);
 	}
 	if (const char *clicks = getenv("SCUMMVM_DOS_CLICKS"))
 		parseScriptedClicks(clicks);
@@ -356,12 +395,13 @@ void OSystem_DOS::pollInput() {
 	int x = _mouseX, y = _mouseY, buttons = 0;
 	int pressed[3], released[3];
 
-	// The joystick moves the mouse driver's cursor
-	int joyButtons = 0;
-	dosJoystickUpdate(getMillis(), joyButtons);
+	// The joystick: ScummVM's joystick events, which the keymapper's virtual mouse turns into cursor moves
+	Common::Event joyEvents[kDosJoyMaxEvents];
+	const int joyEventCount = dosJoystickUpdate(getMillis(), joyEvents);
+	for (int index = 0; index < joyEventCount; index++)
+		pushEvent(joyEvents[index]);
 
 	dosMousePoll(x, y, buttons, pressed, released);
-	buttons |= joyButtons;
 
 	if (x != _mouseX || y != _mouseY) {
 		int dx = (_mouseX < 0) ? 0 : x - _mouseX;
@@ -640,7 +680,16 @@ Common::HardwareInputSet *OSystem_DOS::getHardwareInputSet() {
 	CompositeHardwareInputSet *inputSet = new CompositeHardwareInputSet();
 	inputSet->addHardwareInputSet(new MouseHardwareInputSet(defaultMouseButtons));
 	inputSet->addHardwareInputSet(new KeyboardHardwareInputSet(defaultKeys, defaultModifiers));
+	if (dosJoystickPresent())
+		inputSet->addHardwareInputSet(new JoystickHardwareInputSet(defaultJoystickButtons, defaultJoystickAxes));
 	return inputSet;
+}
+
+// As OSystem_SDL::hasFeature(): the joystick settings (dead zone, cursor speed) while there is a joystick
+bool OSystem_DOS::hasFeature(Feature feature) {
+	if (feature == kFeatureJoystickDeadzone || feature == kFeatureKbdMouseSpeed)
+		return dosJoystickPresent();
+	return ModularGraphicsBackend::hasFeature(feature);
 }
 
 int main(int argc, char *argv[]) {

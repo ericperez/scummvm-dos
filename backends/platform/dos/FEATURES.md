@@ -71,7 +71,7 @@ one entry or none, and the Shader controls).
 | Mouse wheel | yes | **new**: drivers with the wheel API (CuteMouse 1.9 and later) | new |
 | Keyboard | yes | IRQ 1 hook, press and release | same |
 | Other keyboard layouts | yes (the system's) | **new**: the layout loaded with DOS's `KEYB` is followed (tried with German; the unit tests also cover French AZERTY, accented letters, shifted symbols and AltGr). KEYB turns scan codes into the characters of the active code page and puts them in the BIOS keyboard buffer; the program pairs each key press with that character by its scan code and converts it from the code page (437, 737, 775, 850, 852, 855, 857, 858, 860, 861, 862, 863, 865, 866 and 869 are built in; the page is asked of DOS, INT 21h AX=6601h) to Unicode for the text the engines and the launcher see. AltGr (the right Alt key) types its characters, and a dead key waits for the next key. Key codes follow the layout too (on AZERTY, the key that types `a` is `a`). Without a loaded layout it is the US one, as before. Tested with `KEYB GR` under DOSBox-X (`tests/run-dos-test.sh kbd`) and by unit tests (`test/backends/dos/keymap.h`); not yet tried on the real keyboard | new |
-| Joystick / gamepad | yes | **new**: game port (port 0x201) stick moves the cursor, two buttons click; off unless `SCUMMVM_DOS_JOYSTICK=1` is set, and not yet tried on real hardware | opt-in |
+| Joystick / gamepad | yes | **new**: the game port (port 0x201) gives ScummVM's joystick events, as on the SDL backends: two axes and four buttons, mapped in the Keymaps tab; by default the stick moves the cursor (the keymapper's virtual mouse, its speed and dead zone in the Controls options) and buttons 1 and 2 click left and right; off unless `SCUMMVM_DOS_JOYSTICK=1` is set, and not yet tried on real hardware | opt-in |
 | Touch screen, on-screen controls, virtual keyboard | yes | no | no |
 
 ## User interface and system
@@ -193,7 +193,7 @@ What the SDL3 build gives up or has not got, and is not done for now:
   waits.
 * **Test hooks.** `SCUMMVM_DOS_SHOTS`, `SCUMMVM_DOS_RTL` and `SCUMMVM_DOS_QUITAT` work in both backends;
   `SCUMMVM_DOS_CLICKS`, `SCUMMVM_DOS_SELFTEST16` and the like are in the own backend only.
-* **No joystick switch** (`SCUMMVM_DOS_JOYSTICK`): SDL reads the game port itself.
+* **No joystick switch** (`SCUMMVM_DOS_JOYSTICK`): SDL's DOS joystick driver reads the game port itself, and ScummVM opens the joystick it finds (`joystick_num`) as on the other SDL platforms.
 * **Nearptr.** SDL's DOS drivers need the "fat DS" trick (`__djgpp_nearptr_enable()`, called first in `main`), which
   switches off the DPMI host's memory protection.
 * **Sample rate.** SDL opens the card at ScummVM's 44.1 kHz; the own backend plays 22 kHz. (`--output-rate=22050` only

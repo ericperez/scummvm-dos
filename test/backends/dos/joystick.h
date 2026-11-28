@@ -3,25 +3,33 @@
 #include "backends/platform/dos/dos-joystick.h"
 
 /**
- * The joystick of the DOS port, the arithmetic part: the buttons in a game port reading, whether the
- * readings of a resting stick are those of a stick, and how far a stick position moves the cursor.
- * See dos-joystick.h.
+ * The joystick of the DOS port, the arithmetic part: the buttons in a game port reading and the joystick
+ * buttons they are, whether the readings of a resting stick are those of a stick, and the axis positions
+ * the joystick events give. See dos-joystick.h.
  */
 class DosJoystickTestSuite : public CxxTest::TestSuite {
 public:
-	void test_buttons_are_the_low_two_of_the_high_nibble_and_active_low() {
+	void test_buttons_are_the_high_nibble_and_active_low() {
 		TS_ASSERT_EQUALS(dosJoyButtons(0xFF), 0);                // nothing pressed: all bits high
 		TS_ASSERT_EQUALS(dosJoyButtons(0xEF), 1);                // bit 4 low: button 1
 		TS_ASSERT_EQUALS(dosJoyButtons(0xDF), 2);                // bit 5 low: button 2
 		TS_ASSERT_EQUALS(dosJoyButtons(0xCF), 3);                // both
+		TS_ASSERT_EQUALS(dosJoyButtons(0xBF), 4);                // bit 6 low: button 3
+		TS_ASSERT_EQUALS(dosJoyButtons(0x7F), 8);                // bit 7 low: button 4
 	}
 
-	void test_the_second_sticks_buttons_and_the_axis_bits_are_ignored() {
-		TS_ASSERT_EQUALS(dosJoyButtons(0x3F), 0);                // buttons 3 and 4 (the second stick)
+	void test_the_axis_bits_are_ignored() {
 		TS_ASSERT_EQUALS(dosJoyButtons(0xF0), 0);                // axes running
 		TS_ASSERT_EQUALS(dosJoyButtons(0xFC), 0);
-		TS_ASSERT_EQUALS(dosJoyButtons(0x00), 3);                // everything low: both of the first two pressed
+		TS_ASSERT_EQUALS(dosJoyButtons(0x00), 15);               // everything low: all four pressed
 		TS_ASSERT_EQUALS(dosJoyButtons(0xEF | 0x0F), 1);
+	}
+
+	void test_buttons_are_the_joystick_buttons_sdl_gives_them() {
+		TS_ASSERT_EQUALS(dosJoyButtonId(0), (int)Common::JOYSTICK_BUTTON_A);    // left click in the default keymap
+		TS_ASSERT_EQUALS(dosJoyButtonId(1), (int)Common::JOYSTICK_BUTTON_B);    // right click
+		TS_ASSERT_EQUALS(dosJoyButtonId(2), (int)Common::JOYSTICK_BUTTON_X);
+		TS_ASSERT_EQUALS(dosJoyButtonId(3), (int)Common::JOYSTICK_BUTTON_Y);
 	}
 
 	void test_a_steady_centred_stick_is_calibrated() {
@@ -58,76 +66,34 @@ public:
 		TS_ASSERT(!dosJoyCalibrated(0, 0, 0, 0, 0, 0, 0, cx, cy));
 	}
 
-	void test_a_stick_at_rest_does_not_move_the_cursor() {
-		int fraction = 0;
-		TS_ASSERT_EQUALS(dosJoyAxisMove(100, 100, fraction, 640, 33), 0);
-		TS_ASSERT_EQUALS(fraction, 0);
+	void test_a_stick_at_rest_is_at_the_centre() {
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(100, 100), 0);
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(100, 0), 0);         // no calibration: nothing
 	}
 
 	void test_the_dead_zone_is_a_fifth_of_the_travel() {
-		int fraction = 500;                                      // left over from before: forgotten at rest
-		TS_ASSERT_EQUALS(dosJoyAxisMove(119, 100, fraction, 640, 100), 0);   // 190 thousandths
-		TS_ASSERT_EQUALS(fraction, 0);
-		TS_ASSERT_EQUALS(dosJoyAxisMove(81, 100, fraction, 640, 100), 0);
-		TS_ASSERT(dosJoyAxisMove(125, 100, fraction, 640, 100) != 0 || fraction != 0);   // 250: out of the zone
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(119, 100), 0);       // 190 thousandths
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(80, 100), 0);        // 200: still in it
+		TS_ASSERT(dosJoyAxisPosition(125, 100) > 0);             // 250: out of it
+		TS_ASSERT(dosJoyAxisPosition(75, 100) < 0);
 	}
 
-	void test_full_deflection_crosses_the_screen_in_a_second() {
-		int fraction = 0;
-		TS_ASSERT_EQUALS(dosJoyAxisMove(200, 100, fraction, 640, 1000), 640);    // all the way right
-		TS_ASSERT_EQUALS(fraction, 0);
-		TS_ASSERT_EQUALS(dosJoyAxisMove(0, 100, fraction, 480, 1000), -480);     // all the way left, on a 480 line screen
+	void test_full_deflection_is_the_full_axis() {
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(200, 100), Common::JOYAXIS_MAX);
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(0, 100), -Common::JOYAXIS_MAX);
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(500, 100), Common::JOYAXIS_MAX);    // beyond it: the same
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(-300, 100), -Common::JOYAXIS_MAX);
 	}
 
-	void test_beyond_full_deflection_is_full_deflection() {
-		int fraction = 0;
-		TS_ASSERT_EQUALS(dosJoyAxisMove(500, 100, fraction, 640, 1000), 640);
-		TS_ASSERT_EQUALS(dosJoyAxisMove(-300, 100, fraction, 640, 1000), -640);
-	}
-
-	void test_small_deflections_are_damped() {
-		int fraction = 0;
-		// 600 thousandths: 400 beyond the zone of 800, half: squared is a quarter of full speed
-		TS_ASSERT_EQUALS(dosJoyAxisMove(160, 100, fraction, 640, 1000), 160);
-		fraction = 0;
-		TS_ASSERT_EQUALS(dosJoyAxisMove(40, 100, fraction, 640, 1000), -160);    // the same on the other side
-	}
-
-	void test_speed_rises_with_the_deflection() {
-		int last = 0;
+	void test_the_axis_is_linear_beyond_the_dead_zone() {
+		// 600 thousandths: halfway between the dead zone and full deflection
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(160, 100), Common::JOYAXIS_MAX / 2);
+		TS_ASSERT_EQUALS(dosJoyAxisPosition(40, 100), -(Common::JOYAXIS_MAX / 2));
+		int16 last = 0;
 		for (int raw = 120; raw <= 200; raw += 5) {
-			int fraction = 0;
-			const int move = dosJoyAxisMove(raw, 100, fraction, 640, 1000);
-			TS_ASSERT(move >= last);
-			last = move;
+			const int16 position = dosJoyAxisPosition(raw, 100);
+			TS_ASSERT(position >= last);
+			last = position;
 		}
-	}
-
-	void test_little_steps_add_up_through_the_fraction() {
-		// 600 thousandths at 10 ms a step is 1.6 pixels: 16 pixels in ten steps, none lost
-		int fraction = 0, total = 0;
-		for (int i = 0; i < 10; i++)
-			total += dosJoyAxisMove(160, 100, fraction, 640, 10);
-		TS_ASSERT_EQUALS(total, 16);
-		TS_ASSERT_EQUALS(fraction, 0);
-	}
-
-	void test_the_same_going_the_other_way() {
-		int fraction = 0, total = 0;
-		for (int i = 0; i < 10; i++)
-			total += dosJoyAxisMove(40, 100, fraction, 640, 10);
-		TS_ASSERT_EQUALS(total, -16);
-		TS_ASSERT_EQUALS(fraction, 0);
-	}
-
-	void test_no_time_no_movement() {
-		int fraction = 0;
-		TS_ASSERT_EQUALS(dosJoyAxisMove(200, 100, fraction, 640, 0), 0);
-	}
-
-	void test_a_bad_centre_does_not_divide_by_zero() {
-		int fraction = 0;
-		TS_ASSERT_EQUALS(dosJoyAxisMove(50, 0, fraction, 640, 33), 0);
-		TS_ASSERT_EQUALS(dosJoyAxisMove(50, -5, fraction, 640, 33), 0);
 	}
 };

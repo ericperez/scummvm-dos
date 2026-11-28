@@ -22,6 +22,7 @@
 #ifndef BACKENDS_PLATFORM_DOS_INPUT_H
 #define BACKENDS_PLATFORM_DOS_INPUT_H
 
+#include "common/events.h"
 #include "common/keyboard.h"
 
 /**
@@ -52,11 +53,24 @@ int dosMouseTakeWheel();
  */
 bool dosJoystickInit();
 
+/** Whether dosJoystickInit() found a joystick. */
+bool dosJoystickPresent();
+
+enum {
+	kDosJoyMaxEvents = 6 ///< the most events one dosJoystickUpdate() gives: two axes and four buttons
+};
+
 /**
- * Read the joystick (about 30 times a second at most), move the mouse driver's
- * cursor, and set buttons (bit 0 left, bit 1 right). Call before dosMousePoll().
+ * Read the joystick (about 30 times a second at most) and give what changed since the last reading as
+ * ScummVM's joystick events, as the SDL backends do: EVENT_JOYAXIS_MOTION for the two axes of the stick,
+ * EVENT_JOYBUTTON_DOWN and EVENT_JOYBUTTON_UP for its four buttons. The keymapper's virtual mouse moves
+ * the cursor with them.
+ *
+ * @param nowMs   the time, in milliseconds
+ * @param events  filled with the events, kDosJoyMaxEvents at most
+ * @return the number of events
  */
-void dosJoystickUpdate(uint32 nowMs, int &buttons);
+int dosJoystickUpdate(uint32 nowMs, Common::Event *events);
 
 /** A key going down, going up, or repeating while held. */
 struct DosKey {
