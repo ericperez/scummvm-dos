@@ -148,6 +148,22 @@ struct SciEvent {
 #endif
 };
 
+/**
+ * Checks whether an event skips a line of speech that the interpreter waits
+ * for itself, such as the hi-res portraits of the Windows release of KQ6.
+ *
+ * A mouse click and Esc skip it, as in the original interpreter, and so does
+ * '.', the key that skips a line of speech in the other engines.
+ *
+ * @param event The event read while the line is playing.
+ * @return True if the event skips the line.
+ */
+inline bool isSkipSpeechEvent(const SciEvent &event) {
+	if (event.type == kSciEventMousePress)
+		return true;
+	return event.type == kSciEventKeyDown && (event.character == kSciKeyEsc || event.character == '.');
+}
+
 class EventManager {
 public:
 	EventManager(bool fontIsExtended);
