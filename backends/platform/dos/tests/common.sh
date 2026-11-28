@@ -23,8 +23,8 @@ build_dir() {
 
 # Configure a named DOS test build into its folder (build_dir):
 #
-#   stable            the stable profile, engines as plug-ins, on the port's own backend
-#   stable-sdl        the same on SDL3's DOS driver, configure-dos.sh's default (needs deps/build-sdl3.sh)
+#   stable            the stable profile, engines as plug-ins, on the port's own backend (configure-dos.sh's default)
+#   stable-sdl        the same on SDL3's DOS driver (optional, needs deps/build-sdl3.sh)
 #   stable-static     engines inside the program (DOS_STATIC=1): the plug-in checks' control
 #   testbed           Testbed only, as a plug-in: for the tests that need no game data
 #   sdl-testbed       the same on SDL3 (the sdl test's build)

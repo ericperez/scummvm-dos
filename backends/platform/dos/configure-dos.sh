@@ -5,10 +5,11 @@
 # Usage:  configure-dos.sh stable [build-folder]
 #
 #   backends/platform/dos/configure-dos.sh stable
-#   make -C build-dos-stable-sdl -j8
+#   make -C build-dos-stable -j8
 #
-# The build uses SDL3's DOS driver unless DOS_BACKEND=dos. The default build folder is build-dos-stable-sdl
-# in the source folder (build-dos-stable with DOS_BACKEND=dos; -static is added for DOS_STATIC=1).
+# The build uses the port's own backend unless DOS_BACKEND=sdl: SDL3's DOS support is still pre-alpha, so the
+# SDL3 build is optional. The default build folder is build-dos-stable in the source folder (build-dos-stable-sdl
+# with DOS_BACKEND=sdl; -static is added for DOS_STATIC=1).
 # ENGINES_ONLY and EXTRA_ENGINES need a folder of their own.
 #
 # Environment:
@@ -16,15 +17,15 @@
 #   ENGINES_ONLY=...      only these engines, e.g. "scumm" (sub-engines by name: scumm_7_8, he)
 #   DOS_NO_NETWORK=1      leave out the local web server (Watt-32)
 #   DOS_NO_TRANSLATION=1  leave out the translated user interface
-#   DOS_BACKEND=sdl|dos   SDL3's DOS driver for video, input and PCM (the default, needs deps/build-sdl3.sh),
-#                         or the port's own VGA/VESA, keyboard, mouse and Sound Blaster code
+#   DOS_BACKEND=dos|sdl   the port's own VGA/VESA, keyboard, mouse and Sound Blaster code (the default), or
+#                         SDL3's DOS driver for video, input and PCM (optional, pre-alpha; needs deps/build-sdl3.sh)
 #   DOS_STATIC=1          engines inside the program instead of plug-ins
 #   DOS_NO_OPENMPT=1      leave out tracker music (libopenmpt)
 #   DOS_MT32EMU=1         add the software MT-32 synthesiser (Pentium II or faster)
 #   DJGPP_HOME, DEPS      the cross compiler and the cross-built libraries (see dos-env.sh)
 
 PROFILE=$1
-DOS_BACKEND=${DOS_BACKEND:-sdl}
+DOS_BACKEND=${DOS_BACKEND:-dos}
 case "$PROFILE" in
   stable) ;;
   *) echo "usage: configure-dos.sh stable [build-folder]" >&2; exit 2 ;;

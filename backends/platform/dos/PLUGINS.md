@@ -32,8 +32,8 @@ program and 84 MB of plug-ins.
 ## Making and running it
 
     backends/platform/dos/configure-dos.sh stable
-    make -C build-dos-stable-sdl -j8
-    make -C build-dos-stable-sdl dosdist
+    make -C build-dos-stable -j8
+    make -C build-dos-stable dosdist
 
 `make dosdist` runs `make-dist.sh` (which can also be run on its own: `make-dist.sh <build> <build>/dist`) and zips
 `dist/` into the build folder as the release archive, `scummvm-<version>-dos.zip` (`-dos-static.zip` for a

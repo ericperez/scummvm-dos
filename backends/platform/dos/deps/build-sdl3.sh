@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-compile SDL3 (with its DOS driver) for 32-bit MS-DOS with DJGPP, targeting the 486, as a static
-# library. The SDL3 backend of the port needs it (configure-dos.sh's default, DOS_BACKEND=sdl).
+# library. The optional SDL3 backend of the port needs it (DOS_BACKEND=sdl; the default is the port's own backend).
 #
 #   sources   $L/src/SDL3    (fetch-sources.sh)
 #   objects   $L/build/SDL3
