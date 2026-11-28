@@ -26,6 +26,7 @@
 
 #include "common/str.h"
 #include "common/array.h"
+#include "common/util.h"
 
 /** The 8.3 name DOS gives a file: the base cut to 8 characters, the extension to 3 */
 inline Common::String dosShortName(const Common::String &name) {
@@ -64,12 +65,12 @@ inline void dosSaveAliases(const Common::String &name, Common::Array<Common::Str
 	Common::String ext = dot == Common::String::npos ? Common::String() : Common::String(name.c_str() + dot + 1).substr(0, 3);
 
 	// Lower case, without the characters 8.3 cannot hold
+	Common::String lowerBase(base);
+	lowerBase.toLowercase();
 	Common::String clean;
-	for (uint i = 0; i < base.size(); i++) {
-		char c = base[i];
-		if (c >= 'A' && c <= 'Z')
-			c += 'a' - 'A';
-		if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '$' || c == '!' || c == '#' || c == '&' || c == '@')
+	for (uint i = 0; i < lowerBase.size(); i++) {
+		const char c = lowerBase[i];
+		if (Common::isAlnum(c) || c == '_' || c == '-' || c == '$' || c == '!' || c == '#' || c == '&' || c == '@')
 			clean += c;
 	}
 	if (clean.empty())
@@ -77,13 +78,11 @@ inline void dosSaveAliases(const Common::String &name, Common::Array<Common::Str
 	Common::String suffix = ext.empty() ? Common::String() : "." + ext;
 
 	// FNV-1a of the lower case name
+	Common::String lowerName(name);
+	lowerName.toLowercase();
 	uint32 h = 2166136261u;
-	for (uint i = 0; i < name.size(); i++) {
-		char c = name[i];
-		if (c >= 'A' && c <= 'Z')
-			c += 'a' - 'A';
-		h = (h ^ (byte)c) * 16777619u;
-	}
+	for (uint i = 0; i < lowerName.size(); i++)
+		h = (h ^ (byte)lowerName[i]) * 16777619u;
 	static const char hex[] = "0123456789abcdef";
 	Common::String hashName = clean.substr(0, 5);
 	hashName += hex[(h >> 8) & 15];

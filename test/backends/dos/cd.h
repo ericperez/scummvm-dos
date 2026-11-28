@@ -495,6 +495,13 @@ public:
 		TS_ASSERT_EQUALS(dosCdDriveLetter(nullptr), -1);
 	}
 
+	void test_drive_letters_are_ascii_letters_only() {
+		TS_ASSERT_EQUALS(dosCdDriveLetter("\xC4"), -1);    // a code page letter is no drive
+		TS_ASSERT_EQUALS(dosCdDriveLetter("\xE4:"), -1);
+		TS_ASSERT_EQUALS(dosCdDriveLetter("1:"), -1);
+		TS_ASSERT_EQUALS(dosCdDriveLetter("z"), 25);
+	}
+
 	void test_the_mixer_of_the_card_in_blaster() {
 		unsigned base = 1;
 		TS_ASSERT_EQUALS(dosCdBlasterMixer("A220 I5 D1 H5 P330 T6", base), kDosCdMixerSb16);

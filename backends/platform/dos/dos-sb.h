@@ -24,6 +24,8 @@
 
 #include <stdint.h>
 
+#include "common/str.h"
+
 /**
  * Sound Blaster playback through an auto-init DMA ring buffer: 16-bit stereo on
  * an SB16, 8-bit mono on any card with DSP 2.00 or later.
@@ -97,7 +99,7 @@ public:
 
 	/** Why init() failed, or which modes it had to give up on (for the log). */
 	const char *getError() const {
-		return _error;
+		return _error.c_str();
 	}
 
 	/** Information, for logging */
@@ -141,7 +143,7 @@ private:
 	bool installIrq();
 	void removeIrq();
 	int readSb16Irq();
-	void setError(const char *text);
+	void setError(const Common::String &text);
 
 	bool _active;
 	bool _bits16;
@@ -171,7 +173,7 @@ private:
 	bool _irqInstalled;
 
 	int _activeChannel;
-	char _error[160];
+	Common::String _error;
 };
 
 #endif

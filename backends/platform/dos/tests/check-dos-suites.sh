@@ -9,16 +9,16 @@ fail() { echo "DOS SUITES FAILED: $1"; exit 1; }
 # <test file> <suite> <least tests> <the DOS header it tests>
 SUITES="
 keymap.h   DosKeymapTestSuite   15 dos-keymap.h
-cd.h       DosCdTestSuite       20 dos-cd.h
+cd.h       DosCdTestSuite       43 dos-cd.h
 dither.h   DosDitherTestSuite   15 dos-dither.h
 modes.h    DosModesTestSuite    37 dos-modes.h
-names.h    DosNamesTestSuite    16 dos-names.h
+names.h    DosNamesTestSuite    17 dos-names.h
 netparse.h DosNetParseTestSuite 10 dos-netparse.h
 joystick.h DosJoystickTestSuite 10 dos-joystick.h
 filesys.h  DosFileSysTestSuite  10 dos-filesys.h
 banner.h   DosBannerTestSuite   10 dos-banner.h
 scancodes.h DosScanCodesTestSuite 20 dos-scancodes.h
-blaster.h  DosBlasterTestSuite  12 dos-blaster.h
+blaster.h  DosBlasterTestSuite  17 dos-blaster.h
 vesa.h     DosVesaTestSuite     12 dos-vesainfo.h
 dmaclock.h DosDmaClockTestSuite 20 dos-dmaclock.h
 "

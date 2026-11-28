@@ -53,6 +53,17 @@ public:
 		TS_ASSERT(dosNameFits83(a[0]));
 	}
 
+	void test_save_aliases_keep_only_what_83_holds() {
+		// Code page characters, spaces and '+' are left out of the cut names; the rest is lower case
+		Common::Array<Common::String> aliases;
+		dosSaveAliases("Caf\xE9 Save+Game.000", aliases);
+		TS_ASSERT_EQUALS(aliases.size(), 11u);
+		TS_ASSERT_EQUALS(aliases[1], "cafsav~1.000");
+		TS_ASSERT_EQUALS(aliases[10], "cafsaveg.000");
+		TS_ASSERT(aliases[0].hasPrefix("cafsa"));
+		TS_ASSERT(dosNameFits83(aliases[0]));
+	}
+
 	void test_hash_alias_tells_targets_apart() {
 		Common::Array<Common::String> a, b, c;
 		dosSaveAliases("bladerunner-win.000", a);

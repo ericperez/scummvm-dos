@@ -55,6 +55,15 @@ public:
 		TS_ASSERT_EQUALS(b.type, 6u);
 	}
 
+	void test_bytes_above_127_end_a_number_and_start_no_field() {
+		// A code page character (\xE9, \xC4) is no digit and no field letter
+		const DosBlaster blaster = dosParseBlaster("A22\xE9 I5 \xC4" "7 D1");
+		TS_ASSERT_EQUALS(blaster.base, 0x22u);
+		TS_ASSERT_EQUALS(blaster.irq, 5);
+		TS_ASSERT_EQUALS(blaster.dma, 1);
+		TS_ASSERT_EQUALS(blaster.type, 0u);
+	}
+
 	void test_ports_are_hexadecimal_and_the_rest_decimal() {
 		const DosBlaster b = dosParseBlaster("A2C0 I11 D1 PFF0");
 		TS_ASSERT_EQUALS(b.base, 0x2C0u);

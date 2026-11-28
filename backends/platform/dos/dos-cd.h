@@ -28,6 +28,7 @@
 
 #include "common/endian.h"
 #include "common/scummsys.h"
+#include "common/util.h"
 
 #include "backends/platform/dos/dos-blaster.h"
 
@@ -422,14 +423,9 @@ inline bool dosCdLoopPlaying(const DosCdLoop &s, uint32 now, bool driveBusy) {
 inline int dosCdDriveLetter(const char *text) {
 	if (!text)
 		return -1;
-	const char c = text[0];
-	int letter;
-	if (c >= 'a' && c <= 'z')
-		letter = c - 'a';
-	else if (c >= 'A' && c <= 'Z')
-		letter = c - 'A';
-	else
+	if (!Common::isAlpha(text[0]))
 		return -1;
+	const int letter = toupper((byte)text[0]) - 'A';
 	if (text[1] != 0 && text[1] != ':')
 		return -1;
 	if (text[1] == ':' && text[2] != 0 && text[2] != '\\' && text[2] != '/')

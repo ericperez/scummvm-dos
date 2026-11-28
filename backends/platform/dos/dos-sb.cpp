@@ -160,18 +160,16 @@ SoundBlaster::SoundBlaster() :
 	_irqMasked(false), _origPicMask(0), _irqPort(0), _irqBit(0), _cascadeTouched(false), _origMasterMask(0),
 	_irqInstalled(false),
 	_activeChannel(-1) {
-	_error[0] = 0;
 }
 
 SoundBlaster::~SoundBlaster() {
 	shutdown();
 }
 
-void SoundBlaster::setError(const char *text) {
-	size_t used = strlen(_error);
-	if (used + 3 >= sizeof(_error))
-		return;
-	snprintf(_error + used, sizeof(_error) - used, "%s%s", used ? "; " : "", text);
+void SoundBlaster::setError(const Common::String &text) {
+	if (!_error.empty())
+		_error += "; ";
+	_error += text;
 }
 
 bool SoundBlaster::dspWrite(uint8_t value) {
@@ -459,9 +457,7 @@ bool SoundBlaster::installIrq() {
 	while (g_isr.irqCount < 2) {
 		if ((unsigned)((uclock() - begin) * 1000 / UCLOCKS_PER_SEC) > limitMs) {
 			removeIrq();
-			char note[96];
-			snprintf(note, sizeof(note), "IRQ %d did not arrive, so no underrun protection", _irq);
-			setError(note);
+			setError(Common::String::format("IRQ %d did not arrive, so no underrun protection", _irq));
 			return false;
 		}
 	}
@@ -497,7 +493,7 @@ bool SoundBlaster::init(unsigned requestedRate, int bits, bool useIrq) {
 	if (_active)
 		return true;
 
-	_error[0] = 0;
+	_error.clear();
 
 	// The card's settings, from e.g. BLASTER=A220 I7 D1 H5 T6 (those not given: none)
 	const DosBlaster blaster = dosParseBlaster(getenv("BLASTER"));
@@ -576,9 +572,7 @@ bool SoundBlaster::init(unsigned requestedRate, int bits, bool useIrq) {
 				running = true;
 			} else {
 				stopPlayback();
-				char note[64];
-				snprintf(note, sizeof(note), "8-bit DMA channel %d does not move", channel);
-				setError(note);
+				setError(Common::String::format("8-bit DMA channel %d does not move", channel));
 			}
 		}
 	}

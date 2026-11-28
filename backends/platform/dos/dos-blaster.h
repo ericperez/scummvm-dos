@@ -24,6 +24,7 @@
 #define BACKENDS_PLATFORM_DOS_BLASTER_H
 
 #include "common/scummsys.h"
+#include "common/util.h"
 
 // The settings of a Sound Blaster card, from the BLASTER variable, and the arithmetic of its
 // DSP's sample rates, for dos-sb.cpp, dos-midi.cpp and dos-cdaudio.cpp. No DOS calls, so unit
@@ -51,12 +52,12 @@ inline uint dosBlasterNumber(const char *&p, uint radix, bool &any) {
 	uint value = 0;
 	any = false;
 	for (;; p++) {
-		const char c = (*p >= 'A' && *p <= 'Z') ? (char)(*p - 'A' + 'a') : *p;
+		const char c = *p;
 		uint digit;
-		if (c >= '0' && c <= '9')
+		if (Common::isDigit(c))
 			digit = c - '0';
-		else if (radix == 16 && c >= 'a' && c <= 'f')
-			digit = c - 'a' + 10;
+		else if (radix == 16 && Common::isXDigit(c))
+			digit = tolower((byte)c) - 'a' + 10;
 		else
 			return value;
 		value = value * radix + digit;
@@ -87,7 +88,7 @@ inline DosBlaster dosParseBlaster(const char *text) {
 			continue;
 		}
 
-		const char tag = (*p >= 'a' && *p <= 'z') ? (char)(*p - 'a' + 'A') : *p;
+		const char tag = (char)toupper((byte)p[0]);
 		p++;
 		bool any;
 		uint value;
