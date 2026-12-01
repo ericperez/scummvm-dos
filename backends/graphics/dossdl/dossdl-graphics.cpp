@@ -472,6 +472,8 @@ void DOSSdlGraphicsManager::logStartupNotes() {
 	_guiWarnings.clear();
 	_guiNotes.clear();
 
+	// What the rest of the backend found (such as no TCP/IP stack for the local web server)
+	dosLogStartup();
 }
 
 void DOSSdlGraphicsManager::showBanner(const char *text) {

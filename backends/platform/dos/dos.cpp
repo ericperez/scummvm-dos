@@ -317,7 +317,7 @@ void OSystem_DOS::logStartup() {
 	#endif
 }
 
-// Called once the screen is in a graphics mode (base/main.cpp): what start-up found goes to the log, not the text screen
+// Called once the screen is in a graphics mode (DOSGraphicsManager): what start-up found goes to the log, not the text screen
 void dosLogStartup() {
 	if (g_dosSystem)
 		g_dosSystem->logStartup();

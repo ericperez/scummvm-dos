@@ -32,6 +32,7 @@
 #include "backends/platform/dos/dos-graphics.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-input.h"
+#include "backends/platform/dos/dos-backend.h"
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/keymap.h"
@@ -66,6 +67,7 @@ static void restoreTextModeAtExit() {
 
 DOSGraphicsManager::DOSGraphicsManager() :
 	_modeSet(false),
+	_startupLogged(false),
 	_screenChangeID(0),
 	_physW(kVgaWidth), _physH(kVgaHeight), _useVesa(false),
 	_offX(0), _offY(0),
@@ -595,6 +597,16 @@ void DOSGraphicsManager::beginGFXTransaction() {
 }
 
 OSystem::TransactionError DOSGraphicsManager::endGFXTransaction() {
+	const OSystem::TransactionError result = endTransaction();
+	// The screen is in a graphics mode now: what start-up found goes to the log, not the text screen
+	if (_modeSet && !_startupLogged) {
+		_startupLogged = true;
+		dosLogStartup();
+	}
+	return result;
+}
+
+OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 	if (!_pending)
 		return OSystem::kTransactionSuccess;
 	_pending = false;

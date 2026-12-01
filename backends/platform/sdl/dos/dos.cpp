@@ -91,8 +91,8 @@ void dosPumpAudio() {
 	SDL_Delay(0);
 }
 
-// Called once the screen is in a graphics mode (base/main.cpp): what start-up found goes to the log, not the text
-// screen
+// Called once the screen is in a graphics mode (DOSSdlGraphicsManager): what start-up found goes to the log, not
+// the text screen
 void dosLogStartup() {
 	#ifdef USE_SDL_NET
 	// Warns if there is no TCP/IP stack for the local web server

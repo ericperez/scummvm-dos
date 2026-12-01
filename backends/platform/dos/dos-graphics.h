@@ -259,7 +259,11 @@ private:
 	void blitRect(const Common::Rect &r);
 	void verifyFrame();
 
+	/** The work of endGFXTransaction(), which also logs what start-up found once a mode is set. */
+	OSystem::TransactionError endTransaction();
+
 	bool _modeSet;
+	bool _startupLogged; ///< dosLogStartup() was called, once the screen was first in a graphics mode
 	int _screenChangeID;
 
 	// The physical screen: 320x200 (VGA mode 13h) or a VESA mode
