@@ -11,11 +11,25 @@ DOS_TARGET=i586-pc-msdosdjgpp
 SRC=$(cd "$DOS_DIR/../../.." && pwd)
 
 dos_env() {
+  # Not set and not on PATH (a shell that did not read the profile setting them): the folders it is installed in
+  # by default (build-djgpp's /usr/local/djgpp, or djgpp in the home folder)
+  if [ -z "$DJGPP_HOME" ] && ! command -v "$DOS_TARGET-g++" > /dev/null 2>&1; then
+    for folder in "$HOME/djgpp" /usr/local/djgpp /opt/djgpp; do
+      if [ -x "$folder/bin/$DOS_TARGET-g++" ]; then
+        DJGPP_HOME=$folder
+        break
+      fi
+    done
+  fi
   if [ -n "$DJGPP_HOME" ]; then
     PATH="$DJGPP_HOME/bin:$PATH"
   fi
   DOS_GXX=$(command -v "$DOS_TARGET-g++") || {
-    echo "error: $DOS_TARGET-g++ not found." >&2
+    if [ -n "$DJGPP_HOME" ]; then
+      echo "error: $DOS_TARGET-g++ not found in DJGPP_HOME/bin ($DJGPP_HOME/bin) or on PATH." >&2
+    else
+      echo "error: $DOS_TARGET-g++ not found on PATH or in ~/djgpp, /usr/local/djgpp or /opt/djgpp." >&2
+    fi
     echo "Install DJGPP's cross-compiler and put its bin folder on PATH, or set DJGPP_HOME to the folder it is installed in." >&2
     return 1
   }
