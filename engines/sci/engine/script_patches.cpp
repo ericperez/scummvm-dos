@@ -745,6 +745,74 @@ static const uint16 sciNarratorLockupLinePatch[] = {
 };
 #endif
 
+// Pressing '.' doesn't skip a message, although it skips a line of speech in
+//  the other engines. Narrator:handleEvent only lets a mouse click, Enter or
+//  Esc dismiss a message.
+//
+// We fix this by adding '.' to the keys that dismiss a message, so that it
+//  works like Enter. We make room by reusing the event type that the switch
+//  before this code leaves on the stack instead of reading it again.
+//
+// Applies to: KQ6 PC, LB2 PC-CD, LSL6 PC
+// Responsible method: Narrator:handleEvent
+static const uint16 sciNarratorPeriodSkipSignature[] = {
+	0x3a,                               // toss [ event type ]
+	0x39, SIG_SELECTOR8(type),          // pushi type
+	0x76,                               // push0
+	0x87, 0x01,                         // lap param[1]
+	0x4a, 0x04,                         // send 04 [ event type? ]
+	0x36,                               // push
+	0x34, SIG_UINT16(0x4101),           // ldi 4101
+	0x12,                               // and
+	0x2f, 0x21,                         // bt 21 [ dismiss ]
+	0x39, SIG_SELECTOR8(type),          // pushi type
+	0x76,                               // push0
+	0x87, 0x01,                         // lap param[1]
+	0x4a, 0x04,                         // send 04 [ event type? ]
+	0x36,                               // push
+	0x35, 0x04,                         // ldi 04
+	0x12,                               // and
+	0x31, SIG_ADDTOOFFSET(+1),          // bnt [ ret ]
+	0x39, 0x03,                         // pushi 03
+	0x39, SIG_SELECTOR8(message),       // pushi message
+	0x76,                               // push0
+	0x87, 0x01,                         // lap param[1]
+	0x4a, 0x04,                         // send 04 [ event message? ]
+	0x36,                               // push
+	SIG_MAGICDWORD,
+	0x39, 0x0d,                         // pushi 0d [ Enter ]
+	0x39, 0x1b,                         // pushi 1b [ Esc ]
+	0x46, SIG_UINT16(0x03e7),           // calle proc999_5 [ OneOf message 0d 1b ]
+	      SIG_UINT16(0x0005), 0x06,
+	0x31, SIG_ADDTOOFFSET(+1),          // bnt [ ret ]
+	SIG_END
+};
+
+static const uint16 sciNarratorPeriodSkipPatch[] = {
+	0x3c,                               // dup [ event type ]
+	0x34, PATCH_UINT16(0x4101),         // ldi 4101
+	0x12,                               // and
+	0x2f, 0x1d,                         // bt 1d [ toss, dismiss ]
+	0x35, 0x04,                         // ldi 04
+	0x12,                               // and
+	0x31, 0x24,                         // bnt 24 [ ret ]
+	0x39, 0x04,                         // pushi 04
+	0x39, PATCH_SELECTOR8(message),     // pushi message
+	0x76,                               // push0
+	0x87, 0x01,                         // lap param[1]
+	0x4a, 0x04,                         // send 04 [ event message? ]
+	0x36,                               // push
+	0x39, 0x0d,                         // pushi 0d [ Enter ]
+	0x39, 0x1b,                         // pushi 1b [ Esc ]
+	0x39, 0x2e,                         // pushi 2e [ '.' ]
+	0x46, PATCH_UINT16(0x03e7),         // calle proc999_5 [ OneOf message 0d 1b 2e ]
+	      PATCH_UINT16(0x0005), 0x08,
+	0x33, 0x0c,                         // jmp 0c [ dismiss if acc is true ]
+	0x3a,                               // toss [ event type ]
+	0x33, 0x09,                         // jmp 09 [ dismiss ]
+	PATCH_END
+};
+
 // ECO1 CD and SQ4 CD share an early Narrator:say variant
 static const uint16 ecoquest1Sq4CdNarratorLockupSignature[] = {
 	0x67, SIG_ADDTOOFFSET(+1),          // pTos ticks
@@ -7810,6 +7878,7 @@ static const SciScriptPatcherEntry kq6Signatures[] = {
 	{ false,   907, "hires inventory with uniform pixels",            1, kq6SignatureInventoryUniformPixels,       kq6PatchInventoryUniformPixels },
 	{  true,   924, "CD/Mac: fix truncated messages",                 1, kq6SignatureTruncatedMessagesFix,         kq6PatchTruncatedMessagesFix },
 	{  true,   928, "Narrator lockup fix",                            1, sciNarratorLockupSignature,               sciNarratorLockupPatch },
+	{  true,   928, "Narrator period skip",                           1, sciNarratorPeriodSkipSignature,           sciNarratorPeriodSkipPatch },
 	{  true,   950, "fix Feature event handling",                     1, kq6SignatureFeatureEventHandling,         kq6PatchFeatureEventHandling },
 	// King's Quest 6 and Laura Bow 2 share basic patches for audio + text support
 	// *** King's Quest 6 audio + text support ***
@@ -10221,6 +10290,7 @@ static const SciScriptPatcherEntry larry6Signatures[] = {
 	{  true,    99, "disable speed test",                          1, sci11SpeedTestSignature,       sci11SpeedTestPatch },
 	{  true,   680, "room 680 exits",                              1, larry6Room680ExitsSignature,   larry6Room680ExitsPatch },
 	{  true,   928, "Narrator lockup fix",                         1, sciNarratorLockupSignature,    sciNarratorLockupPatch },
+	{  true,   928, "Narrator period skip",                        1, sciNarratorPeriodSkipSignature, sciNarratorPeriodSkipPatch },
 	SCI_SIGNATUREENTRY_TERMINATOR
 };
 
@@ -12880,6 +12950,7 @@ static const SciScriptPatcherEntry laurabow2Signatures[] = {
 	{  true,    28, "disable speed test",                             1, sci11SpeedTestSignature,                        sci11SpeedTestPatch },
 	{  true,   120, "CD: disable intro volume change in text mode",   1, laurabow2CDSignatureIntroVolumeChange,          laurabow2CDPatchIntroVolumeChange },
 	{  true,   928, "Narrator lockup fix",                            1, sciNarratorLockupSignature,                     sciNarratorLockupPatch },
+	{  true,   928, "Narrator period skip",                           1, sciNarratorPeriodSkipSignature,                 sciNarratorPeriodSkipPatch },
 	{ false,     0, "CD: enable control panel",                       1, laurabow2CDSignatureEnableControlPanel,         laurabow2PatchEnableControlPanel },
 	{ false,   310, "CD: enable control panel",                       1, laurabow2CDSignatureEnableControlPanel,         laurabow2PatchEnableControlPanel },
 	{ false,   441, "CD: enable control panel",                       2, laurabow2CDSignatureEnableControlPanel,         laurabow2PatchEnableControlPanel },
