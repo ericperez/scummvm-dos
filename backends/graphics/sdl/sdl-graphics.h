@@ -97,6 +97,16 @@ public:
 	virtual bool saveScreenshot(const Common::Path &filename) const { return false; }
 	void saveScreenshot() override;
 
+	/**
+	 * The file name of a screenshot taken by saveScreenshot().
+	 *
+	 * @param target            the running target, or empty in the launcher
+	 * @param screenshotNumber  the number of the screenshot, from 0
+	 * @param extension         the file type, without the dot
+	 * @return the name, or an empty string once no more names are available
+	 */
+	virtual Common::String getScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension) const;
+
 	bool setRotationMode(Common::RotationMode rotation) override { _rotationMode = rotation; return true; }
 
 	// Override from Common::EventObserver

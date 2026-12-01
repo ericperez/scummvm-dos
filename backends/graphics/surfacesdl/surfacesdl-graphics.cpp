@@ -168,9 +168,6 @@ SurfaceSdlGraphicsManager::SurfaceSdlGraphicsManager(SdlEventSource *sdlEventSou
 #endif
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 	_renderer(nullptr), _screenTexture(nullptr),
-#ifdef USE_DOS_SDL
-	_dosViewX(0), _dosViewY(0), _dosUpdateWarned(false),
-#endif
 #endif
 #if defined(WIN32) && !SDL_VERSION_ATLEAST(2, 0, 0)
 	_originalBitsPerPixel(0),
@@ -230,20 +227,12 @@ SurfaceSdlGraphicsManager::SurfaceSdlGraphicsManager(SdlEventSource *sdlEventSou
 	_scaler = nullptr;
 	_maxExtraPixels = ScalerMan.getMaxExtraPixels();
 
-#ifdef USE_DOS_SDL
-	// Whatever the configuration says: these are not features on DOS (hasFeature())
-	_videoMode.fullscreen = true;
-	_videoMode.filtering = false;
-	_videoMode.stretchMode = STRETCH_CENTER;
-	_videoMode.vsync = ConfMan.getBool("vsync");
-#else
 	_videoMode.fullscreen = ConfMan.getBool("fullscreen");
 	_videoMode.filtering = ConfMan.getBool("filtering");
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 	_videoMode.stretchMode = STRETCH_FIT;
 #endif
 	_videoMode.vsync = ConfMan.getBool("vsync");
-#endif
 
 	_videoMode.scalerIndex = getDefaultScaler();
 	_videoMode.scaleFactor = getDefaultScaleFactor();
@@ -269,26 +258,17 @@ SurfaceSdlGraphicsManager::~SurfaceSdlGraphicsManager() {
 
 bool SurfaceSdlGraphicsManager::hasFeature(OSystem::Feature f) const {
 	return
-#ifndef USE_DOS_SDL
-		// DOS: always full screen, and with no renderer the picture is shown 1:1, unfiltered and unrotated
-		// (see SDL_SetVideoMode())
 		(f == OSystem::kFeatureFullscreenMode) ||
-#endif
 #ifdef USE_SCALERS
 		(f == OSystem::kFeatureScalers) ||
 #endif
 #ifdef USE_ASPECT
 		(f == OSystem::kFeatureAspectRatioCorrection) ||
 #endif
-#ifndef USE_DOS_SDL
 		(f == OSystem::kFeatureFilteringMode) ||
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 		(f == OSystem::kFeatureStretchMode) ||
 		(f == OSystem::kFeatureRotationMode) ||
-		(f == OSystem::kFeatureVSync) ||
-#endif
-#else
-		// SDL's DOS driver waits for the retrace before it shows the window's surface
 		(f == OSystem::kFeatureVSync) ||
 #endif
 		(f == OSystem::kFeatureCursorPalette) ||
@@ -407,42 +387,14 @@ void SurfaceSdlGraphicsManager::beginGFXTransaction() {
 	_transactionDetails.needTextureUpdate = false;
 #endif
 	_transactionDetails.formatChanged = false;
-
 	_oldVideoMode = _videoMode;
 }
 
-#ifdef USE_DOS_SDL
-// In backends/platform/dos/dos-sdl.cpp: the launcher's resolution, chosen as the dos backend does, and the
-// largest scale factor (up to the one given) at which a video mode holds a screen
-bool dosGuiResolution(uint &width, uint &height);
-int dosScreenScaleFactor(int width, int height, bool aspect, int factor);
-#endif
 
 OSystem::TransactionError SurfaceSdlGraphicsManager::endGFXTransaction() {
 	int errors = OSystem::kTransactionSuccess;
-
 	assert(_transactionMode != kTransactionNone);
 
-#ifdef USE_DOS_SDL
-	// There is no renderer to shrink a picture larger than the video mode: lower a scale factor that would
-	// need one larger than the card has. Done before the scaler is set up for the new factor (hotswap).
-	if (_transactionMode == kTransactionActive && _videoMode.screenWidth > 0 && _videoMode.screenHeight > 0) {
-		const bool aspect = _videoMode.aspectRatioCorrection &&
-		                    (_videoMode.screenHeight == 200 || _videoMode.screenHeight == 400);
-		const int factor = dosScreenScaleFactor(_videoMode.screenWidth, _videoMode.screenHeight, aspect,
-		                                        _videoMode.scaleFactor);
-		if (factor != _videoMode.scaleFactor) {
-			debug(1, "DOS: %dx%d at %dx needs a larger video mode than the card has; using %dx",
-			      _videoMode.screenWidth, _videoMode.screenHeight, _videoMode.scaleFactor, factor);
-			if (!_scalerPlugins[_videoMode.scalerIndex]->get<ScalerPluginObject>().hasFactor(factor))
-				_videoMode.scalerIndex = getDefaultScaler();
-			_videoMode.scaleFactor = factor;
-			if (_oldVideoMode.setup && _oldVideoMode.scaleFactor != factor)
-				_transactionDetails.needHotswap = true;
-			_transactionDetails.needUpdatescreen = true;
-		}
-	}
-#endif
 
 	if (_transactionMode == kTransactionRollback) {
 		if (_videoMode.mode != _oldVideoMode.mode) {
@@ -800,24 +752,13 @@ const OSystem::GraphicsMode *SurfaceSdlGraphicsManager::getSupportedStretchModes
 }
 
 int SurfaceSdlGraphicsManager::getDefaultStretchMode() const {
-#ifdef USE_DOS_SDL
-	return STRETCH_CENTER;
-#else
 	return STRETCH_FIT;
-#endif
 }
-
 bool SurfaceSdlGraphicsManager::setStretchMode(int mode) {
 	Common::StackLock lock(_graphicsMutex);
 
 	assert(_transactionMode == kTransactionActive);
 
-#ifdef USE_DOS_SDL
-	// The game's pixels are drawn 1:1 into the middle of the screen; the mouse has to be mapped the same way
-	if (mode != STRETCH_CENTER)
-		debug(1, "DOS: stretch mode %d ignored, the screen is always centred 1:1", mode);
-	return true;
-#endif
 
 	if (_oldVideoMode.setup && _oldVideoMode.stretchMode == mode)
 		return true;
@@ -851,10 +792,6 @@ int SurfaceSdlGraphicsManager::getStretchMode() const {
 #endif
 
 void SurfaceSdlGraphicsManager::getDefaultResolution(uint &w, uint &h) {
-#ifdef USE_DOS_SDL
-	if (dosGuiResolution(w, h))
-		return;
-#endif
 	w = 320;
 	h = 200;
 }
@@ -1251,33 +1188,12 @@ bool SurfaceSdlGraphicsManager::hotswapGFXMode() {
 
 	// Update cursor to new scale
 	blitCursor();
-
 	// Blit everything to the screen
 	internUpdateScreen();
 
 	return true;
 }
 
-#ifdef USE_DOS_SDL
-// In dos-sdl.cpp: an RGB565 video mode for the screen, and the start-up banner (drawn until the game draws or
-// the video mode changes)
-bool dosChooseVideoMode(SDL_Window *window, int width, int height, int &modeWidth, int &modeHeight, SDL_PixelFormat &modeFormat);
-bool dosBannerDraw(SDL_Surface *surface);
-bool dosBannerClear();
-/**
- * Remove the banner, clearing the window's surface around a smaller screen.
- *
- * @return true if there was a banner
- */
-static bool dosBannerErase(SdlWindow *window) {
-	if (!dosBannerClear())
-		return false;
-	SDL_Surface *surface = window && window->getSDLWindow() ? SDL_GetWindowSurface(window->getSDLWindow()) : nullptr;
-	if (surface)
-		SDL_FillSurfaceRect(surface, nullptr, 0);
-	return true;
-}
-#endif
 
 void SurfaceSdlGraphicsManager::updateScreen() {
 	assert(_transactionMode == kTransactionNone);
@@ -1305,12 +1221,6 @@ void SurfaceSdlGraphicsManager::internUpdateScreen() {
 	// initSize()); the redraw flags stay set, so it is drawn later.
 	if (!_hwScreen || (_overlayVisible ? !_overlayscreen : !_screen))
 		return;
-
-#ifdef USE_DOS_SDL
-	// A dialog is on the screen: the banner is for the game that is starting
-	if (_overlayVisible && dosBannerErase(_window))
-		_forceRedraw = true;
-#endif
 
 	bool curCursorNeedsRedraw = _cursorNeedsRedraw;
 	if (_prevCursorNeedsRedraw && _isDoubleBuf) {
@@ -1785,7 +1695,6 @@ void SurfaceSdlGraphicsManager::setVSync(bool enable) {
 
 void SurfaceSdlGraphicsManager::setAspectRatioCorrection(bool enable) {
 	Common::StackLock lock(_graphicsMutex);
-
 	if (_oldVideoMode.setup && _oldVideoMode.aspectRatioCorrection == enable)
 		return;
 
@@ -1798,10 +1707,6 @@ void SurfaceSdlGraphicsManager::setAspectRatioCorrection(bool enable) {
 void SurfaceSdlGraphicsManager::setFilteringMode(bool enable) {
 	Common::StackLock lock(_graphicsMutex);
 
-#ifdef USE_DOS_SDL
-	// Not a feature on DOS (hasFeature()): the aspect ratio stretch stays unfiltered whatever the configuration says
-	return;
-#endif
 
 	if (_oldVideoMode.setup && _oldVideoMode.filtering == enable)
 		return;
@@ -1817,7 +1722,6 @@ void SurfaceSdlGraphicsManager::setFilteringMode(bool enable) {
 void SurfaceSdlGraphicsManager::copyRectToScreen(const void *buf, int pitch, int x, int y, int w, int h) {
 	assert(_transactionMode == kTransactionNone);
 	assert(buf);
-
 	if (_screen == nullptr) {
 		warning("SurfaceSdlGraphicsManager::copyRectToScreen: _screen == NULL");
 		return;
@@ -1830,11 +1734,6 @@ void SurfaceSdlGraphicsManager::copyRectToScreen(const void *buf, int pitch, int
 	assert(h > 0 && y + h <= _videoMode.screenHeight);
 	assert(w > 0 && x + w <= _videoMode.screenWidth);
 
-#ifdef USE_DOS_SDL
-	// The game draws: the banner goes, and the whole screen is drawn again over where it was
-	if (dosBannerErase(_window))
-		_forceRedraw = true;
-#endif
 
 	addDirtyRect(x, y, w, h, false);
 
@@ -1876,7 +1775,6 @@ Graphics::Surface *SurfaceSdlGraphicsManager::lockScreen() {
 
 	return &_framebuffer;
 }
-
 void SurfaceSdlGraphicsManager::unlockScreen() {
 	assert(_transactionMode == kTransactionNone);
 
@@ -1890,9 +1788,6 @@ void SurfaceSdlGraphicsManager::unlockScreen() {
 	// Trigger a full screen update
 	_forceRedraw = true;
 
-#ifdef USE_DOS_SDL
-	dosBannerErase(_window);
-#endif
 
 	// Finally unlock the graphics mutex
 	_graphicsMutex.unlock();
@@ -3175,7 +3070,6 @@ void SurfaceSdlGraphicsManager::recreateScreenTexture() {
 	else
 		_screenTexture = oldTexture;
 }
-
 SDL_Surface *SurfaceSdlGraphicsManager::SDL_SetVideoMode(int width, int height, int bpp, Uint32 flags) {
 	deinitializeRenderer();
 
@@ -3187,15 +3081,6 @@ SDL_Surface *SurfaceSdlGraphicsManager::SDL_SetVideoMode(int width, int height, 
 		createWindowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 #endif
 	}
-
-#ifdef USE_DOS_SDL
-	// SDL's DOS driver sets the chosen video mode only for a fullscreen window
-	createWindowFlags |= SDL_WINDOW_FULLSCREEN;
-
-	// The banner (such as the game that is starting) is blanked before the video mode changes
-	if (dosBannerErase(_window))
-		SDL_UpdateWindowSurface(_window->getSDLWindow());
-#endif
 
 	if (!createOrUpdateWindow(width, height, createWindowFlags)) {
 		return nullptr;
@@ -3210,70 +3095,6 @@ SDL_Surface *SurfaceSdlGraphicsManager::SDL_SetVideoMode(int width, int height, 
 	}
 #endif
 
-#ifdef USE_DOS_SDL
-	{
-		// The window's surface is the screen: no renderer or texture copying every frame
-		SDL_Window *sdlWindow = _window->getSDLWindow();
-		SDL_Surface *windowSurface = nullptr;
-		int modeW = 0, modeH = 0;
-		SDL_PixelFormat modeFormat = SDL_PIXELFORMAT_UNKNOWN;
-
-		// SDL's DOS driver may set a mode of the right size in another pixel format: choose the
-		// mode again and make the surface again until it is in the mode's format (three tries)
-		for (int attempt = 0; attempt < 3; attempt++) {
-			// No mode holds the screen: fail, so that the transaction goes back to the screen there was,
-			// rather than show part of a surface larger than the display
-			if (!dosChooseVideoMode(sdlWindow, width, height, modeW, modeH, modeFormat))
-				return nullptr;
-			SDL_DestroyWindowSurface(sdlWindow);
-			windowSurface = SDL_GetWindowSurface(sdlWindow);
-			if (!windowSurface || windowSurface->format == modeFormat)
-				break;
-			debug(1, "DOS: the window's surface is %s, not %s; choosing the mode again",
-			      SDL_GetPixelFormatName(windowSurface->format), SDL_GetPixelFormatName(modeFormat));
-		}
-		if (!windowSurface) {
-			warning("SDL_GetWindowSurface failed (%s)", SDL_GetError());
-			return nullptr;
-		}
-
-		// V-Sync: the driver waits for the vertical retrace before it copies the surface or flips pages
-		if (!SDL_SetWindowSurfaceVSync(sdlWindow, _videoMode.vsync ? 1 : SDL_WINDOW_SURFACE_VSYNC_DISABLED) && _videoMode.vsync) {
-			warning("DOS: no V-Sync (%s)", SDL_GetError());
-			_videoMode.vsync = false;
-		}
-
-		// The scalers and the launcher draw in 16 or 32 bits only: fail rather than draw into another depth
-		const int bytesPerPixel = SDL_BYTESPERPIXEL(windowSurface->format);
-		if (bytesPerPixel != 2 && bytesPerPixel != 4) {
-			warning("DOS: no %dx%d video mode in 16 or 32 bits", width, height);
-			return nullptr;
-		}
-
-		// What the driver sends to video memory is the part of the surface that is inside the mode
-		const int visibleW = MIN(windowSurface->w, modeW);
-		const int visibleH = MIN(windowSurface->h, modeH);
-		// The scaler draws the whole hardware screen: a smaller surface would be drawn past its end
-		if (visibleW < width || visibleH < height) {
-			warning("DOS: only %dx%d of a %dx%d screen can be shown", visibleW, visibleH, width, height);
-			return nullptr;
-		}
-		_windowWidth = visibleW;
-		_windowHeight = visibleH;
-		handleResize(_windowWidth, _windowHeight);
-
-		SDL_FillSurfaceRect(windowSurface, nullptr, 0);
-		debug(1, "DOS: screen %dx%d in a %s surface of %dx%d, %dx%d of it shown; game area %d,%d %dx%d, overlay area %d,%d %dx%d", width, height,
-		      SDL_GetPixelFormatName(windowSurface->format), windowSurface->w, windowSurface->h, visibleW, visibleH,
-		      _gameDrawRect.left, _gameDrawRect.top, _gameDrawRect.width(), _gameDrawRect.height(),
-		      _overlayDrawRect.left, _overlayDrawRect.top, _overlayDrawRect.width(), _overlayDrawRect.height());
-		_dosViewX = (visibleW - width) / 2;
-		_dosViewY = (visibleH - height) / 2;
-		return SDL_CreateSurfaceFrom(width, height, windowSurface->format,
-		                             (Uint8 *)windowSurface->pixels + _dosViewY * windowSurface->pitch + _dosViewX * bytesPerPixel,
-		                             windowSurface->pitch);
-	}
-#endif
 
 #if defined(MACOSX) && SDL_VERSION_ATLEAST(2, 0, 10)
 	// WORKAROUND: Bug #11430: "macOS: blurry content on Retina displays"
@@ -3359,14 +3180,6 @@ SDL_Surface *SurfaceSdlGraphicsManager::SDL_SetVideoMode(int width, int height, 
 }
 
 void SurfaceSdlGraphicsManager::SDL_UpdateRects(SDL_Surface *screen, int numrects, SDL_Rect *rects) {
-#ifdef USE_DOS_SDL
-	// The pixels are already in the window's surface; send it to video memory
-	dosBannerDraw(SDL_GetWindowSurface(_window->getSDLWindow()));
-	if (!SDL_UpdateWindowSurface(_window->getSDLWindow()) && !_dosUpdateWarned) {
-		_dosUpdateWarned = true;
-		warning("SDL_UpdateWindowSurface failed (%s)", SDL_GetError());
-	}
-#else
 	SDL_UpdateTexture(_screenTexture, nullptr, screen->pixels, screen->pitch);
 
 	SDL_Rect viewport;
@@ -3408,7 +3221,6 @@ void SurfaceSdlGraphicsManager::SDL_UpdateRects(SDL_Surface *screen, int numrect
 		SDL_RenderCopy(_renderer, _screenTexture, nullptr, &viewport);
 #endif
 	}
-#endif
 }
 
 int SurfaceSdlGraphicsManager::SDL_SetColors(SDL_Surface *surface, SDL_Color *colors, int firstcolor, int ncolors) {

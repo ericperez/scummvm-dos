@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_SDL_H
-#define BACKENDS_PLATFORM_DOS_SDL_H
+#ifndef PLATFORM_SDL_DOS_H
+#define PLATFORM_SDL_DOS_H
 
 #include "backends/platform/sdl/sdl.h"
 

@@ -452,6 +452,7 @@ MODULE_OBJS += \
 	audiocd/dos/dos-audiocd.o \
 	fs/dos/dos-fs.o \
 	fs/dos/dos-fs-factory.o \
+	graphics/dossdl/dossdl-graphics.o \
 	midi/dos.o
 ifdef DYNAMIC_MODULES
 MODULE_OBJS += \
