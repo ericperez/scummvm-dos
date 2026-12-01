@@ -38,13 +38,16 @@
 #   joysdl          the SDL3 build opens the game port joystick through SDL's joystick driver
 #   features        the OSystem features the dos backend reports are the expected ones: no system clipboard, no
 #                   browser (openUrl), no window; the clipboard is the program's own (featuressdl: the SDL3 build)
+#   drives          above C:\ the file browser lists the drives that have a disk: a floppy drive (A:, not its second
+#                   letter B:), the hard disk, a CD-ROM drive; that list is the top; no diskette is asked for
+#                   (drivessdl: the same on the SDL3 build)
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy, joyport and features (default:
-#                   build-dos-testbed)
-#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl and
-#                   featuressdl
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy, joyport, features and drives
+#                   (default: build-dos-testbed)
+#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl,
+#                   featuressdl and drivessdl
 #                   (default: build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
 . "$(dirname "$0")/common.sh"
@@ -57,8 +60,8 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport|features) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl|featuressdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl|featuressdl|drivessdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
 esac
 WORK=${DOS_TEST_WORK:-$SRC/build-dos-tests}
@@ -746,6 +749,27 @@ case "$NAME" in
     ok "features:$ON; no system clipboard, browser or window"
     ;;
 
+  drives|drivessdl)
+    # A floppy drive with a diskette (A:, which DOS also calls B:), the hard disk C:, a CD-ROM drive D: with a disc:
+    # above C:\ the file browser lists A:, C:, D: and DOSBox-X's own Z:, and nothing above them; no other letter
+    mkdir -p "$RUN/FLOPPY" "$RUN/CDROM"
+    : > "$RUN/FLOPPY/DISK.TXT"
+    : > "$RUN/CDROM/DISC.TXT"
+    write_conf "$CONF" 64
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    # The SDL3 build has no SCUMMVM_DOS_TESTEXIT: it leaves at once with SCUMMVM_DOS_QUITAT
+    LEAVE="set SCUMMVM_DOS_TESTEXIT=1"
+    [ "$NAME" = drivessdl ] && LEAVE="set SCUMMVM_DOS_QUITAT=1"
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "mount a $RUN/FLOPPY -t floppy" -c "mount d $RUN/CDROM -t cdrom" \
+      -c "c:" -c "set SCUMMVM_DOS_DRIVETEST=1" -c "$LEAVE" -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+    exited_cleanly
+    LINE=$(program_log | grep "DRIVETEST:" | tail -1)
+    [ -n "$LINE" ] || fail "the drive self-test did not run"
+    echo "$LINE" | grep -q "DRIVETEST: FAILED" && fail "$LINE"
+    echo "$LINE" | grep -q "DRIVETEST: drives A: C: D: Z:; top yes;" || fail "wrong drives, or not the top: $LINE"
+    tr -d '\r' < "$RUN/OUT.TXT" | grep -qi "diskette\|press any key" && fail "DOS asked for a diskette"
+    ok "$(echo "$LINE" | sed 's/.*DRIVETEST: //')"
+    ;;
   *)
     echo "unknown DOS test '$NAME'"
     exit 2

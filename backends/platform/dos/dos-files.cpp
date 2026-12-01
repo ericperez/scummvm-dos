@@ -26,6 +26,7 @@
 
 #include <dpmi.h>
 #include <go32.h>
+#include <sys/movedata.h>
 
 #include "common/config-manager.h"
 #include "common/debug.h"
@@ -39,6 +40,7 @@
 #include "common/system.h"
 
 #include "backends/saves/default/default-saves.h"
+#include "backends/platform/dos/dos-drives.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-filesys.h"
 
@@ -51,6 +53,101 @@ bool longFileNames() {
 }
 
 } // End of anonymous namespace
+
+namespace {
+
+/** INT 21h, AX=44xxh (IOCTL) on a drive (1 = A:); false if DOS refused */
+bool driveIoctl(uint8 function, uint drive, __dpmi_regs &regs) {
+	memset(&regs, 0, sizeof(regs));
+	regs.x.ax = 0x4400 | function;
+	regs.h.bl = drive;
+	return __dpmi_int(0x21, &regs) == 0 && !(regs.x.flags & 1);
+}
+
+DosDriveInfo driveInfo(uint drive) {
+	DosDriveInfo info;
+	__dpmi_regs regs;
+
+	// None of these read the disk
+	if (!driveIoctl(0x09, drive, regs))
+		return info;
+	info.exists = true;
+	info.remote = (regs.x.dx & 0x1000) != 0;
+	if (driveIoctl(0x08, drive, regs))
+		info.removable = (regs.x.ax == 0);
+	if (driveIoctl(0x0E, drive, regs))
+		info.activeLetter = regs.h.al;
+	return info;
+}
+
+/** INT 21h, AH=36h: reads the disk; fails if there is none, with critical errors failed (see dosListDrives()) */
+bool driveReady(uint drive) {
+	__dpmi_regs regs;
+	memset(&regs, 0, sizeof(regs));
+	regs.h.ah = 0x36;
+	regs.h.dl = drive;
+	return __dpmi_int(0x21, &regs) == 0 && regs.x.ax != 0xFFFF;
+}
+
+} // End of anonymous namespace
+
+void dosListDrives(Common::StringArray &roots) {
+	// While the drives are looked at, DOS's critical error handler (INT 24h) answers "Fail" at once
+	// instead of asking the user to abort, retry or fail: an empty drive is simply not listed
+	static const uint8 failHandler[] = { 0xB0, 0x03, 0xCF }; // mov al, 3; iret
+	int handlerSelector = 0;
+	const int handlerSegment = __dpmi_allocate_dos_memory(1, &handlerSelector);
+	__dpmi_raddr oldHandler;
+	if (handlerSegment != -1) {
+		dosmemput(failHandler, sizeof(failHandler), handlerSegment * 16);
+		__dpmi_get_real_mode_interrupt_vector(0x24, &oldHandler);
+		__dpmi_raddr newHandler;
+		newHandler.offset16 = 0;
+		newHandler.segment = handlerSegment;
+		__dpmi_set_real_mode_interrupt_vector(0x24, &newHandler);
+	}
+
+	for (uint drive = 1; drive <= 26; drive++) {
+		const DosDriveInfo info = driveInfo(drive);
+		const DosDriveListing listing = dosDriveListing(drive, info);
+		if (listing == kDosDriveHidden)
+			continue;
+
+		if (listing == kDosDriveIfReady) {
+			// Without a handler of our own, an empty floppy drive would ask the user for a diskette
+			if (handlerSegment == -1)
+				continue;
+			if (dosDriveNeedsLetter(drive, info)) {
+				__dpmi_regs regs;
+				driveIoctl(0x0F, drive, regs);
+			}
+			if (!driveReady(drive))
+				continue;
+		}
+		roots.push_back(dosDriveRoot(drive));
+	}
+
+	if (handlerSegment != -1) {
+		__dpmi_set_real_mode_interrupt_vector(0x24, &oldHandler);
+		__dpmi_free_dos_memory(handlerSelector);
+	}
+}
+
+void dosDriveSelfTest() {
+	const uint32 startMs = g_system->getMillis();
+	Common::FSNode top = Common::FSNode(Common::Path("C:/", '/')).getParent();
+	Common::FSList drives;
+	if (!top.getChildren(drives, Common::FSNode::kListAll, false) || drives.empty()) {
+		warning("DRIVETEST: FAILED no drives above C:\\");
+		return;
+	}
+
+	Common::String names;
+	for (const Common::FSNode &drive : drives)
+		names += " " + drive.getName();
+	const bool topOfTree = (top.getParent().getPath() == top.getPath());
+	warning("DRIVETEST: drives%s; top %s; %u ms", names.c_str(), topOfTree ? "yes" : "no", (uint)(g_system->getMillis() - startMs));
+}
 
 Common::String dosScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension) {
 	return dosScreenshotName(target, screenshotNumber, extension, longFileNames());

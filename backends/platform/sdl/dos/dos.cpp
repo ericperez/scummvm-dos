@@ -231,6 +231,8 @@ void OSystem_SDL_DOS::initBackend() {
 	}
 	if (getenv("SCUMMVM_DOS_FEATURES"))
 		dosLogFeatures();
+	if (getenv("SCUMMVM_DOS_DRIVETEST"))
+		dosDriveSelfTest();
 }
 
 bool OSystem_SDL_DOS::hasFeature(Feature feature) {

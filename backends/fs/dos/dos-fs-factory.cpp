@@ -26,8 +26,8 @@
 
 #include "backends/fs/dos/dos-fs-factory.h"
 #include "backends/fs/dos/dos-fs.h"
+#include "backends/platform/dos/dos-files.h"
 
-#include <dos.h>    // getdfree()
 #include <unistd.h> // getcwd()
 
 AbstractFSNode *DOSFilesystemFactory::makeRootFileNode() const {
@@ -46,16 +46,10 @@ AbstractFSNode *DOSFilesystemFactory::makeFileNodePath(const Common::String &pat
 
 bool DOSFilesystemFactory::DrivesConfig::getDrives(AbstractFSList &list, bool hidden) const {
 	// Asked each time the drives are listed, like the Windows port does
-	for (int drive = 1; drive <= 26; drive++) {
-		struct dfree driveSpace;
-		getdfree(drive, &driveSpace);
-		if (driveSpace.df_sclus == 0xFFFF) // Not a valid drive
-			continue;
-
-		char driveName[] = "A:";
-		driveName[0] += drive - 1;
-		list.push_back(new DOSFilesystemNode(driveName, *this));
-	}
+	Common::StringArray driveRoots;
+	dosListDrives(driveRoots);
+	for (const Common::String &driveRoot : driveRoots)
+		list.push_back(new DOSFilesystemNode(Common::String(driveRoot.c_str(), 2), *this));
 	return true;
 }
 

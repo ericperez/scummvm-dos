@@ -22,6 +22,7 @@ The suites are in `test/backends/dos/` (`test/module.mk` takes every `*.h` there
 | `DosNetParseTestSuite` | dotted addresses in network byte order, as SDL_net holds them | `dos-netparse.h` |
 | `DosJoystickTestSuite` | game port buttons and the joystick buttons they are, calibration, axis positions (the dead zone, the full range) | `dos-joystick.h` |
 | `DosFileSysTestSuite` | engine data found by its long name when DOS lists it under the 8.3 one; savegames with long names found, written and renamed with and without a long file name driver, in both directions; a name DOS cuts to another save's (two targets, or a cut extension) or a hashed name two targets share is not taken for the save; savegames already in the current folder (the empty save path) listed (a folder made for the test, `test/system/temp_directory.h`) | `dos-filesys.h` |
+| `DosDrivesTestSuite` | the drives the file browser lists above `C:\`: letters DOS does not have left out, one floppy drive listed once (not as B: too), only drives that can be empty have their disk read | `dos-drives.h` |
 | `DosBannerTestSuite` | the message shown while a game starts: its size on each resolution, broken into lines that fit the screen | `dos-banner.h` |
 
 They need a native build tree (default `build-host-test` in the source folder, or `SCUMMVM_HOST_TREE=...`), configured from this source
@@ -78,6 +79,7 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `palsdl` | the SDL3 build: a 320x200 screen in 256 colours, filled with colour 200, then a palette update of colours 0-15 only, as SCUMM games make every frame: in a screenshot colour 200 is still as it was, not white | `SCUMMVM_DOS_PALTEST`, `SCUMMVM_DOS_QUITAT` |
 | `nomouse` | with DOSBox-X's own mouse driver off (`int33=false`; the `testbed` build, or `TESTBED_BUILD`): one WARNING in the log that no mouse driver is loaded, the same reminder printed again once the program has left, and the program still ends with status 0 | `SCUMMVM_DOS_QUITAT` |
 | `nomousesdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
+| `drives` | above `C:\` the file browser lists only the drives that have a disk (a floppy drive as A: and not B: too, the hard disk, a CD-ROM drive, DOSBox-X's Z:), that list is the top, and DOS asks for no diskette (`drivessdl`: the same on the SDL3 build) | `SCUMMVM_DOS_DRIVETEST` |
 | `names` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): Testbed's non-interactive `LongSaveNames` test writes, reads back, lists and removes `testbed-first.000` and `testbed-other.000` (both cut to `TESTBED-.000`) and `testbed.s100` (cut to `TESTBED.S10`, save 10's name) through the save manager without one save's file being taken for another's; files left under the cut names are untouched; no name longer than 8.3 is written | Testbed (`testbed.log`), `SCUMMVM_DOS_QUITAT` |
 | `namessdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
 | `nameslfn` | the same with long file names (`lfn=true`) | the same |

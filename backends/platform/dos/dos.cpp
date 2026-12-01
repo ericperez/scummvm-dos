@@ -493,6 +493,8 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 			dosCdSelfTest(cdMode);
 		if (getenv("SCUMMVM_DOS_FEATURES"))
 			dosLogFeatures();
+		if (getenv("SCUMMVM_DOS_DRIVETEST"))
+			dosDriveSelfTest();
 		#ifdef DYNAMIC_MODULES
 		if (const char *engines = getenv("SCUMMVM_DOS_PLUGINTEST"))
 			dosPluginSelfTest(engines);

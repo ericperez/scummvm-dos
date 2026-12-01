@@ -21,6 +21,7 @@ scancodes.h DosScanCodesTestSuite 20 dos-scancodes.h
 blaster.h  DosBlasterTestSuite  17 dos-blaster.h
 vesa.h     DosVesaTestSuite     12 dos-vesainfo.h
 dmaclock.h DosDmaClockTestSuite 20 dos-dmaclock.h
+drives.h   DosDrivesTestSuite   7  dos-drives.h
 "
 
 grep -q 'test/backends/dos/\*\.h' "$SRC/test/module.mk" || fail "test/module.mk does not list test/backends/dos/*.h"

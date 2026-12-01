@@ -24,6 +24,7 @@
 
 #include "common/archive.h"
 #include "common/str.h"
+#include "common/str-array.h"
 
 #include "backends/platform/dos/dos-names.h"
 
@@ -59,6 +60,20 @@ Common::String dosScreenshotFileName(const Common::String &target, uint screensh
  * whether text copied to the clipboard is kept (the program's own clipboard) and whether openUrl() opens anything.
  */
 void dosLogFeatures();
+
+/**
+ * The drives the file browser lists above the drive roots: those DOS has and that have a disk in them, found
+ * without asking the user for a diskette (dosDriveListing() in dos-drives.h).
+ *
+ * @param roots  the root folder of each drive is added, as "A:/"
+ */
+void dosListDrives(Common::StringArray &roots);
+
+/**
+ * Self-test (SCUMMVM_DOS_DRIVETEST=1), for the runtime tests: logs the drives listed above C:\, whether that
+ * list is the top of the tree, and how long the listing took, as "DRIVETEST: drives A: C: ...".
+ */
+void dosDriveSelfTest();
 
 /** A language code such as "de_DE" from the country set in CONFIG.SYS (en_US if unknown). */
 Common::String dosSystemLanguage();
