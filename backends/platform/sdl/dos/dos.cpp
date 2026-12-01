@@ -229,6 +229,36 @@ void OSystem_SDL_DOS::initBackend() {
 		if (SdlGraphicsManager *gfx = dynamic_cast<SdlGraphicsManager *>(_graphicsManager))
 			dosPaletteSelfTest(gfx);
 	}
+	if (getenv("SCUMMVM_DOS_FEATURES"))
+		dosLogFeatures();
+}
+
+bool OSystem_SDL_DOS::hasFeature(Feature feature) {
+	// SDL's DOS driver has no system clipboard, no browser to open URLs with and no window to iconify: the
+	// features the own backend reports, where the hardware is the same
+	if (feature == kFeatureClipboardSupport || feature == kFeatureOpenUrl || feature == kFeatureIconifyWindow)
+		return false;
+
+	return OSystem_SDL::hasFeature(feature);
+}
+
+// The clipboard of the program itself, as in the own backend (OSystem's): text copied in one of ScummVM's text fields
+// can be pasted in another, and nothing else is reached
+bool OSystem_SDL_DOS::hasTextInClipboard() {
+	return OSystem::hasTextInClipboard();
+}
+
+Common::U32String OSystem_SDL_DOS::getTextFromClipboard() {
+	return OSystem::getTextFromClipboard();
+}
+
+bool OSystem_SDL_DOS::setTextInClipboard(const Common::U32String &text) {
+	return OSystem::setTextInClipboard(text);
+}
+
+// No browser: a link (in the Help dialog, for one) opens nothing, as in the own backend
+bool OSystem_SDL_DOS::openUrl(const Common::String &url) {
+	return false;
 }
 
 void OSystem_SDL_DOS::delayMillis(uint msecs) {

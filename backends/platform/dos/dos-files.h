@@ -53,6 +53,13 @@ DefaultSaveFileManager *dosCreateSaveFileManager();
  */
 Common::String dosScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension);
 
+/**
+ * Testing aid (SCUMMVM_DOS_FEATURES=1), for the runtime tests: the OSystem features the backend reports, logged as two
+ * debug lines (-d1), "FEATURES: on: ..." and "FEATURES: off: ...", each feature by its name without "kFeature"; then
+ * whether text copied to the clipboard is kept (the program's own clipboard) and whether openUrl() opens anything.
+ */
+void dosLogFeatures();
+
 /** A language code such as "de_DE" from the country set in CONFIG.SYS (en_US if unknown). */
 Common::String dosSystemLanguage();
 

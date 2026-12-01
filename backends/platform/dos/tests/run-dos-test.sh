@@ -36,12 +36,15 @@
 #                   its first button is a left click (a scripted stick, SCUMMVM_DOS_JOYTEST)
 #   joyport         DOSBox-X's joystick on the game port is found, and the keymapper knows its inputs
 #   joysdl          the SDL3 build opens the game port joystick through SDL's joystick driver
+#   features        the OSystem features the dos backend reports are the expected ones: no system clipboard, no
+#                   browser (openUrl), no window; the clipboard is the program's own (featuressdl: the SDL3 build)
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy and joyport (default:
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy, joyport and features (default:
 #                   build-dos-testbed)
-#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl and joysdl
+#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl and
+#                   featuressdl
 #                   (default: build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
 . "$(dirname "$0")/common.sh"
@@ -54,8 +57,8 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport|features) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl|featuressdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
 esac
 WORK=${DOS_TEST_WORK:-$SRC/build-dos-tests}
@@ -711,6 +714,36 @@ case "$NAME" in
     echo "$LOG" | grep -q "HardwareInput with ID 'JOY_" && fail "the keymapper does not know the joystick's inputs"
     echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
     ok "SDL opened the game port joystick; the keymapper knows its inputs"
+    ;;
+
+  features|featuressdl)
+    # The features each backend reports (SCUMMVM_DOS_FEATURES): only what DOS can do. Neither has a system clipboard,
+    # a browser to open URLs with (the unknown game dialog's "Copy to clipboard" and "Report game", links), a window
+    # to iconify or a system file browser; the SDL3 build has the scalers, aspect ratio correction, V-Sync and the
+    # cursor kinds of SDL's surface renderer on top. The program's own clipboard keeps text copied in it
+    if [ "$NAME" = features ]; then
+      EXPECTED=" CursorPalette"
+      LEAVE="set SCUMMVM_DOS_TESTEXIT=1"
+    else
+      EXPECTED=" AspectRatioCorrection CursorPalette CursorAlpha CursorMask VSync Scalers"
+      LEAVE="set SCUMMVM_DOS_QUITAT=2"
+    fi
+    write_conf "$CONF" 64
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" -c "set SCUMMVM_DOS_FEATURES=1" -c "$LEAVE" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    ON=$(echo "$LOG" | sed -n 's/.*FEATURES: on:\(.*\)$/\1/p' | tr -d '\r' | head -1)
+    OFF=$(echo "$LOG" | sed -n 's/.*FEATURES: off:\(.*\)$/\1/p' | tr -d '\r' | head -1)
+    [ -n "$OFF" ] || fail "the features were not logged"
+    for feature in ClipboardSupport OpenUrl IconifyWindow SystemBrowserDialog DisplayLogFile DLC; do
+      echo " $OFF " | grep -q " $feature " || fail "the backend reports $feature"
+    done
+    [ "$ON" = "$EXPECTED" ] || fail "the features reported are '$ON', not '$EXPECTED'"
+    echo "$LOG" | grep -q "FEATURES: the program's clipboard keeps copied text" || fail "the program's clipboard does not keep copied text"
+    echo "$LOG" | grep -q "FEATURES: openUrl() opens nothing" || fail "openUrl() opened a URL"
+    ok "features:$ON; no system clipboard, browser or window"
     ;;
 
   *)

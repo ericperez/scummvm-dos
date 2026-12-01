@@ -88,6 +88,8 @@ one entry or none, and the Shader controls).
 | Local web server (launcher's LAN tab: browse, upload and download files and saves from a browser) | yes | **new**: stable and all, over the Watt-32 TCP/IP library and a packet driver (see `NETWORK.md`). Without a packet driver the program writes one WARNING to the log and the LAN tab is not offered | new |
 | Cloud saves, ENet multiplayer, DLC and icon-pack downloads, update check | yes | no HTTPS (no TLS library for DOS) and no use for the rest | no |
 | Discord presence, taskbar, dock, system file dialogs, open URL | yes | not applicable | no |
+| "Copy to clipboard" and "Report game" buttons of the unknown game dialog | yes | not shown: no system clipboard and no browser to open the bug tracker with, as on the other ports without them (`--backend=sdl` used to report both features, as SDL does elsewhere, and showed the two buttons) | no |
+| Clipboard, links, window | system clipboard; links open in the browser | the same on both builds: copy and paste work between ScummVM's own text fields (the program's clipboard, `OSystem`'s), nothing is copied out of the program; a link (in the Help dialog) opens nothing; there is no window to iconify. The cloud tab, downloads, update check and the integrity check are not built (no HTTPS); the LAN tab's local web server is (`NETWORK.md`). `SCUMMVM_DOS_FEATURES=1` logs the features each backend reports (`features`, `featuressdl` in `tests/README.md`) | no |
 | Event recorder, virtual keyboard builds | off by default everywhere | same | same |
 
 ## Engines

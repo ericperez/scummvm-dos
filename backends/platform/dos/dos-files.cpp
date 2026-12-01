@@ -28,6 +28,7 @@
 #include <go32.h>
 
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/file.h"
 #include "common/fs.h"
 #include "common/path.h"
@@ -72,6 +73,74 @@ void dosAddDataFolders(Common::SearchSet &set, int priority) {
 		set.addDirectory(folders[i], folder, priority, 1, false);
 		set.add(Common::String("dos-short-names-") + folders[i], new DOSShortNameArchive(folder), priority - 1, true);
 	}
+}
+
+namespace {
+
+struct DosFeatureName {
+	OSystem::Feature feature;
+	const char *name;
+};
+
+// Every OSystem::Feature, in the order of the enum
+const DosFeatureName kDosFeatureNames[] = {
+	{ OSystem::kFeatureFullscreenMode, "FullscreenMode" },
+	{ OSystem::kFeatureAspectRatioCorrection, "AspectRatioCorrection" },
+	{ OSystem::kFeatureFilteringMode, "FilteringMode" },
+	{ OSystem::kFeatureStretchMode, "StretchMode" },
+	{ OSystem::kFeatureVirtualKeyboard, "VirtualKeyboard" },
+	{ OSystem::kFeatureCursorPalette, "CursorPalette" },
+	{ OSystem::kFeatureCursorAlpha, "CursorAlpha" },
+	{ OSystem::kFeatureCursorMask, "CursorMask" },
+	{ OSystem::kFeatureCursorMaskInvert, "CursorMaskInvert" },
+	{ OSystem::kFeatureCursorMaskPaletteXorColorXnor, "CursorMaskPaletteXorColorXnor" },
+	{ OSystem::kFeatureOverlaySupportsAlpha, "OverlaySupportsAlpha" },
+	{ OSystem::kFeatureIconifyWindow, "IconifyWindow" },
+	{ OSystem::kFeatureOpenGLForGame, "OpenGLForGame" },
+	{ OSystem::kFeatureShadersForGame, "ShadersForGame" },
+	{ OSystem::kFeatureVSync, "VSync" },
+	{ OSystem::kFeatureDisplayLogFile, "DisplayLogFile" },
+	{ OSystem::kFeatureClipboardSupport, "ClipboardSupport" },
+	{ OSystem::kFeatureOpenUrl, "OpenUrl" },
+	{ OSystem::kFeatureTouchpadMode, "TouchpadMode" },
+	{ OSystem::kFeatureKbdMouseSpeed, "KbdMouseSpeed" },
+	{ OSystem::kFeatureJoystickDeadzone, "JoystickDeadzone" },
+	{ OSystem::kFeatureScalers, "Scalers" },
+	{ OSystem::kFeatureShaders, "Shaders" },
+	{ OSystem::kFeatureDLC, "DLC" },
+	{ OSystem::kFeatureSystemBrowserDialog, "SystemBrowserDialog" },
+	{ OSystem::kFeatureNoQuit, "NoQuit" },
+	{ OSystem::kFeatureTouchscreen, "Touchscreen" },
+	{ OSystem::kFeatureCpuNEON, "CpuNEON" },
+	{ OSystem::kFeatureCpuSSE2, "CpuSSE2" },
+	{ OSystem::kFeatureCpuSSE41, "CpuSSE41" },
+	{ OSystem::kFeatureCpuAVX2, "CpuAVX2" },
+	{ OSystem::kFeatureCpuAltivec, "CpuAltivec" },
+	{ OSystem::kFeatureRotationMode, "RotationMode" },
+	{ OSystem::kFeatureStaleMousePositionWorkaround, "StaleMousePositionWorkaround" },
+	{ OSystem::kFeatureNoTrueColor, "NoTrueColor" }
+};
+
+static_assert(ARRAYSIZE(kDosFeatureNames) == OSystem::kFeatureNoTrueColor + 1, "an OSystem::Feature is missing from kDosFeatureNames");
+
+} // End of anonymous namespace
+
+void dosLogFeatures() {
+	Common::String on, off;
+	for (uint index = 0; index < ARRAYSIZE(kDosFeatureNames); index++) {
+		Common::String &list = g_system->hasFeature(kDosFeatureNames[index].feature) ? on : off;
+		list += ' ';
+		list += kDosFeatureNames[index].name;
+	}
+	debug(1, "FEATURES: on:%s", on.c_str());
+	debug(1, "FEATURES: off:%s", off.c_str());
+
+	// The clipboard is the program's own, and there is no browser
+	const Common::U32String copied("DOS clipboard test");
+	const bool kept = g_system->setTextInClipboard(copied) && g_system->hasTextInClipboard() &&
+	                  g_system->getTextFromClipboard() == copied;
+	debug(1, "FEATURES: the program's clipboard %s", kept ? "keeps copied text" : "does not keep copied text");
+	debug(1, "FEATURES: openUrl() %s", g_system->openUrl("https://www.scummvm.org/") ? "opened a URL" : "opens nothing");
 }
 
 Common::String dosSystemLanguage() {

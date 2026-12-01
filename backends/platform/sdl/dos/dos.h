@@ -34,6 +34,14 @@ public:
 
 	void initBackend() override;
 
+	bool hasFeature(Feature feature) override;
+
+	// No system clipboard and no browser on DOS: see dos.cpp
+	bool hasTextInClipboard() override;
+	Common::U32String getTextFromClipboard() override;
+	bool setTextInClipboard(const Common::U32String &text) override;
+	bool openUrl(const Common::String &url) override;
+
 	void delayMillis(uint msecs) override;
 
 	void logMessage(LogMessageType::Type type, const char *message) override;
