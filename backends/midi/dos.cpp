@@ -47,10 +47,8 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
+#include "backends/platform/dos/dos-backend.h"
 #include "backends/platform/dos/dos-blaster.h"
-
-// In dos.cpp: keeps the sound card fed while a long message goes out at MIDI speed
-void dosPumpAudio();
 
 namespace {
 

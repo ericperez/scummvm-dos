@@ -38,7 +38,7 @@
 #include "backends/events/sdl/sdl-events.h"
 #include "backends/graphics/sdl/sdl-graphics.h"
 #include "backends/platform/dos/dos-banner.h"
-#include "backends/platform/dos/dos-cdaudio.h"
+#include "backends/audiocd/dos/dos-audiocd.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-modes.h"
 #include "backends/platform/dos/dos-mouse.h"

@@ -51,7 +51,7 @@
 
 #include "backends/audiocd/default/default-audiocd.h"
 #include "backends/platform/dos/dos-cd.h"
-#include "backends/platform/dos/dos-cdaudio.h"
+#include "backends/audiocd/dos/dos-audiocd.h"
 #include "engines/engine.h"
 
 namespace {

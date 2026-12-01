@@ -19,7 +19,7 @@
  *
  */
 
-// MSCDEX CD audio arithmetic and request layout for dos-cdaudio.cpp; no DOS calls, so unit
+// MSCDEX CD audio arithmetic and request layout for backends/audiocd/dos/dos-audiocd.cpp; no DOS calls, so unit
 // tested on the host. A CD has 75 frames a second; a Red Book address packs minutes, seconds
 // and frames (frame in the lowest byte), counted from a 2 second lead-in.
 

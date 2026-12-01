@@ -5,9 +5,7 @@ ifdef DOS_SDL
 MODULE_OBJS := \
 	dos-sdl.o \
 	dos-sdl-main.o \
-	dos-cdaudio.o \
 	dos-files.o \
-	dos-midi.o \
 	dos-mouse.o \
 	dos-opl.o \
 	dos-vesa.o
@@ -17,12 +15,10 @@ LIBS += -lm
 else
 MODULE_OBJS := \
 	dos.o \
-	dos-cdaudio.o \
 	dos-files.o \
 	dos-graphics.o \
 	dos-input.o \
 	dos-keyboard.o \
-	dos-midi.o \
 	dos-mixer.o \
 	dos-mouse.o \
 	dos-opl.o \

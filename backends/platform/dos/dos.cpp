@@ -54,7 +54,7 @@
 #ifdef DYNAMIC_MODULES
 	#include "backends/plugins/dos/dos-provider.h"
 #endif
-#include "backends/platform/dos/dos-cdaudio.h"
+#include "backends/audiocd/dos/dos-audiocd.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-graphics.h"
 #include "backends/platform/dos/dos-input.h"

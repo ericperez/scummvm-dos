@@ -6,7 +6,7 @@ DOSBox-X (an emulated Sound Blaster 16 / Sound Blaster 2). MIDI out through the 
 been tried on real hardware yet; it was exercised in DOSBox-X only (an emulated
 MPU-401).
 
-## MIDI out through an MPU-401 (`dos-midi.cpp`)
+## MIDI out through an MPU-401 (`backends/midi/dos.cpp`)
 
 The `dosmidi` music plugin sends MIDI bytes to an MPU-401 interface in UART
 mode: a Sound Blaster's MIDI port (with the game port MIDI cable), a Roland

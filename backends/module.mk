@@ -436,6 +436,9 @@ MODULE_OBJS += \
 endif
 
 ifeq ($(BACKEND),dos)
+MODULE_OBJS += \
+	audiocd/dos/dos-audiocd.o \
+	midi/dos.o
 ifdef DYNAMIC_MODULES
 MODULE_OBJS += \
 	plugins/dos/dos-provider.o
@@ -443,6 +446,9 @@ endif
 endif
 
 ifdef DOS_SDL
+MODULE_OBJS += \
+	audiocd/dos/dos-audiocd.o \
+	midi/dos.o
 ifdef DYNAMIC_MODULES
 MODULE_OBJS += \
 	plugins/dos/dos-provider.o
