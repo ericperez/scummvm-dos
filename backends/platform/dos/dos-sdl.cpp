@@ -34,7 +34,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "backends/fs/posix/posix-fs-factory.h"
+#include "backends/fs/dos/dos-fs-factory.h"
 #include "backends/events/sdl/sdl-events.h"
 #include "backends/graphics/sdl/sdl-graphics.h"
 #include "backends/platform/dos/dos-banner.h"
@@ -477,7 +477,7 @@ OSystem_SDL_DOS::OSystem_SDL_DOS() :
 	_shotEveryMs(0), _shotsTaken(0), _shotAtMs(0), _saveShotEveryMs(0), _saveShotAtMs(0), _rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false),
 	_earlyLogDone(false) {
 	_lastError[0] = '\0';
-	_fsFactory = new POSIXFilesystemFactory();
+	_fsFactory = new DOSFilesystemFactory();
 }
 
 // SDL's own messages go through logMessage(): stderr would be drawn over the graphics

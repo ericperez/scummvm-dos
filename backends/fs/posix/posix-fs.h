@@ -35,10 +35,6 @@ protected:
 	Common::String _path;
 	bool _isDirectory;
 	bool _isValid;
-#ifdef __DJGPP__
-	/** DOS: the flags are read on first use (see isDirectory()), as asking is slow */
-	mutable bool _flagsKnown;
-#endif
 
 	virtual AbstractFSNode *makeNode(const Common::String &path) const {
 		return new POSIXFilesystemNode(path);
@@ -47,11 +43,16 @@ protected:
 	/**
 	 * Plain constructor, for internal use only (hence protected).
 	 */
-#ifdef __DJGPP__
-	POSIXFilesystemNode() : _isDirectory(false), _isValid(false), _flagsKnown(true) {}
-#else
 	POSIXFilesystemNode() : _isDirectory(false), _isValid(false) {}
-#endif
+
+	/**
+	 * Creates a POSIXFilesystemNode for a given path, for subclasses that set
+	 * the flags themselves: this constructor can only call its own setFlags().
+	 *
+	 * @param path the path the new node should point to.
+	 * @param readFlags whether to call setFlags(), else the node is not valid.
+	 */
+	POSIXFilesystemNode(const Common::String &path, bool readFlags);
 
 public:
 	/**
@@ -65,11 +66,7 @@ public:
 	Common::U32String getDisplayName() const override { return _displayName; }
 	Common::String getName() const override { return _displayName; }
 	Common::String getPath() const override { return _path; }
-#ifdef __DJGPP__
-	bool isDirectory() const override;
-#else
 	bool isDirectory() const override { return _isDirectory; }
-#endif
 	bool isReadable() const override;
 	bool isWritable() const override;
 

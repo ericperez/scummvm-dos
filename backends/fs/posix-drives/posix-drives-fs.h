@@ -72,6 +72,12 @@ public:
 	AbstractFSNode *getParent() const override;
 
 protected:
+	/**
+	 * Creates a node for a given path, for subclasses that set the flags
+	 * themselves (see POSIXFilesystemNode). A drive is always a valid directory.
+	 */
+	DrivePOSIXFilesystemNode(const Common::String &path, const Config &config, bool readFlags);
+
 	const Config &_config;
 
 private:

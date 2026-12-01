@@ -43,7 +43,7 @@
 #include "backends/keymapper/hardware-input.h"
 #include "backends/keymapper/keymap.h"
 #include "backends/log/log.h"
-#include "backends/fs/posix/posix-fs-factory.h"
+#include "backends/fs/dos/dos-fs-factory.h"
 #include "backends/modular-backend.h"
 #include "backends/mutex/null/null-mutex.h"
 #include "backends/saves/default/default-saves.h"
@@ -196,7 +196,7 @@ OSystem_DOS::OSystem_DOS() :
 	_saveShotEveryMs(0), _saveShotAtMs(0),
 	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false) {
 	_lastError[0] = '\0';
-	_fsFactory = new POSIXFilesystemFactory();
+	_fsFactory = new DOSFilesystemFactory();
 }
 
 // The one backend, for the MIDI driver (see dosPumpAudio())

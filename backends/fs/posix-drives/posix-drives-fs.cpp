@@ -32,7 +32,11 @@
 #include <dirent.h>
 
 DrivePOSIXFilesystemNode::DrivePOSIXFilesystemNode(const Common::String &path, const Config &config) :
-		POSIXFilesystemNode(path),
+		DrivePOSIXFilesystemNode(path, config, true) {
+}
+
+DrivePOSIXFilesystemNode::DrivePOSIXFilesystemNode(const Common::String &path, const Config &config, bool readFlags) :
+		POSIXFilesystemNode(path, readFlags),
 		_isPseudoRoot(false),
 		_config(config) {
 

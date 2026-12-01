@@ -35,10 +35,6 @@
 #include "backends/fs/posix/posix-iostream.h"
 #include "common/algorithm.h"
 
-#ifdef __DJGPP__
-#include <dos.h>    // getdfree(), used to list the DOS drives
-#endif
-
 #include <sys/param.h>
 #include <sys/stat.h>
 #ifdef MACOSX
@@ -53,9 +49,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
-#ifdef __DJGPP__
-#include <io.h>     // _chmod(), used by setFlags()
-#endif
 
 #ifdef __OS2__
 #define INCL_DOS
@@ -74,39 +67,17 @@ bool POSIXFilesystemNode::isWritable() const {
 	return access(_path.c_str(), W_OK) == 0;
 }
 
-#ifdef __DJGPP__
-bool POSIXFilesystemNode::isDirectory() const {
-	if (!_flagsKnown)
-		const_cast<POSIXFilesystemNode *>(this)->setFlags();
-	return _isDirectory;
-}
-#endif
-
 void POSIXFilesystemNode::setFlags() {
-#if defined(__DJGPP__)
-	_flagsKnown = true;
-	// DJGPP's stat() can take 100+ ms a call; the DOS attributes are far cheaper
-	const size_t len = _path.size();
-	const bool driveRoot = (len == 2 && _path[1] == ':') || (len == 3 && _path[1] == ':' && _path[2] == '/');
-	if (driveRoot) {
-		// DOS has no attributes for a drive's root directory
-		_isValid = (access(_path.c_str(), F_OK) == 0);
-		_isDirectory = _isValid;
-		return;
-	}
-
-	int attributes = _chmod(_path.c_str(), 0);
-	_isValid = (attributes != -1);
-	_isDirectory = _isValid && (attributes & 0x10); // the "directory" attribute
-#else
 	struct stat st;
 
 	_isValid = (0 == stat(_path.c_str(), &st));
 	_isDirectory = _isValid ? S_ISDIR(st.st_mode) : false;
-#endif
 }
 
-POSIXFilesystemNode::POSIXFilesystemNode(const Common::String &p) {
+POSIXFilesystemNode::POSIXFilesystemNode(const Common::String &p) : POSIXFilesystemNode(p, true) {
+}
+
+POSIXFilesystemNode::POSIXFilesystemNode(const Common::String &p, bool readFlags) : _isDirectory(false), _isValid(false) {
 	assert(p.size() > 0);
 
 	// Expand "~/" to the value of the HOME env variable
@@ -122,11 +93,6 @@ POSIXFilesystemNode::POSIXFilesystemNode(const Common::String &p) {
 		_path = p;
 	}
 
-#ifdef __DJGPP__
-	// Store the path with slashes; DJGPP accepts both separators
-	_path.replace('\\', '/');
-#endif
-
 #ifdef __OS2__
 	// On OS/2, 'X:/' is a root of drive X, so we should not remove that last
 	// slash.
@@ -134,12 +100,6 @@ POSIXFilesystemNode::POSIXFilesystemNode(const Common::String &p) {
 #endif
 	// Normalize the path (that is, remove unneeded slashes etc.)
 	_path = Common::normalizePath(_path, '/');
-#ifdef __DJGPP__
-	// normalizePath() strips the slash of "C:/", but "C:" alone means the
-	// current directory of that drive, not its root.
-	if (_path.size() == 2 && _path[1] == ':')
-		_path += '/';
-#endif
 	_displayName = Common::lastPathComponent(_path, '/');
 
 	// TODO: should we turn relative paths into absolute ones?
@@ -160,16 +120,13 @@ POSIXFilesystemNode::POSIXFilesystemNode(const Common::String &p) {
 	// TODO: Should we enforce that the path is absolute at this point?
 	//assert(_path.hasPrefix("/"));
 
-#ifdef __DJGPP__
-	_flagsKnown = false;
-#else
-	setFlags();
-#endif
+	if (readFlags)
+		setFlags();
 }
 
 AbstractFSNode *POSIXFilesystemNode::getChild(const Common::String &n) const {
 	assert(!_path.empty());
-	assert(isDirectory());
+	assert(_isDirectory);
 
 	// Make sure the string contains no slashes
 	assert(!n.contains('/'));
@@ -185,31 +142,7 @@ AbstractFSNode *POSIXFilesystemNode::getChild(const Common::String &n) const {
 }
 
 bool POSIXFilesystemNode::getChildren(AbstractFSList &myList, ListMode mode, bool hidden) const {
-	assert(isDirectory());
-
-#ifdef __DJGPP__
-	if (_path.empty()) {
-		// Pseudo root: list all available DOS drives, like the Windows port does
-		for (int drive = 1; drive <= 26; drive++) {
-			struct dfree df;
-			getdfree(drive, &df);
-			if (df.df_sclus == 0xFFFF)  // Not a valid drive
-				continue;
-
-			char driveRoot[] = "A:/";
-			driveRoot[0] += drive - 1;
-
-			POSIXFilesystemNode *entry = new POSIXFilesystemNode();
-			entry->_isDirectory = true;
-			entry->_isValid = true;
-			entry->_path = driveRoot;
-			entry->_displayName = Common::String(driveRoot, 2);
-			myList.push_back(entry);
-		}
-
-		return true;
-	}
-#endif
+	assert(_isDirectory);
 
 #ifdef __OS2__
 	if (_path == "/") {
@@ -259,9 +192,6 @@ bool POSIXFilesystemNode::getChildren(AbstractFSList &myList, ListMode mode, boo
 		// Start with a clone of this node, with the correct path set
 		POSIXFilesystemNode entry(*this);
 		entry._displayName = dp->d_name;
-#ifdef __DJGPP__
-		entry._flagsKnown = true;   // set below, from d_type
-#endif
 		if (_path.lastChar() != '/')
 			entry._path += '/';
 		entry._path += entry._displayName;
@@ -321,20 +251,6 @@ bool POSIXFilesystemNode::getChildren(AbstractFSList &myList, ListMode mode, boo
 }
 
 AbstractFSNode *POSIXFilesystemNode::getParent() const {
-#ifdef __DJGPP__
-	// The pseudo root (empty path) has no parent
-	if (_path.empty())
-		return nullptr;
-
-	// A drive root ("C:/") has the pseudo root, which lists the drives, as parent
-	if (_path.size() == 3 && _path[1] == ':' && _path[2] == '/') {
-		POSIXFilesystemNode *root = new POSIXFilesystemNode();
-		root->_isDirectory = true;
-		root->_isValid = true;
-		return root;
-	}
-#endif
-
 	if (_path == "/")
 		return 0;	// The filesystem root has no parent
 
@@ -387,7 +303,7 @@ bool POSIXFilesystemNode::createDirectory() {
 	if (mkdir(_path.c_str(), 0755) == 0)
 		setFlags();
 
-	return isDirectory() && _isValid;
+	return _isValid && _isDirectory;
 }
 
 namespace Posix {
