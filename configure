@@ -3538,6 +3538,9 @@ EOF
 		append_var DEFINES "-D_GNU_SOURCE"
 		;;
 	msdosdjgpp)
+		# Shims for what DJGPP's C library lacks: backends/platform/dos/portdefs.h
+		append_var DEFINES "-DNONSTANDARD_PORT"
+		append_var INCLUDES '-I$(srcdir)/backends/platform/dos'
 		# Plug-ins (--enable-plugins) are DXE3 modules: see backends/platform/dos/PLUGINS.md
 		if test "$_dynamic_modules" = yes ; then
 			_detection_features_static=no
