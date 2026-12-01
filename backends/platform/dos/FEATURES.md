@@ -163,7 +163,7 @@ program is left cleanly (`tests/run-dos-test.sh sdl`, on a Testbed-only build). 
 | 8.3 names, data folders, saves | `dos-files.cpp` | same code |
 | Local web server (Watt-32) | `dos-net.cpp` | same code |
 | Plug-ins (DXE3) | `backends/plugins/dos` | same code |
-| Entry point, `OSystem` | `dos.cpp` | `dos-sdl.cpp`, `dos-sdl-main.cpp` (an `OSystem_SDL`) |
+| Entry point, `OSystem` | `dos.cpp` | `backends/platform/sdl/dos/dos.cpp`, `dos-main.cpp` (an `OSystem_SDL`); video in `backends/graphics/dossdl` |
 
 What the SDL3 build gives up or has not got, and is not done for now:
 
@@ -185,7 +185,7 @@ What the SDL3 build gives up or has not got, and is not done for now:
 * **The mouse wheel**, unless SDL's mouse driver gives it.
 * **Cooperative threads.** SDL's DOS threads switch only at `SDL_Delay` and when events are pumped, and its sound
   thread makes one device buffer per switch, so an engine that polls rarely starves the sound (KQ6's speech was
-  choppy: about half the sound was made). Two things in `dos-sdl.cpp` carry it: every event poll gives the sound thread
+  choppy: about half the sound was made). Two things in `backends/platform/sdl/dos/dos.cpp` carry it: every event poll gives the sound thread
   four turns, enough to refill SDL's ring buffer, and the device buffer is 2048 frames (46 ms, SDL's default is 1024) so
   the card plays about a quarter of a second before it needs more. The price is that the sound the mixer has made
   reaches the speaker up to about a quarter of a second later (lip-sync that follows the mixer's position runs that

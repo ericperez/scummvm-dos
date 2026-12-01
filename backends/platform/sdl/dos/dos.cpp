@@ -44,7 +44,7 @@
 #include "backends/platform/dos/dos-mouse.h"
 #include "backends/platform/dos/dos-net.h"
 #include "backends/platform/dos/dos-openmpt.h"
-#include "backends/platform/dos/dos-sdl.h"
+#include "backends/platform/sdl/dos/dos.h"
 #include "backends/platform/dos/dos-vesa.h"
 #include "backends/platform/sdl/sdl-sys.h"
 #include "backends/saves/default/default-saves.h"
@@ -488,15 +488,15 @@ static void SDLCALL dosSdlLog(void *userdata, int category, SDL_LogPriority prio
 }
 
 /**
- * Self-test (SCUMMVM_DOS_PALTEST=1): a palette update of a few colours, such as a SCUMM game makes every
- * frame, must leave the other colours on the screen as they were. Logs "PALTEST: OK" or "PALTEST: FAILED".
+ * Self-test (SCUMMVM_DOS_PALTEST=1): a palette update of a few colors, such as a SCUMM game makes every
+ * frame, must leave the other colors on the screen as they were. Logs "PALTEST: OK" or "PALTEST: FAILED".
  *
  * @param gfx  the graphics manager, whose screenshot (the screen after the palette) is checked
  */
 static void dosPaletteSelfTest(SdlGraphicsManager *gfx) {
 	enum {
-		kColour = 200,      // what the screen is filled with
-		kUpdated = 16,      // the colours updated afterwards: 0 to 15
+		kColor = 200,      // what the screen is filled with
+		kUpdated = 16,      // the colors updated afterwards: 0 to 15
 		kTolerance = 8      // a 16-bit screen keeps 5 or 6 bits of each component
 	};
 
@@ -514,10 +514,10 @@ static void dosPaletteSelfTest(SdlGraphicsManager *gfx) {
 		palette[i * 3 + 2] = 0x80;
 	}
 	g_system->getPaletteManager()->setPalette(palette, 0, 256);
-	g_system->fillScreen(kColour);
+	g_system->fillScreen(kColor);
 	g_system->updateScreen();
 
-	// Colours 0 to 15 change; colour kColour does not
+	// Colors 0 to 15 change; color kColor does not
 	for (int i = 0; i < kUpdated * 3; i++)
 		palette[i] ^= 0xFF;
 	g_system->getPaletteManager()->setPalette(palette, 0, kUpdated);
@@ -544,12 +544,12 @@ static void dosPaletteSelfTest(SdlGraphicsManager *gfx) {
 
 	byte r, g, b;
 	shot->format.colorToRGB(shot->getPixel(shot->w / 2, shot->h / 2), r, g, b);
-	const byte *want = palette + kColour * 3;
+	const byte *want = palette + kColor * 3;
 	if (ABS(r - want[0]) > kTolerance || ABS(g - want[1]) > kTolerance || ABS(b - want[2]) > kTolerance)
-		warning("PALTEST: FAILED: colour %d is %d,%d,%d on the screen after colours 0-%d changed, not %d,%d,%d",
-		        kColour, r, g, b, kUpdated - 1, want[0], want[1], want[2]);
+		warning("PALTEST: FAILED: color %d is %d,%d,%d on the screen after colors 0-%d changed, not %d,%d,%d",
+		        kColor, r, g, b, kUpdated - 1, want[0], want[1], want[2]);
 	else
-		warning("PALTEST: OK colour %d is %d,%d,%d on the screen after colours 0-%d changed", kColour, r, g, b, kUpdated - 1);
+		warning("PALTEST: OK color %d is %d,%d,%d on the screen after colors 0-%d changed", kColor, r, g, b, kUpdated - 1);
 }
 
 void OSystem_SDL_DOS::initBackend() {

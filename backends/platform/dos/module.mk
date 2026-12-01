@@ -1,10 +1,8 @@
 MODULE := backends/platform/dos
 
 ifdef DOS_SDL
-# --backend=sdl: SDL3 does video, input and PCM output; the rest comes from here (see dos-sdl.h)
+# --backend=sdl: SDL3 does video, input and PCM output (backends/platform/sdl/dos); the rest comes from here
 MODULE_OBJS := \
-	dos-sdl.o \
-	dos-sdl-main.o \
 	dos-files.o \
 	dos-mouse.o \
 	dos-opl.o \

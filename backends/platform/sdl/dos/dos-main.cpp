@@ -28,7 +28,7 @@
 #include <sys/nearptr.h>
 
 #include "backends/platform/dos/dos-mouse.h"
-#include "backends/platform/dos/dos-sdl.h"
+#include "backends/platform/sdl/dos/dos.h"
 #include "base/main.h"
 
 #ifdef DYNAMIC_MODULES

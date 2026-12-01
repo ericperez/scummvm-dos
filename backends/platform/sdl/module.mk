@@ -62,6 +62,12 @@ MODULE_OBJS += \
 	atari/atari.o
 endif
 
+ifdef DOS_SDL
+MODULE_OBJS += \
+	dos/dos-main.o \
+	dos/dos.o
+endif
+
 ifdef MORPHOS
 MODULE_OBJS += \
 	morphos/morphos-main.o \
