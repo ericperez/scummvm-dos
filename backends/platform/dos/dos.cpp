@@ -58,6 +58,7 @@
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-graphics.h"
 #include "backends/platform/dos/dos-input.h"
+#include "backends/platform/dos/dos-backend.h"
 #include "backends/platform/dos/dos-keyboard.h"
 #include "backends/platform/dos/dos-mixer.h"
 #include "backends/platform/dos/dos-mouse.h"
@@ -596,7 +597,6 @@ void OSystem_DOS::getTimeAndDate(TimeDate &td, bool skipRecord) const {
 }
 
 void dosSoundBlasterShutdown();
-void dosOplSilence();
 
 void OSystem_DOS::engineInit() {
 	dosOpenMPTEngineInit(ConfMan.get("engineid").c_str());

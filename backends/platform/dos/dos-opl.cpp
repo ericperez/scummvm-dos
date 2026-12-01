@@ -34,6 +34,7 @@
 #include <time.h>
 
 #include "audio/fmopl.h"
+#include "backends/platform/dos/dos-backend.h"
 #include "common/textconsole.h"
 
 namespace OPL {
