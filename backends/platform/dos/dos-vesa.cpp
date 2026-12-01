@@ -228,8 +228,6 @@ bool VesaDisplay::monitorSize(int &width, int &height, const char **note) {
 		bool askMonitor = vbeVersion >= 0x0200;
 		if (ConfMan.hasKey("dos_gui_edid"))
 			askMonitor = askMonitor && ConfMan.getBool("dos_gui_edid");
-		if (const char *env = getenv("SCUMMVM_DOS_EDID"))
-			askMonitor = askMonitor && atoi(env) != 0;
 
 		const char *fake = getenv("SCUMMVM_DOS_EDID_SIZE");
 		if (fake && dosParseSize(fake, g_monitorW, g_monitorH)) {

@@ -183,12 +183,57 @@ TestExitStatus SaveGametests::testErrorMessages() {
 	return kTestPassed;
 }
 
+/**
+ * Saves whose names differ only after the eighth character, or in the fourth
+ * character of their extension, must be kept apart: some ports keep file names
+ * short (DOS without a long file name driver has 8.3 names).
+ */
+TestExitStatus SaveGametests::testLongSaveNames() {
+	Common::SaveFileManager *saveFileMan = g_system->getSavefileManager();
+	const char *const saveNames[] = { "testbed-first.000", "testbed-other.000", "testbed.s100" };
+	bool passed = true;
+
+	for (uint nameIndex = 0; nameIndex < ARRAYSIZE(saveNames); nameIndex++) {
+		if (!writeDataToFile(saveNames[nameIndex], saveNames[nameIndex])) {
+			Testsuite::logDetailedPrintf("Can't write %s\n", saveNames[nameIndex]);
+			passed = false;
+		}
+	}
+
+	for (uint nameIndex = 0; nameIndex < ARRAYSIZE(saveNames); nameIndex++) {
+		if (!readAndVerifyData(saveNames[nameIndex], saveNames[nameIndex])) {
+			Testsuite::logDetailedPrintf("%s does not read back as written\n", saveNames[nameIndex]);
+			passed = false;
+		}
+	}
+
+	if (saveFileMan->listSavefiles("testbed-first.###").size() != 1) {
+		Testsuite::logDetailedPrintf("testbed-first.### does not list exactly its one save\n");
+		passed = false;
+	}
+
+	// Removing one save leaves the one whose name starts the same
+	if (!saveFileMan->removeSavefile(saveNames[1]) || saveFileMan->exists(saveNames[1])) {
+		Testsuite::logDetailedPrintf("Can't remove %s\n", saveNames[1]);
+		passed = false;
+	}
+	if (!readAndVerifyData(saveNames[0], saveNames[0])) {
+		Testsuite::logDetailedPrintf("%s went with %s\n", saveNames[0], saveNames[1]);
+		passed = false;
+	}
+
+	saveFileMan->removeSavefile(saveNames[0]);
+	saveFileMan->removeSavefile(saveNames[2]);
+	return passed ? kTestPassed : kTestFailed;
+}
+
 SaveGameTestSuite::SaveGameTestSuite() {
 	addTest("OpeningSaveFile", &SaveGametests::testSaveLoadState, false);
 	addTest("RemovingSaveFile", &SaveGametests::testRemovingSavefile, false);
 	addTest("RenamingSaveFile", &SaveGametests::testRenamingSavefile, false);
 	addTest("ListingSaveFile", &SaveGametests::testListingSavefile, false);
 	addTest("VerifyErrorMessages", &SaveGametests::testErrorMessages, false);
+	addTest("LongSaveNames", &SaveGametests::testLongSaveNames, false);
 }
 
 } // End of namespace Testbed

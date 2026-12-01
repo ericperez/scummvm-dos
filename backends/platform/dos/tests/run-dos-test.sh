@@ -98,6 +98,23 @@ program_log() {
   cat "$RUN"/[Ss][Cc][Uu][Mm][Mm][Vv][Mm].[Ll][Oo][Gg] 2>/dev/null | grep -v "fell behind"
 }
 
+# The Testbed engine's own log (testbed.log in the game folder, $RUN/GAME), without carriage returns
+testbed_log() {
+  cat "$RUN"/GAME/[Tt][Ee][Ss][Tt][Bb][Ee][Dd].[Ll][Oo][Gg] 2>/dev/null | tr -d '\r'
+}
+
+# testbed_result <test>: the result Testbed logged for one of its tests (Passed, Failed or Skipped), empty if it
+# did not run
+testbed_result() {
+  testbed_log | awk -v test="$1" '/Executing Test: / { current = $NF } /^Result: / && current == test { print $2; exit }'
+}
+
+# A target for the Testbed engine in a non-interactive session (the tests that need no answers from a user run, and
+# write testbed.log in the game folder D:\): testbed_target <target name>
+testbed_target() {
+  printf '[%s]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\ninteractive-mode=false\r\n\r\n' "$1"
+}
+
 fail() {
   echo "DOSTEST $NAME FAILED: $1"
   program_log | tail -15
@@ -300,31 +317,30 @@ case "$NAME" in
 
   mpt)
     # libopenmpt on four module formats, through ScummVM's tracker stream (audio/mods/universaltracker.cpp): each
-    # file must open as a module and give sound. The self-test runs as a Testbed game starts (OPENMPT.DXE is loaded)
+    # file in the game folder must open as a module and give sound (Testbed's TrackerModules test; OPENMPT.DXE is
+    # loaded as the game starts)
     write_conf "$CONF" 64
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
-    FILES=
     for ext in MOD S3M XM IT; do
-      python3 "$TESTS_DIR/gen-test-mod.py" "$RUN/TEST.$ext" || fail "cannot write the test module TEST.$ext"
-      FILES="$FILES${FILES:+;}TEST.$ext"
+      python3 "$TESTS_DIR/gen-test-mod.py" "$RUN/GAME/TEST.$ext" || fail "cannot write the test module TEST.$ext"
     done
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_MPTTEST=$FILES" -c "set SCUMMVM_DOS_QUITAT=30" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -p D:\ testbed > OUT.TXT' -c "exit"
+      -c "set SCUMMVM_DOS_QUITAT=45" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
     exited_cleanly
-    LOG=$(program_log)
-    echo "$LOG" | grep "DOSOPENMPT: self-test FAILED" && fail "a test module did not play"
     RESULT=
     for ext in MOD S3M XM IT; do
-      PLAYED=$(echo "$LOG" | sed -n "s/.*DOSOPENMPT: self-test: TEST.$ext played, \([0-9]*\) frames at [0-9]* Hz, peak \([0-9]*\),.*/\1 \2/p" | head -1)
-      [ -n "$PLAYED" ] || fail "no self-test result for TEST.$ext"
+      PLAYED=$(testbed_log | sed -n "s/.*Tracker modules: TEST.$ext gave \([0-9]*\) frames at [0-9]* Hz, peak \([0-9]*\).*/\1 \2/Ip" | head -1)
+      [ -n "$PLAYED" ] || fail "no Testbed result for TEST.$ext"
       set -- $PLAYED
       [ "$1" -gt 0 ] && [ "$2" -gt 0 ] || fail "TEST.$ext gave no sound ($1 frames, peak $2)"
       RESULT="$RESULT $ext ($1 frames, peak $2)"
     done
-    echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
+    [ "$(testbed_result TrackerModules)" = Passed ] || fail "Testbed's TrackerModules test did not pass"
+    program_log | grep -qi "ERROR:" && fail "the log has an error"
     ok "played:$RESULT"
     ;;
 
@@ -336,7 +352,8 @@ case "$NAME" in
     write_conf "$CONF" 64
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
-    python3 "$TESTS_DIR/gen-test-mod.py" "$RUN/TEST.MOD" || fail "cannot write the test module"
+    python3 "$TESTS_DIR/gen-test-mod.py" "$RUN/GAME/TEST.MOD" || fail "cannot write the test module"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
 
     run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
@@ -349,14 +366,14 @@ case "$NAME" in
     rm -f "$RUN"/[Ss][Cc][Uu][Mm][Mm][Vv][Mm].[Ll][Oo][Gg] "$RUN/OUT.TXT"
 
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_PLUGLOG=1" -c "set SCUMMVM_DOS_MPTTEST=TEST.MOD" -c "set SCUMMVM_DOS_QUITAT=30" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -p D:\ testbed > OUT.TXT' -c "exit"
+      -c "set SCUMMVM_DOS_PLUGLOG=1" -c "set SCUMMVM_DOS_QUITAT=45" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "DOSOPENMPT: loaded OPENMPT.DXE" || fail "starting the Testbed game did not load OPENMPT.DXE"
-    echo "$LOG" | grep -q "DOSOPENMPT: self-test FAILED" && fail "the test module did not play"
-    PLAYED=$(echo "$LOG" | sed -n 's/.*DOSOPENMPT: self-test: TEST.MOD played, \([0-9]*\) frames at [0-9]* Hz, peak \([0-9]*\), 1 module(s) open.*/\1 \2/p' | head -1)
-    [ -n "$PLAYED" ] || fail "no self-test result for TEST.MOD"
+    PLAYED=$(testbed_log | sed -n 's/.*Tracker modules: TEST.MOD gave \([0-9]*\) frames at [0-9]* Hz, peak \([0-9]*\).*/\1 \2/Ip' | head -1)
+    [ -n "$PLAYED" ] || fail "no Testbed result for TEST.MOD"
+    [ "$(testbed_result TrackerModules)" = Passed ] || fail "Testbed's TrackerModules test did not pass"
     set -- $PLAYED
     [ "$1" -gt 0 ] && [ "$2" -gt 0 ] || fail "the test module gave no sound ($1 frames, peak $2)"
     # The module goes after the engine's plug-in, not before
@@ -383,8 +400,9 @@ case "$NAME" in
       GUIMODE=800x600
       GUIDEPTH=16
     fi
+    printf '[scummvm]\r\ndos_gui_mode=%s\r\ndos_gui_depth=%s\r\n' "$GUIMODE" "$GUIDEPTH" > "$RUN/SCUMMVM.INI"
     run_dosbox "$CONF" 120 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_GUI_MODE=$GUIMODE" -c "set SCUMMVM_DOS_GUI_DEPTH=$GUIDEPTH" -c "set SCUMMVM_DOS_VERIFY=1" \
+      -c "set SCUMMVM_DOS_VERIFY=1" \
       -c "set SCUMMVM_DOS_QUITAT=25" ${BANK:+-c "set SCUMMVM_DOS_BANKED=1"} \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
     exited_cleanly
@@ -453,11 +471,11 @@ case "$NAME" in
     write_conf "$CONF" 64
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
-    printf '[scummvm]\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\nscale_factor=1\r\n' \
+    printf '[scummvm]\r\ndos_gui_mode=800x600\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\nscale_factor=1\r\n' \
       > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_GUI_MODE=800x600" -c "set SCUMMVM_DOS_RTL=15" -c "set SCUMMVM_DOS_QUITAT=30" \
+      -c "set SCUMMVM_DOS_RTL=15" -c "set SCUMMVM_DOS_QUITAT=30" \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
@@ -544,8 +562,9 @@ case "$NAME" in
     # The dos backend: SCUMMVM_DOS_EDID_SIZE pretends the monitor reports 640x480 and the menus are configured for
     # 800x600, which the card has: the menus must use 640x480, the VGA baseline every monitor shows
     write_conf "$CONF" 64
+    printf '[scummvm]\r\ndos_gui_mode=800x600\r\n' > "$RUN/SCUMMVM.INI"
     run_dosbox "$CONF" 60 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_EDID_SIZE=640x480" -c "set SCUMMVM_DOS_GUI_MODE=800x600" -c "set SCUMMVM_DOS_QUITAT=10" \
+      -c "set SCUMMVM_DOS_EDID_SIZE=640x480" -c "set SCUMMVM_DOS_QUITAT=10" \
       -c "SCUMMVM.EXE -d1" -c "exit"
     LOG=$(program_log)
     echo "$LOG" | grep -q "pretending the monitor reports 640x480" || fail "the pretended monitor size was not used"
@@ -620,42 +639,32 @@ case "$NAME" in
     ;;
 
   names|namessdl|nameslfn)
-    # Without a long file name driver DOS cuts monkey2-vga.000 and monkey2-ega.000 both to MONKEY2-.000, and
-    # savetest.s100 to SAVETEST.S10, the name of save 10: the save manager must keep each save apart, and leave
-    # alone a cut name either target could have. Two runs: the second finds the configuration the first saved
+    # Without a long file name driver DOS cuts testbed-first.000 and testbed-other.000 both to TESTBED-.000, and
+    # testbed.s100 to TESTBED.S10, the name of save 10: the save manager must keep each save apart (Testbed's
+    # LongSaveNames test), and leave alone files already there under the cut names
     LONGNAMES=false
     [ "$NAME" = nameslfn ] && LONGNAMES=true
     write_conf "$CONF" 64 "$(printf '[dos]\nlfn=%s\n' "$LONGNAMES")"
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
-    printf '[scummvm]\r\n\r\n' > "$RUN/SCUMMVM.INI"
-    for target in monkey2-vga monkey2-ega savetest; do
-      printf '[%s]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n\r\n' "$target" >> "$RUN/SCUMMVM.INI"
-    done
-    printf 'OLD' > "$RUN/MONKEY2-.000"
-    printf 'TEN' > "$RUN/SAVETEST.S10"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
+    printf 'OLD' > "$RUN/TESTBED-.000"
+    printf 'TEN' > "$RUN/TESTBED.S10"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
-    # The SDL3 build has no SCUMMVM_DOS_TESTEXIT: it leaves at once with SCUMMVM_DOS_QUITAT
-    LEAVE="set SCUMMVM_DOS_TESTEXIT=1"
-    [ "$NAME" = namessdl ] && LEAVE="set SCUMMVM_DOS_QUITAT=1"
-    run_dosbox "$CONF" 120 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_SAVETEST=1" -c "$LEAVE" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c 'copy SCUMMVM.LOG RUN1.LOG' \
-      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+    run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c "set SCUMMVM_DOS_QUITAT=45" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
     exited_cleanly
-    FIRST=$(tr -d '\r' < "$RUN/RUN1.LOG" 2>/dev/null)
-    echo "$FIRST" | grep "SAVETEST: FAILED" && fail "a save check failed"
-    echo "$FIRST" | grep -q "SAVETEST: OK [0-9]* checks" || fail "the save self-test did not finish"
-    program_log | grep -q "SAVETEST: OK the configuration of the last run was read back" || fail "the second run did not find the configuration the first saved"
-    [ "$(cat "$RUN/MONKEY2-.000")" = OLD ] || fail "MONKEY2-.000 was written over"
-    [ "$(cat "$RUN/SAVETEST.S10")" = TEN ] || fail "SAVETEST.S10, save 10, was written over"
-    if [ "$LONGNAMES" = true ]; then
-      [ -f "$RUN/monkey2-vga.000" ] && [ -f "$RUN/savetest.s100" ] || fail "with long file names the saves did not keep their long names: $(ls "$RUN" | tr '\n' ' ')"
-    else
+    RESULT=$(testbed_result LongSaveNames)
+    [ -n "$RESULT" ] || fail "Testbed's LongSaveNames test did not run"
+    [ "$RESULT" = Passed ] || fail "Testbed's LongSaveNames test: $RESULT"
+    [ "$(cat "$RUN/TESTBED-.000")" = OLD ] || fail "TESTBED-.000 was written over"
+    [ "$(cat "$RUN/TESTBED.S10")" = TEN ] || fail "TESTBED.S10, save 10, was written over"
+    if [ "$LONGNAMES" = false ]; then
       LONG=$(ls "$RUN" | awk -F. 'length($1) > 8 || length($2) > 3 { print }' | grep -vi '^dosbox')
       [ -z "$LONG" ] || fail "a name that does not fit 8.3 was written without long file names: $LONG"
     fi
-    ok "$(echo "$FIRST" | grep -o 'SAVETEST: OK [0-9]* checks' | sed 's/SAVETEST: OK //'), $(echo "$FIRST" | grep -o '[a-z]* long file names' | head -1); the configuration read back by a second run"
+    ok "the saves were kept apart, with$([ "$LONGNAMES" = true ] || echo out) long file names"
     ;;
 
   joy|joyport)

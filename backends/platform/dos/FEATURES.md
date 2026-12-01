@@ -218,5 +218,5 @@ In a VESA mode with room for two screens in the card's video memory, the picture
 display and switched in at the vertical retrace, together with the new palette (VBE function 07h). That removes tearing
 and pixels shown in the wrong colours. Needs the memory the card reports (see the `DOSGFX: the card reports` line of
 the log) and a card that takes the display start function; otherwise the mode is single-buffered as before. VGA mode
-13h (320x200) is not flipped. `dos_pageflip=false` or `SCUMMVM_DOS_PAGEFLIP=0` turns it off. Checked under DOSBox-X by
+13h (320x200) is not flipped. `dos_pageflip=false` turns it off. Checked under DOSBox-X by
 the `pageflip` tests; DOSBox-X does not show tearing, so how it looks on a real card has not been seen.

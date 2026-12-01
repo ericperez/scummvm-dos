@@ -290,9 +290,9 @@ void DOSGraphicsManager::logModeNotes() {
 
 // The menus' resolution: the largest 256 colour mode, up to a limit, that suits the monitor
 //
-//   dos_gui_mode  (or SCUMMVM_DOS_GUI_MODE)  auto (default) | 320x200 | <width>x<height>
-//   dos_gui_max   (or SCUMMVM_DOS_GUI_MAX)   limit for auto, default 1024x768
-//   dos_gui_edid  (or SCUMMVM_DOS_EDID)      false/0 stops asking the monitor for its size
+//   dos_gui_mode  auto (default) | 320x200 | <width>x<height>
+//   dos_gui_max   limit for auto, default 1024x768
+//   dos_gui_edid  false stops asking the monitor for its size
 //   SCUMMVM_DOS_EDID_SIZE=<width>x<height>   pretends the monitor reported that size
 bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	if (_guiModeChosen) {
@@ -306,8 +306,6 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	Common::String setting("auto");
 	if (ConfMan.hasKey("dos_gui_mode"))
 		setting = ConfMan.get("dos_gui_mode");
-	if (const char *env = getenv("SCUMMVM_DOS_GUI_MODE"))
-		setting = env;
 	setting.toLowercase();
 
 	if (setting == "320x200" || setting == "vga" || setting == "off" || setting == "small") {
@@ -324,8 +322,6 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	Common::String maxSetting;
 	if (ConfMan.hasKey("dos_gui_max"))
 		maxSetting = ConfMan.get("dos_gui_max");
-	if (const char *env = getenv("SCUMMVM_DOS_GUI_MAX"))
-		maxSetting = env;
 	if (!maxSetting.empty() && !dosParseSize(maxSetting.c_str(), maxW, maxH)) {
 		_modeWarnings.push_back(Common::String::format("DOSGFX: dos_gui_max '%s' is not a size like 1024x768; using 1024x768", maxSetting.c_str()));
 		maxW = 1024;
@@ -1169,13 +1165,11 @@ void DOSGraphicsManager::drawBanner(byte *dst, const Common::Rect &clip) {
 }
 
 // Page flipping: draw the next picture to a page that is not on the display, then
-// show it. dos_pageflip=false (or SCUMMVM_DOS_PAGEFLIP=0) leaves it off.
+// show it. dos_pageflip=false leaves it off.
 bool DOSGraphicsManager::pageFlipWanted() const {
 	bool wanted = true;
 	if (ConfMan.hasKey("dos_pageflip"))
 		wanted = ConfMan.getBool("dos_pageflip");
-	if (const char *env = getenv("SCUMMVM_DOS_PAGEFLIP"))
-		wanted = wanted && atoi(env) != 0;
 	return wanted;
 }
 
@@ -1754,8 +1748,8 @@ void DOSGraphicsManager::setCursorPalette(const byte *colors, uint start, uint n
 // High colour (15 and 16 bit): a VESA mode with two bytes a pixel, the game doubled
 // when it fits twice. The RGB565 overlay goes straight onto it.
 //
-//   dos_16bit     (or SCUMMVM_DOS_16BIT)      false/0 turns high colour off (256 colours only)
-//   dos_gui_depth (or SCUMMVM_DOS_GUI_DEPTH)  auto (default) | 16 | 8: colour depth of the menus
+//   dos_16bit     false turns high color off (256 colors only)
+//   dos_gui_depth auto (default) | 16 | 8: color depth of the menus
 
 Graphics::PixelFormat DOSGraphicsManager::modeFormat(const VesaDirectMode &m) {
 	return Graphics::PixelFormat(2, m.redSize, m.greenSize, m.blueSize, 0, m.redPos, m.greenPos, m.bluePos, 0);
@@ -1769,8 +1763,6 @@ void DOSGraphicsManager::listDirectModes() {
 	bool wanted = true;
 	if (ConfMan.hasKey("dos_16bit"))
 		wanted = ConfMan.getBool("dos_16bit");
-	if (const char *env = getenv("SCUMMVM_DOS_16BIT"))
-		wanted = atoi(env) != 0;
 	if (!wanted) {
 		_modeNotes.push_back("DOSGFX: high colour switched off");
 		logModeNotes();
@@ -2143,8 +2135,6 @@ void DOSGraphicsManager::chooseGuiDepth() {
 	Common::String depth("auto");
 	if (ConfMan.hasKey("dos_gui_depth"))
 		depth = ConfMan.get("dos_gui_depth");
-	if (const char *env = getenv("SCUMMVM_DOS_GUI_DEPTH"))
-		depth = env;
 	if (depth == "8")
 		return;
 

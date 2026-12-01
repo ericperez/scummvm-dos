@@ -87,7 +87,7 @@ public:
 
 	/**
 	 * The largest size the monitor can show, found once: through readEdid() and dosEdidSize() on a VBE 2.0 card.
-	 * dos_gui_edid (or SCUMMVM_DOS_EDID) false/0 stops asking the monitor; SCUMMVM_DOS_EDID_SIZE=<width>x<height>
+	 * dos_gui_edid false stops asking the monitor; SCUMMVM_DOS_EDID_SIZE=<width>x<height>
 	 * pretends it reported that size.
 	 *
 	 * @param note If not null, set to what was found, for the log.

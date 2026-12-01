@@ -29,6 +29,7 @@
 #include "common/config-manager.h"
 #include "common/events.h"
 #include "common/file.h"
+#include "common/fs.h"
 
 #include "testbed/testbed.h"
 #include "testbed/sound.h"
@@ -352,10 +353,69 @@ TestExitStatus SoundSubsystem::sampleRates() {
 	return passed;
 }
 
+#if defined(USE_OPENMPT) || defined(USE_MIKMOD)
+/**
+ * Every tracker module (MOD, S3M, XM or IT file) in the game folder opens as a
+ * universal tracker stream and gives sound in its first second.
+ */
+TestExitStatus SoundSubsystem::trackerModules() {
+	Common::FSNode gameRoot(ConfMan.getPath("path"));
+	Common::FSList files;
+	if (!gameRoot.getChildren(files, Common::FSNode::kListFilesOnly)) {
+		Testsuite::logPrintf("Info! Skipping test : Tracker modules, the game folder cannot be listed\n");
+		return kTestSkipped;
+	}
+
+	TestExitStatus passed = kTestSkipped;
+	for (Common::FSList::const_iterator file = files.begin(); file != files.end(); ++file) {
+		const Common::String name = file->getName();
+		if (!name.matchString("*.mod", true) && !name.matchString("*.s3m", true) &&
+		    !name.matchString("*.xm", true) && !name.matchString("*.it", true))
+			continue;
+
+		Common::SeekableReadStream *stream = file->createReadStream();
+		Audio::RewindableAudioStream *module = stream ? Audio::makeUniversalTrackerStream(stream, DisposeAfterUse::YES) : nullptr;
+		if (!module) {
+			Testsuite::logPrintf("Info! Tracker modules: %s does not open\n", name.c_str());
+			passed = kTestFailed;
+			continue;
+		}
+
+		const int channels = module->isStereo() ? 2 : 1;
+		const int frames = module->getRate();
+		int16 samples[1024];
+		int framesRead = 0;
+		int peak = 0;
+		while (framesRead < frames && !module->endOfData()) {
+			const int samplesRead = module->readBuffer(samples, MIN<int>(ARRAYSIZE(samples), (frames - framesRead) * channels));
+			if (samplesRead <= 0)
+				break;
+			for (int sampleIndex = 0; sampleIndex < samplesRead; sampleIndex++)
+				peak = MAX<int>(peak, ABS<int>(samples[sampleIndex]));
+			framesRead += samplesRead / channels;
+		}
+		delete module;
+
+		Testsuite::logPrintf("Info! Tracker modules: %s gave %d frames at %d Hz, peak %d\n", name.c_str(), framesRead, frames, peak);
+		if (framesRead == 0 || peak == 0)
+			passed = kTestFailed;
+		else if (passed == kTestSkipped)
+			passed = kTestPassed;
+	}
+
+	if (passed == kTestSkipped)
+		Testsuite::logPrintf("Info! Skipping test : Tracker modules, no module in the game folder\n");
+	return passed;
+}
+#endif
+
 SoundSubsystemTestSuite::SoundSubsystemTestSuite() {
 	addTest("SimpleBeeps", &SoundSubsystem::playBeeps, true);
 	addTest("MixSounds", &SoundSubsystem::mixSounds, true);
 	addTest("MODPlayback", &SoundSubsystem::modPlayback, true);
+#if defined(USE_OPENMPT) || defined(USE_MIKMOD)
+	addTest("TrackerModules", &SoundSubsystem::trackerModules, false);
+#endif
 
 	// Make audio-files discoverable
 	Common::FSNode gameRoot(ConfMan.getPath("path"));

@@ -40,10 +40,9 @@ real MT-32 (or Munt); leave it off for General MIDI.
 
 The first of these that is set is used (all hexadecimal):
 
-1. `SCUMMVM_DOS_MPU` in the environment
-2. `mpu_port` in `scummvm.ini`
-3. the `P` field of the `BLASTER` variable (`P330`)
-4. 330
+1. `mpu_port` in `scummvm.ini`
+2. the `P` field of the `BLASTER` variable (`P330`)
+3. 330
 
 ### Notes
 

@@ -47,6 +47,9 @@ TestExitStatus mixSounds();
 TestExitStatus modPlayback();
 TestExitStatus audiocdOutput();
 TestExitStatus sampleRates();
+#if defined(USE_OPENMPT) || defined(USE_MIKMOD)
+TestExitStatus trackerModules();
+#endif
 }
 
 class SoundSubsystemTestSuite : public Testsuite {

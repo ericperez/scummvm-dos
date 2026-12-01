@@ -33,14 +33,8 @@
 #include <string.h>
 #include <time.h>
 
-#include "audio/audiostream.h"
-#include "audio/mods/universaltracker.h"
 #include "backends/plugins/dos/dos-provider.h"
-#include "common/file.h"
-#include "common/fs.h"
-#include "common/ptr.h"
 #include "common/textconsole.h"
-#include "common/tokenizer.h"
 #include "common/util.h"
 
 namespace {
@@ -106,49 +100,13 @@ bool load() {
 	return true;
 }
 
-// SCUMMVM_DOS_MPTTEST=<file>[;<file>...]: play a second of each module file through OPENMPT.DXE as a game starts
-void selfTest(const char *fileName) {
-	Common::File *file = new Common::File();
-	if (!file->open(Common::FSNode(Common::Path(fileName, Common::Path::kNativeSeparator)))) {
-		warning("DOSOPENMPT: self-test FAILED: cannot open %s", fileName);
-		delete file;
-		return;
-	}
-
-	Common::ScopedPtr<Audio::RewindableAudioStream> stream(Audio::makeUniversalTrackerStream(file, DisposeAfterUse::YES));
-	if (!stream) {
-		warning("DOSOPENMPT: self-test FAILED: %s did not open as a module", fileName);
-		return;
-	}
-
-	int16 buffer[2 * 1024];
-	int frames = 0;
-	int peak = 0;
-	while (frames < stream->getRate() && !stream->endOfData()) {
-		const int samples = stream->readBuffer(buffer, ARRAYSIZE(buffer));
-		for (int i = 0; i < samples; i++)
-			peak = MAX<int>(peak, ABS<int>(buffer[i]));
-		frames += samples / 2;
-		if (samples == 0)
-			break;
-	}
-	warning("DOSOPENMPT: self-test: %s played, %d frames at %d Hz, peak %d, %d module(s) open", fileName, frames,
-	        stream->getRate(), peak, g_openModules);
-}
-
 } // End of anonymous namespace
 
 void dosOpenMPTEngineInit(const char *engineId) {
 	g_loadFailed = false;
 	if (!dosEngineUsesTracker(engineId))
 		return;
-	if (load()) {
-		if (const char *testFiles = getenv("SCUMMVM_DOS_MPTTEST")) {
-			Common::StringTokenizer files(testFiles, ";");
-			while (!files.empty())
-				selfTest(files.nextToken().c_str());
-		}
-	}
+	load();
 }
 
 void dosOpenMPTRelease() {

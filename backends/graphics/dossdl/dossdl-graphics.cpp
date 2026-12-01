@@ -385,8 +385,6 @@ bool DOSSdlGraphicsManager::getGuiResolution(uint &width, uint &height) {
 	Common::String setting("auto");
 	if (ConfMan.hasKey("dos_gui_mode"))
 		setting = ConfMan.get("dos_gui_mode");
-	if (const char *env = getenv("SCUMMVM_DOS_GUI_MODE"))
-		setting = env;
 	setting.toLowercase();
 
 	if (setting == "320x200" || setting == "vga" || setting == "off" || setting == "small")
@@ -401,8 +399,6 @@ bool DOSSdlGraphicsManager::getGuiResolution(uint &width, uint &height) {
 	Common::String maxSetting;
 	if (ConfMan.hasKey("dos_gui_max"))
 		maxSetting = ConfMan.get("dos_gui_max");
-	if (const char *env = getenv("SCUMMVM_DOS_GUI_MAX"))
-		maxSetting = env;
 	if (!maxSetting.empty() && !dosParseSize(maxSetting.c_str(), maxWidth, maxHeight)) {
 		_guiWarnings.push_back(Common::String::format("DOSGFX: dos_gui_max '%s' is not a size like 1024x768; using 1024x768", maxSetting.c_str()));
 		maxWidth = 1024;

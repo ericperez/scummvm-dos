@@ -54,19 +54,15 @@ void DOSMixerManager::init() {
 			wanted = (unsigned)rate;
 	}
 
-	// sb_bits (or SCUMMVM_DOS_SB): 8 forces 8-bit mono, 16 insists on SB16 16-bit stereo
+	// sb_bits: 8 forces 8-bit mono, 16 insists on SB16 16-bit stereo
 	int bits = 0;
 	if (ConfMan.hasKey("sb_bits"))
 		bits = ConfMan.getInt("sb_bits");
-	if (const char *forced = getenv("SCUMMVM_DOS_SB"))
-		bits = atoi(forced);
 
-	// sb_irq=false (or SCUMMVM_DOS_SBIRQ=0) turns off the card's interrupt
+	// sb_irq=false turns off the card's interrupt
 	bool useIrq = true;
 	if (ConfMan.hasKey("sb_irq"))
 		useIrq = ConfMan.getBool("sb_irq");
-	if (const char *irq = getenv("SCUMMVM_DOS_SBIRQ"))
-		useIrq = atoi(irq) != 0;
 
 	_hardware = _sb.init(wanted, bits, useIrq);
 

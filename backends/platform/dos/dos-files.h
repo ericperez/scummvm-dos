@@ -53,14 +53,6 @@ DefaultSaveFileManager *dosCreateSaveFileManager();
  */
 Common::String dosScreenshotFileName(const Common::String &target, uint screenshotNumber, const char *extension);
 
-/**
- * Self-test (SCUMMVM_DOS_SAVETEST=1), for the runtime tests: savegames of targets whose names DOS cuts to the same
- * 8.3 name, and of a save number whose extension it cuts, are written and read back through the save manager,
- * each without taking another's file; the configuration is saved, and the next run only checks that it finds
- * it again. Logs "SAVETEST: OK" or "SAVETEST: FAILED".
- */
-void dosSaveSelfTest();
-
 /** A language code such as "de_DE" from the country set in CONFIG.SYS (en_US if unknown). */
 Common::String dosSystemLanguage();
 

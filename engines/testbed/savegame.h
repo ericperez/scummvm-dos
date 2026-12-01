@@ -37,6 +37,7 @@ TestExitStatus testRemovingSavefile();
 TestExitStatus testRenamingSavefile();
 TestExitStatus testListingSavefile();
 TestExitStatus testErrorMessages();
+TestExitStatus testLongSaveNames();
 // add more here
 
 } // End of namespace SaveGametests

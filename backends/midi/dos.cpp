@@ -24,7 +24,7 @@
  * two devices, "Roland MT-32" and "General MIDI", which differ only in what
  * ScummVM sends them.
  *
- * Port (hex): SCUMMVM_DOS_MPU, else mpu_port, else BLASTER's P field, else 330.
+ * Port (hex): mpu_port, else BLASTER's P field, else 330.
  * SCUMMVM_DOS_MIDILOG=1 logs the first messages sent.
  */
 
@@ -70,11 +70,6 @@ inline unsigned statusPort() {
 }
 
 unsigned chooseBase() {
-	if (const char *env = getenv("SCUMMVM_DOS_MPU")) {
-		unsigned port = dosParseHex(env);
-		if (port)
-			return port;
-	}
 	if (ConfMan.hasKey("mpu_port")) {
 		unsigned port = dosParseHex(ConfMan.get("mpu_port").c_str());
 		if (port)
