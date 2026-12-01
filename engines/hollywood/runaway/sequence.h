@@ -46,13 +46,15 @@ public:
 		kSpeech,      // Cue, first/last variation, global cue; continues alongside the movie.
 		kWaitSpeech,  // Optional portrait and offscreen speaker, as in kTalk.
 		kWaitInput,
-		kMusic,       // Cue, volume, loop.
+		kMusic,       // Cue, volume percent, loop, full-volume title/ending song.
 		kMusicVolume, // Change volume without restarting the current music.
-		kEffect,      // Cue, volume, channel, loop.
+		kFadeMusic,   // Fade out over milliseconds, starting at the supplied volume.
+		kEffect,      // Cue, volume percent, channel, loop.
+		kMusicEffect, // As kEffect, using the stereo music archive.
 		kPauseEffect, // Channel, paused.
 		kWaitEffect,  // Maximum wait in milliseconds (channel 0); second argument blanks the screen.
 		kStopEffects, // Optional channel + 1; zero stops all effects.
-		kDelay,       // Milliseconds.
+		kDelay,       // Milliseconds; second argument blanks the screen.
 		kEnd
 	};
 	enum Playback { kOnce, kLoopDuringSpeech, kIdleDuringSpeech, kUntilSpeechEnds, kPortraitDuringSpeech };
@@ -78,6 +80,7 @@ public:
 	const Common::U32String &subtitle() const { return _speech.subtitle(); }
 	byte subtitleColor() const { return _speech.subtitleColor(); }
 	byte speechFrame() const { return _speech.frame(_now); }
+	uint movieFrame() const { return _movieFrame; }
 
 private:
 	void advance();
@@ -101,6 +104,7 @@ private:
 	const Command *_commands = nullptr;
 	uint _index = 0;
 	uint _movie = 0;
+	uint _movieFrame = 0;
 	uint32 _now = 0, _started = 0;
 	uint32 _repeatAt = 0;
 	bool _entered = false, _showPortrait = false, _silentPortrait = false;

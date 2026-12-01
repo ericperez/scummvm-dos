@@ -37,6 +37,7 @@
 #include "common/endian.h"
 #include "common/events.h"
 #include "common/list.h"
+#include "common/str.h"
 #include "common/system.h"
 #include "graphics/cursorman.h"
 #include "graphics/pixelformat.h"
@@ -281,7 +282,8 @@ bool SnatcherEngine::start() {
 
 			_gfx->updateText();
 
-			if (numLoops == 2) {
+			// Currently dead code. But I keep it here for a while, until I know for sure it is not needed.
+			/* if (numLoops == 2) {
 				if (_gfx->busy(1)) {
 					--countTo5;
 					numLoops = 1;
@@ -289,7 +291,7 @@ bool SnatcherEngine::start() {
 					countTo5 = 0;
 					_gfx->setVar(10, 1);
 				}
-			}
+			}*/
 		}
 
 		_saveMan->enableSaving(state.phase == 2 && state.modPhaseTop == 5);
@@ -808,7 +810,7 @@ bool SnatcherEngine::canLoadGameStateCurrently(Common::U32String*) {
 bool SnatcherEngine::canSaveGameStateCurrently(Common::U32String *msg) {
 	static const char txt[] = "Saving not possible right now.\nFor now, saving is mostly limited to situations where the original interpreter would allow it.";
 	if (msg != nullptr)
-		*msg = Common::U32String(txt, strnlen(txt, ARRAYSIZE(txt)));
+		*msg = Common::U32String(txt, Common::strnlen(txt, ARRAYSIZE(txt)));
 	return _saveMan->canSaveHere() && _ui->canSaveHere() && _aseq->canSaveHere();
 }
 

@@ -60,7 +60,7 @@ void Scene8420::prepareCustomGameplayLoop() {
 void Scene8420::resumeAmbientAudio(bool entering) {
 	if (entering || !_audio.musicPlaying()) {
 		_audio.playMusic(_entryScene == 8422 ? 25 : 16);
-		_audio.setMusicVolume(255);
+		_audio.setMusicVolume(100);
 	}
 }
 
@@ -80,6 +80,8 @@ void Scene8420::runCustomEntrySequence() {
 		_dreaming = true;
 		startNightmareMovement(0, 37, 420);
 	} else {
+		_position = Common::Point(1123, 450);
+		_walkPath.reset(_position);
 		walkTo(Common::Point(851, 480), 5, true);
 		deferAction(400);
 	}
@@ -92,7 +94,16 @@ void Scene8420::update(uint32 now, int scrollDirection, bool inventoryOpen) {
 }
 
 void Scene8420::updateNightmareAudio() {
-	if (!_screaming || _audio.effectPlaying(1)) {
+	if (!_screaming) {
+		return;
+	}
+	// Gina closes her mouth once Brian has woken her and let go of her arms.
+	if (_film == kNightmare && _sequence.movieFrame() >= 145) {
+		_screaming = false;
+		_audio.stopEffect(1);
+		return;
+	}
+	if (_audio.effectPlaying(1)) {
 		return;
 	}
 	byte variation;
@@ -121,7 +132,7 @@ void Scene8420::advanceCustomGameplayLoop(uint32 delta) {
 		} else if (_ginaFrame < 61) {
 			++_ginaFrame;
 			if (_ginaFrame == 53) {
-				_audio.playEffect(56, 102);
+				_audio.playEffect(56, 40);
 			}
 			if (_ginaFrame == 61 && !_waitingForGina) {
 				_ginaFrame = 0;
@@ -213,18 +224,12 @@ void Scene8420::startNightmareMovement(byte first, byte last, uint16 nextAction)
 RunawayRoomScene::ActionResult Scene8420::dispatchCustomSceneAction(uint16 action) {
 	switch (action) {
 	case 400: // Greet Gina from the bedroom entrance.
-		say(40, (_finale.ginaVisited || _finale.seanceComplete) ? 11 : 0);
-		deferAction(401);
-		break;
-	case 401: // Let Gina finish moving her injured leg before answering.
 		_waitingForGina = true;
+		say(40, (_finale.ginaVisited || _finale.seanceComplete) ? 11 : 0);
 		deferAction(402);
 		break;
-	case 402: // Gina recognizes Brian.
+	case 402: // Approach the bed while Gina greets Brian.
 		say(50, (_finale.ginaVisited || _finale.seanceComplete) ? 11 : 0, false, 1);
-		deferAction(403);
-		break;
-	case 403: // Walk over to the bed.
 		walkTo(Common::Point(462, 505), 5, true);
 		deferAction(404);
 		break;
@@ -289,12 +294,12 @@ RunawayRoomScene::ActionResult Scene8420::dispatchCustomSceneAction(uint16 actio
 	case 422: { // Brian's calls interrupt the nightmare movie.
 		typedef RunawaySequence S;
 		static const S::Command nightmare[] = {
-			{S::kOpen, 6}, {S::kMusic, 26, 255},
+			{S::kOpen, 6}, {S::kMusic, 26, 100},
 			{S::kSpeech, 44, 2, 4, 0, 38}, {S::kSpeech, 44, 5, 6}, {S::kPlay, 0, 163}, {S::kWaitSpeech},
-			{S::kMusic, 16, 255, 1}, {S::kEnd}
+			{S::kMusic, 16, 100, 1}, {S::kEnd}
 		};
 		_film = kNightmare;
-		_sequence.start(nightmare, _text, _now, 'H');
+		_sequence.start(nightmare, _text, _now, 'H', true);
 		break;
 	}
 	case 423: // Reassure Gina, explain the recording, and rehearse her accusation.
@@ -341,7 +346,7 @@ RunawayRoomScene::ActionResult Scene8420::dispatchCustomSceneAction(uint16 actio
 		break;
 	case 430: // Leave Gina resting and return to the house or the street.
 		_ginaFrame = 0;
-		walkTo(Common::Point(1023, 450), 3, true);
+		walkTo(Common::Point(1123, 450), 3, true);
 		leaveRoom(_destination);
 		break;
 	default:
@@ -386,20 +391,20 @@ void Scene8420::startConfession() {
 		}
 	}
 	_filmCommands.push_back(S::Command(S::kTalk, 51, 7, 1, 0, 14));
-	_filmCommands.push_back(S::Command(S::kMusic, 33, 255));
+	_filmCommands.push_back(S::Command(S::kMusic, 33, 100));
 	if (!gog) {
 		_filmCommands.push_back(S::Command(S::kPlay, 24, 24));
 	}
 	_filmCommands.push_back(S::Command(S::kSpeech, 51, 8, 8, 0, 14));
 	_filmCommands.push_back(S::Command(S::kPlay, gog ? 0 : 25, gog ? 237 : 261));
-	_filmCommands.push_back(S::Command(S::kMusic, 34, 255, 1));
+	_filmCommands.push_back(S::Command(S::kMusic, 34, 100, 1));
 	_filmCommands.push_back(S::Command(S::kWaitSpeech, 0, 0, 5));
-	_filmCommands.push_back(S::Command(S::kEffect, 57, 26));
+	_filmCommands.push_back(S::Command(S::kEffect, 57, 10));
 	_filmCommands.push_back(S::Command(S::kPlay, gog ? 238 : 282, gog ? 244 : 289));
 	_filmCommands.push_back(S::Command(S::kSpeech, 51, 9, 9, 0, 14));
 	_filmCommands.push_back(S::Command(S::kPlay, gog ? 245 : 290, gog ? 1057 : 1101));
 	_filmCommands.push_back(S::Command(S::kWaitSpeech, 0, 0, 3, 1));
-	_filmCommands.push_back(S::Command(S::kMusic, 16, 255, 1));
+	_filmCommands.push_back(S::Command(S::kMusic, 16, 100, 1));
 	for (uint i = 9; i <= 20; ++i) {
 		if (i != 10 && i != 11) {
 			if (gog) {

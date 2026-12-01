@@ -25,6 +25,8 @@
 #include "common/array.h"
 #include "common/hashmap.h"
 #include "common/path.h"
+#include "common/str.h"
+#include "common/hash-str.h"
 #include "common/ptr.h"
 #include "graphics/font.h"
 
@@ -32,14 +34,38 @@ namespace NGI {
 
 class Texture;
 
+class TextContainer {
+public:
+	bool load(const Common::Path &directory);
+	Common::String getText(const Common::String &id) const { return _strings.getValOrDefault(id); }
+
+private:
+	class Loader;
+	Common::StringMap _strings;
+};
+
 class BitmapFont : public Graphics::Font {
 public:
+	// The values of the original (CGuiText "align" and "vertical_align")
+	enum Align { kAlignLeft = 0, kAlignRight = 1, kAlignCenter = 2, kAlignJustify = 3 };
+	enum VerticalAlign { kVerticalCenter = 2, kVerticalTop = 4, kVerticalBottom = 5 };
+
 	bool load(const Common::Path &path);
 	void drawCentered(Graphics::ManagedSurface &target, const Common::Rect &bounds, const Common::String &text) const;
+	/** CFont::Print with the vertical alignment */
+	void print(Graphics::ManagedSurface &target, const Common::String &text, float x, float y, float width, float height, int align, int verticalAlign) const;
+	/** CFont::GetTextSize (one line, extra spacing 0) */
+	void getTextSize(const Common::String &text, float &width, float &height) const;
+	/** CFont::PrintRotate: one line, turned by the angle (radians) about (x, y) */
+	void printRotate(Graphics::ManagedSurface &target, const Common::String &text, float x, float y, float angle) const;
+	/** CFont::PrintAligned: one line, x is its left, right or center */
+	void printAligned(Graphics::ManagedSurface &target, const Common::String &line, float x, float y, int align, float width) const;
 
 	int getFontHeight() const override { return _lineHeight; }
 	int getMaxCharWidth() const override { return _maxWidth; }
 	int getCharWidth(uint32 chr) const override;
+	// CFont::GetSize: the outline makes the width fractional
+	float getCharAdvance(uint32 chr) const;
 	int getKerningOffset(uint32 left, uint32 right) const override;
 	Common::Rect getBoundingBox(uint32 chr) const override;
 	void drawChar(Graphics::Surface *target, uint32 chr, int x, int y, uint32 color) const override;
@@ -54,12 +80,15 @@ private:
 		int page = 0;
 	};
 	const Glyph &glyph(uint32 chr) const;
-	int lineHeight(const Common::String &line) const;
+	float lineHeight(const Common::String &line) const;
+	float lineWidth(const Common::String &line) const;
+	Common::Array<Common::String> divideString(const Common::String &text, float width) const;
+	void printLine(Graphics::ManagedSurface &target, const Common::String &line, float x, float top, float spaceExtra) const;
 	Common::HashMap<int, Glyph> _glyphs;
 	Common::HashMap<int, int> _kerning;
 	Common::Array<Common::SharedPtr<Texture>> _pages;
 	Common::Point _spacing;
-	int _outline = 0;
+	float _outline = 0;
 	int _extraLineSpacing = 0;
 	int _lineHeight = 0;
 	int _maxWidth = 0;
