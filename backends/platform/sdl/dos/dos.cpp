@@ -35,6 +35,7 @@
 #include <unistd.h>
 
 #include "backends/fs/dos/dos-fs-factory.h"
+#include "backends/events/dossdl/dossdl-events.h"
 #include "backends/events/sdl/sdl-events.h"
 #include "backends/graphics/dossdl/dossdl-graphics.h"
 #include "backends/audiocd/dos/dos-audiocd.h"
@@ -59,31 +60,6 @@
 #else
 	#include "image/bmp.h"
 #endif
-
-/**
- * SDL's DOS sound thread is cooperative and makes one device buffer (~23 ms) per turn, so a slow
- * event loop starves the card: give it several turns per poll (cheap once the ring is full).
- */
-class DOSAudioPumpEventSource : public Common::EventSource {
-public:
-	DOSAudioPumpEventSource(Common::EventSource *source) : _source(source) {}
-
-	bool pollEvent(Common::Event &event) override {
-		for (int i = 0; i < kAudioTurns; i++)
-			SDL_Delay(0);
-		return _source->pollEvent(event);
-	}
-
-	bool allowMapping() const override {
-		return _source->allowMapping();
-	}
-
-private:
-	// SDL's ring holds four device buffers; one more turn comes with the poll's own pump
-	enum { kAudioTurns = 3 };
-
-	Common::EventSource *_source;
-};
 
 // The MIDI driver calls this while it waits on the MPU-401. SDL's DOS threads
 // are cooperative and the sound card is fed from one of them, so give it a turn.

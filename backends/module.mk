@@ -458,6 +458,7 @@ endif
 ifdef DOS_SDL
 MODULE_OBJS += \
 	audiocd/dos/dos-audiocd.o \
+	events/dossdl/dossdl-events.o \
 	fs/dos/dos-fs.o \
 	fs/dos/dos-fs-factory.o \
 	graphics/dos/dos-vesa.o \
