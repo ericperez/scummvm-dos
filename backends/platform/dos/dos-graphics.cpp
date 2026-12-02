@@ -1533,6 +1533,8 @@ void DOSGraphicsManager::saveTestScreenshot() {
 
 void DOSGraphicsManager::showOverlay(bool inGUI) {
 	ensureVideoMode();
+	// A banner on a blank screen (a game starting) would blank the menus or the debugger console too
+	clearBanner();
 	_overlayVisible = true;
 	_cursorMapDirty = true;
 	_cursorDirty = true;
