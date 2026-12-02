@@ -23,7 +23,7 @@
 #define BACKENDS_PLATFORM_DOS_OPENMPT_H
 
 // In a plug-in build libopenmpt is a DXE module of its own, OPENMPT.DXE next to the program, loaded
-// only while a game of an engine with tracker music runs (see PLUGINS.md)
+// only while a game of an engine with tracker music runs (see README.md)
 
 #include <string.h>
 

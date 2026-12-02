@@ -26,7 +26,7 @@
 
 #if defined(DYNAMIC_MODULES) && defined(USE_DOS_DRIVER)
 
-/** DXE3 plug-ins (DJGPP's dlopen) in the PLUGINS folder: see backends/platform/dos/PLUGINS.md. */
+/** DXE3 plug-ins (DJGPP's dlopen) in the PLUGINS folder: see backends/platform/dos/README.md. */
 class DOSPluginProvider : public FilePluginProvider {
 protected:
 	Plugin *createPlugin(const Common::FSNode &node) const override;

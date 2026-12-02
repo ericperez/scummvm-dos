@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tracker music in a plug-in build is OPENMPT.DXE (PLUGINS.md). Check that
+# Tracker music in a plug-in build is OPENMPT.DXE (README.md). Check that
 #  - the engines the program loads it for (dosEngineUsesTracker() in dos-openmpt.h) are the engines whose
 #    configure.engine needs universaltracker, no more and no fewer
 #  - in each plug-in build given, the program holds no libopenmpt code (namespace OpenMPT), openmpt.dxe exports

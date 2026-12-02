@@ -1,4 +1,4 @@
-# DOS port make rules, used in place of ports.mk (plug-in builds: see PLUGINS.md)
+# DOS port make rules, used in place of ports.mk (plug-in builds: see README.md)
 
 ifdef DYNAMIC_MODULES
 

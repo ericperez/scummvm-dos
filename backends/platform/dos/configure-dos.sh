@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-configure ScummVM for 32-bit MS-DOS (DJGPP), out of tree. The one profile, stable, is every
-# finished engine a DOS machine can run (engines.conf). Engines are DXE plug-ins by default (PLUGINS.md).
+# finished engine a DOS machine can run (engines.conf). Engines are DXE plug-ins by default (README.md).
 #
 # Usage:  configure-dos.sh stable [build-folder]
 #
@@ -96,7 +96,7 @@ optlib() {
 
 echo "Profile: $PROFILE, engines: $(echo $ENGINES | wc -w)"
 
-# Engines and the detection tables as DXE plug-ins, unless DOS_STATIC=1 (PLUGINS.md)
+# Engines and the detection tables as DXE plug-ins, unless DOS_STATIC=1 (README.md)
 if [ -n "$DOS_STATIC" ]; then
   PLUGIN_OPTIONS=
 else
