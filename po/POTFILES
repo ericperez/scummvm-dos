@@ -87,6 +87,7 @@ backends/events/maemosdl/maemosdl-events.cpp
 backends/events/openpandora/op-events.cpp
 backends/fs/android/android-saf-fs.cpp
 backends/graphics/atari/atari-graphics.cpp
+backends/graphics/dos/dos-graphics.cpp
 backends/graphics/opengl/opengl-graphics.cpp
 backends/graphics/openglsdl/openglsdl-graphics.cpp
 backends/graphics/riscossdl/riscossdl-graphics.cpp
