@@ -141,6 +141,7 @@ private:
 	DOSMixerManager *_dosMixer;
 
 	bool _selfTestsDone;
+	bool _inTimerCallback; ///< the timers are running (checkTimers())
 
 	uclock_t _startClock;
 	Backends::Log::Log *_logger;
@@ -163,6 +164,7 @@ private:
 
 	void parseScriptedClicks(const char *spec);
 	void scriptedClicks();
+	void checkTimers(); ///< not from inside a timer callback
 
 	// Testing aid, from SCUMMVM_DOS_RTL="seconds": return to the launcher at that time
 	uint32 _rtlAtMs;
@@ -178,6 +180,7 @@ OSystem_DOS::OSystem_DOS() :
 	_dosEvents(nullptr),
 	_dosMixer(nullptr),
 	_selfTestsDone(false),
+	_inTimerCallback(false),
 	_startClock(0),
 	_logger(nullptr),
 	_earlyLog(nullptr),
@@ -422,9 +425,18 @@ void OSystem_DOS::update() {
 		        (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024),
 		        (unsigned long)(_go32_dpmi_remaining_virtual_memory() / 1024));
 	}
-	((DefaultTimerManager *)getTimerManager())->checkTimers();
+	checkTimers();
 	updateAudio();
 	scriptedClicks();
+}
+
+void OSystem_DOS::checkTimers() {
+	// avoid a recursion loop if a timer callback decides to call OSystem::delayMillis()
+	if (_inTimerCallback || !_timerManager)
+		return;
+	_inTimerCallback = true;
+	((DefaultTimerManager *)_timerManager)->checkTimers();
+	_inTimerCallback = false;
 }
 
 // For DOSEventSource, at each poll of the events
@@ -454,8 +466,7 @@ void OSystem_DOS::delayMillis(uint msecs) {
 		updateAudio();
 
 		// Timers drive the FM music, so keep them running while we wait
-		if (_timerManager)
-			((DefaultTimerManager *)_timerManager)->checkTimers();
+		checkTimers();
 
 		now = getMillis();
 
