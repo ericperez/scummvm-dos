@@ -438,6 +438,9 @@ endif
 ifeq ($(BACKEND),dos)
 MODULE_OBJS += \
 	audiocd/dos/dos-audiocd.o \
+	events/dos/dos-events.o \
+	events/dos/dos-input.o \
+	events/dos/dos-keyboard.o \
 	fs/dos/dos-fs.o \
 	fs/dos/dos-fs-factory.o \
 	graphics/dos/dos-graphics.o \

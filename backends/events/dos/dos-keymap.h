@@ -19,15 +19,15 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_KEYMAP_H
-#define BACKENDS_PLATFORM_DOS_KEYMAP_H
+#ifndef BACKENDS_EVENTS_DOS_KEYMAP_H
+#define BACKENDS_EVENTS_DOS_KEYMAP_H
 
 #include <stdint.h>
 
 #include "common/keyboard.h"
 
-#include "backends/platform/dos/dos-bioskey.h"
-#include "backends/platform/dos/dos-codepages.h"
+#include "backends/events/dos/dos-bioskey.h"
+#include "backends/events/dos/dos-codepages.h"
 
 // What a key press types (KeyState::ascii, in Unicode) and its name (KeyState::keycode,
 // following the layout as under SDL), from the BIOS buffer character in the DOS code page

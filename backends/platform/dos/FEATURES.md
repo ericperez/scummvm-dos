@@ -157,7 +157,7 @@ program is left cleanly (`tests/run-dos-test.sh sdl`, on a Testbed-only build). 
 | Part | `--backend=dos` | `--backend=sdl` |
 |---|---|---|
 | Video | `backends/graphics/dos/dos-graphics.cpp`, `dos-vesa.cpp` | SDL3: VGA 13h, VBE 1.2+ |
-| Keyboard, mouse, joystick | `dos-input.cpp`, `dos-keyboard.cpp` | SDL3 |
+| Keyboard, mouse, joystick | `backends/events/dos/dos-events.cpp`, `dos-input.cpp`, `dos-keyboard.cpp` | SDL3 |
 | PCM sound | `backends/mixer/dos/dos-sb.cpp`, `dos-mixer.cpp` | SDL3: Sound Blaster, Pro, 16 from `BLASTER` |
 | FM music (OPL2 / OPL3 chip) | `dos-opl.cpp` | same code |
 | MIDI (MPU-401) | `backends/midi/dos.cpp` | same code |

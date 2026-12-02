@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/platform/dos/dos-keymap.h"
+#include "backends/events/dos/dos-keymap.h"
 
 /**
  * The keyboard layout logic of the DOS port: what a key press types and is called, from the

@@ -35,6 +35,12 @@ void dosLogStartup();
  */
 void dosPumpAudio();
 
+/**
+ * Run the dos backend's own work for one poll of the events: its timers, the sound output and its testing aids.
+ * Called by DOSEventSource before it reads the mouse, keyboard and joystick.
+ */
+void dosUpdate();
+
 /** Silence the FM chip (dos-opl.cpp), as the program leaves. */
 void dosOplSilence();
 

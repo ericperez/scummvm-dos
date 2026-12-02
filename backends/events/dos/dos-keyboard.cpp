@@ -30,9 +30,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "backends/platform/dos/dos-bioskey.h"
-#include "backends/platform/dos/dos-keyboard.h"
-#include "backends/platform/dos/dos-scancodes.h"
+#include "backends/events/dos/dos-bioskey.h"
+#include "backends/events/dos/dos-keyboard.h"
+#include "backends/events/dos/dos-scancodes.h"
 
 // The interrupt side: runs inside IRQ 1, so only locked memory and no library calls
 

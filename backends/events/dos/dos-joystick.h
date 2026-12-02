@@ -22,8 +22,8 @@
 // Game port joystick arithmetic for dos-input.cpp; no port access, so unit tested on the host.
 // Each axis is a timer counted in port reads; a centred stick gives about half the maximum.
 
-#ifndef BACKENDS_PLATFORM_DOS_JOYSTICK_H
-#define BACKENDS_PLATFORM_DOS_JOYSTICK_H
+#ifndef BACKENDS_EVENTS_DOS_JOYSTICK_H
+#define BACKENDS_EVENTS_DOS_JOYSTICK_H
 
 #include "common/events.h"
 

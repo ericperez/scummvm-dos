@@ -20,15 +20,15 @@
  */
 
 
-#ifndef BACKENDS_PLATFORM_DOS_SCANCODES_H
-#define BACKENDS_PLATFORM_DOS_SCANCODES_H
+#ifndef BACKENDS_EVENTS_DOS_SCANCODES_H
+#define BACKENDS_EVENTS_DOS_SCANCODES_H
 
 #include <stdint.h>
 
 #include "common/keyboard.h"
 
-#include "backends/platform/dos/dos-keyboard.h"
-#include "backends/platform/dos/dos-keymap.h"
+#include "backends/events/dos/dos-keyboard.h"
+#include "backends/events/dos/dos-keymap.h"
 
 // Scan codes (set 1) as the keyboard controller sends them to IRQ 1 and as the BIOS queues them,
 // turned into key events and ScummVM key codes. No DOS calls, so unit tested on the host.

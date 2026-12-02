@@ -23,8 +23,8 @@
  *
  * The characters 0x80..0xFF of the DOS code pages, as Unicode. (0x00..0x7F is ASCII in all of them.) */
 
-#ifndef BACKENDS_PLATFORM_DOS_CODEPAGES_H
-#define BACKENDS_PLATFORM_DOS_CODEPAGES_H
+#ifndef BACKENDS_EVENTS_DOS_CODEPAGES_H
+#define BACKENDS_EVENTS_DOS_CODEPAGES_H
 
 #include <stdint.h>
 

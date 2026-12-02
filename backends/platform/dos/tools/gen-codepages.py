@@ -4,7 +4,7 @@
 The tables come from Python's own codecs (cp437, cp850, ...), not from memory, so they
 are as right as Python's. Run from anywhere:
 
-    python3 backends/platform/dos/tools/gen-codepages.py > backends/platform/dos/dos-codepages.h
+    python3 backends/platform/dos/tools/gen-codepages.py > backends/events/dos/dos-codepages.h
 """
 import sys
 
@@ -37,8 +37,8 @@ HEADER = """/* ScummVM - Graphic Adventure Engine
  *
  * The characters 0x80..0xFF of the DOS code pages, as Unicode. (0x00..0x7F is ASCII in all of them.) */
 
-#ifndef BACKENDS_PLATFORM_DOS_CODEPAGES_H
-#define BACKENDS_PLATFORM_DOS_CODEPAGES_H
+#ifndef BACKENDS_EVENTS_DOS_CODEPAGES_H
+#define BACKENDS_EVENTS_DOS_CODEPAGES_H
 
 #include <stdint.h>
 

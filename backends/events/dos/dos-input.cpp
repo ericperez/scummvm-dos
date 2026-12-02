@@ -32,11 +32,11 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
-#include "backends/platform/dos/dos-input.h"
-#include "backends/platform/dos/dos-joystick.h"
-#include "backends/platform/dos/dos-keyboard.h"
-#include "backends/platform/dos/dos-keymap.h"
-#include "backends/platform/dos/dos-scancodes.h"
+#include "backends/events/dos/dos-input.h"
+#include "backends/events/dos/dos-joystick.h"
+#include "backends/events/dos/dos-keyboard.h"
+#include "backends/events/dos/dos-keymap.h"
+#include "backends/events/dos/dos-scancodes.h"
 
 static bool g_mouseAvailable = false;
 

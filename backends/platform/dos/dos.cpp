@@ -40,6 +40,7 @@
 #include "common/textconsole.h"
 
 #include "backends/events/default/default-events.h"
+#include "backends/events/dos/dos-events.h"
 #include "backends/keymapper/hardware-input.h"
 #include "backends/keymapper/keymap.h"
 #include "backends/log/log.h"
@@ -57,9 +58,9 @@
 #include "backends/audiocd/dos/dos-audiocd.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/graphics/dos/dos-graphics.h"
-#include "backends/platform/dos/dos-input.h"
+#include "backends/events/dos/dos-input.h"
 #include "backends/platform/dos/dos-backend.h"
-#include "backends/platform/dos/dos-keyboard.h"
+#include "backends/events/dos/dos-keyboard.h"
 #include "backends/mixer/dos/dos-mixer.h"
 #include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/dos/dos-openmpt.h"
@@ -102,14 +103,14 @@ private:
 	int _farthestX; ///< the farthest right logged
 };
 
-class OSystem_DOS : public ModularMixerBackend, public ModularGraphicsBackend, Common::EventSource {
+class OSystem_DOS : public ModularMixerBackend, public ModularGraphicsBackend {
 public:
 	OSystem_DOS();
 	~OSystem_DOS() override;
 
 	void initBackend() override;
 
-	bool pollEvent(Common::Event &event) override;
+	void update(); ///< see dosUpdate()
 
 	Common::MutexInternal *createMutex() override;
 	uint32 getMillis(bool skipRecord = false) override;
@@ -134,12 +135,9 @@ public:
 private:
 	Common::WriteStream *createLogFile();
 	void openLog();
-	enum { kQueueSize = 32 };
-
-	void pushEvent(const Common::Event &event);
-	void pollInput();
 
 	DOSGraphicsManager *_dosGfx;
+	DOSEventSource *_dosEvents;
 	DOSMixerManager *_dosMixer;
 
 	bool _selfTestsDone;
@@ -152,11 +150,6 @@ private:
 
 	// Printed again on exit, as errors raised in a graphics mode only go to the log
 	char _lastError[512];
-
-	// Input state
-	Common::Event _queue[kQueueSize];
-	int _queueHead, _queueCount;
-	int _mouseX, _mouseY, _mouseButtons;
 
 	// Testing aid, from SCUMMVM_DOS_CLICKS="seconds:x,y;...": a left click at x,y at each time
 	struct ClickStep {
@@ -182,13 +175,12 @@ private:
 
 OSystem_DOS::OSystem_DOS() :
 	_dosGfx(nullptr),
+	_dosEvents(nullptr),
 	_dosMixer(nullptr),
 	_selfTestsDone(false),
 	_startClock(0),
 	_logger(nullptr),
 	_earlyLog(nullptr),
-	_queueHead(0), _queueCount(0),
-	_mouseX(-1), _mouseY(-1), _mouseButtons(0),
 	_clickCount(0), _clickNext(0), _clickPhase(0), _clickAt(0),
 	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false) {
 	_lastError[0] = '\0';
@@ -202,6 +194,11 @@ OSystem_DOS::~OSystem_DOS() {
 	g_dosSystem = nullptr;
 	if (_eventManager && _dosGfx)
 		_eventManager->getEventDispatcher()->unregisterObserver(_dosGfx);
+	// The event manager polls the event source, so it goes first
+	delete _eventManager;
+	_eventManager = nullptr;
+	delete _dosEvents;
+	_dosEvents = nullptr;
 	// A run that never got as far as initBackend() (--add, --list-games) still has its log
 	openLog();
 	delete _logger;
@@ -250,7 +247,8 @@ void OSystem_DOS::initBackend() {
 	_dosGfx = new DOSGraphicsManager();
 
 	_timerManager = new DefaultTimerManager();
-	_eventManager = new DefaultEventManager(this);
+	_dosEvents = new DOSEventSource(_dosGfx);
+	_eventManager = new DefaultEventManager(_dosEvents);
 	// The graphics actions of the Graphics keymap (Alt+S)
 	_eventManager->getEventDispatcher()->registerObserver(_dosGfx, 10, false);
 	_savefileManager = dosCreateSaveFileManager();
@@ -359,7 +357,7 @@ void OSystem_DOS::scriptedClicks() {
 		ev.type = Common::EVENT_LBUTTONDOWN;
 		ev.mouse.x = gx;
 		ev.mouse.y = gy;
-		pushEvent(ev);
+		getEventManager()->pushEvent(ev);
 		warning("DOS scripted click %d at %d,%d (game %d,%d)", _clickNext + 1, c.x, c.y, gx, gy);
 		_clickPhase = 2;
 		_clickAt = now + 150;
@@ -370,111 +368,15 @@ void OSystem_DOS::scriptedClicks() {
 		ev.type = Common::EVENT_LBUTTONUP;
 		ev.mouse.x = gx;
 		ev.mouse.y = gy;
-		pushEvent(ev);
+		getEventManager()->pushEvent(ev);
 		_clickPhase = 0;
 		_clickNext++;
 	}
 }
 
-void OSystem_DOS::pushEvent(const Common::Event &event) {
-	if (_queueCount >= kQueueSize)
-		return;
-	_queue[(_queueHead + _queueCount) % kQueueSize] = event;
-	_queueCount++;
-}
-
-void OSystem_DOS::pollInput() {
-	// Mouse: report moves and button changes
-	int x = _mouseX, y = _mouseY, buttons = 0;
-	int pressed[3], released[3];
-
-	// The joystick: ScummVM's joystick events, which the keymapper's virtual mouse turns into cursor moves
-	Common::Event joyEvents[kDosJoyMaxEvents];
-	const int joyEventCount = dosJoystickUpdate(getMillis(), joyEvents);
-	for (int index = 0; index < joyEventCount; index++)
-		pushEvent(joyEvents[index]);
-
-	dosMousePoll(x, y, buttons, pressed, released);
-
-	if (x != _mouseX || y != _mouseY) {
-		int dx = (_mouseX < 0) ? 0 : x - _mouseX;
-		int dy = (_mouseY < 0) ? 0 : y - _mouseY;
-		_mouseX = x;
-		_mouseY = y;
-		_dosGfx->setHostMouse(x, y);
-
-		Common::Event ev;
-		ev.type = Common::EVENT_MOUSEMOVE;
-		int gx, gy;
-		_dosGfx->getGameMouse(gx, gy);
-		ev.mouse.x = gx;
-		ev.mouse.y = gy;
-		ev.relMouse.x = dx;
-		ev.relMouse.y = dy;
-		pushEvent(ev);
-	}
-
-	static const struct {
-		int mask;
-		Common::EventType down, up;
-	} buttonMap[] = {
-		{ 1, Common::EVENT_LBUTTONDOWN, Common::EVENT_LBUTTONUP },
-		{ 2, Common::EVENT_RBUTTONDOWN, Common::EVENT_RBUTTONUP },
-		{ 4, Common::EVENT_MBUTTONDOWN, Common::EVENT_MBUTTONUP }
-	};
-
-	for (int i = 0; i < 3; i++) {
-		bool now = (buttons & buttonMap[i].mask) != 0;
-		bool before = (_mouseButtons & buttonMap[i].mask) != 0;
-
-		Common::Event ev;
-		int gx, gy;
-		_dosGfx->getGameMouse(gx, gy);
-		ev.mouse.x = gx;
-		ev.mouse.y = gy;
-
-		if (now != before) {
-			ev.type = now ? buttonMap[i].down : buttonMap[i].up;
-			pushEvent(ev);
-		} else if (!now && pressed[i] > 0) {
-			// A whole click (down and up) happened between two polls
-			ev.type = buttonMap[i].down;
-			pushEvent(ev);
-			ev.type = buttonMap[i].up;
-			pushEvent(ev);
-		}
-	}
-	_mouseButtons = buttons;
-
-	// The wheel, if the mouse driver has one (a few clicks at most per poll)
-	int wheel = dosMouseTakeWheel();
-	for (int n = 0; wheel != 0 && n < 8; n++) {
-		Common::Event ev;
-		ev.type = (wheel > 0) ? Common::EVENT_WHEELUP : Common::EVENT_WHEELDOWN;
-		int gx, gy;
-		_dosGfx->getGameMouse(gx, gy);
-		ev.mouse.x = gx;
-		ev.mouse.y = gy;
-		pushEvent(ev);
-		wheel += (wheel > 0) ? -1 : 1;
-	}
-
-	scriptedClicks();
-
-	// Keyboard; keys that don't fit in the queue wait in the keyboard buffer
-	DosKey key;
-	while (_queueCount < kQueueSize - 2 && dosKeyboardNextKey(key)) {
-		Common::Event ev;
-		ev.type = key.pressed ? Common::EVENT_KEYDOWN : Common::EVENT_KEYUP;
-		ev.kbd = key.state;
-		ev.kbdRepeat = key.repeat;
-		pushEvent(ev);
-	}
-}
-
 void dosOpl3SelfTest();
 
-bool OSystem_DOS::pollEvent(Common::Event &event) {
+void OSystem_DOS::update() {
 	if (!_selfTestsDone) {
 		_selfTestsDone = true;
 		if (getenv("SCUMMVM_DOS_OPL3TEST"))
@@ -496,7 +398,7 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 		if (getenv("SCUMMVM_DOS_TESTEXIT")) {
 			Common::Event quit;
 			quit.type = Common::EVENT_QUIT;
-			pushEvent(quit);
+			getEventManager()->pushEvent(quit);
 			// Free memory, for tests/check-plugin-ram.sh
 			warning("DOS test: the program is running (its first event): leaving; free memory %lu KB, free virtual memory %lu KB",
 			        (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024),
@@ -508,31 +410,27 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 		_rtlSent = true;
 		Common::Event ev;
 		ev.type = Common::EVENT_RETURN_TO_LAUNCHER;
-		pushEvent(ev);
+		getEventManager()->pushEvent(ev);
 		warning("DOS test: returning to the launcher");
 	}
 	if (_quitAtMs && !_quitSent && getMillis() >= _quitAtMs) {
 		_quitSent = true;
 		Common::Event ev;
 		ev.type = Common::EVENT_QUIT;
-		pushEvent(ev);
+		getEventManager()->pushEvent(ev);
 		warning("DOS test: quitting; free memory %lu KB, free virtual memory %lu KB",
 		        (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024),
 		        (unsigned long)(_go32_dpmi_remaining_virtual_memory() / 1024));
 	}
 	((DefaultTimerManager *)getTimerManager())->checkTimers();
 	updateAudio();
+	scriptedClicks();
+}
 
-	if (_queueCount == 0)
-		pollInput();
-
-	if (_queueCount == 0)
-		return false;
-
-	event = _queue[_queueHead];
-	_queueHead = (_queueHead + 1) % kQueueSize;
-	_queueCount--;
-	return true;
+// For DOSEventSource, at each poll of the events
+void dosUpdate() {
+	if (g_dosSystem)
+		g_dosSystem->update();
 }
 
 Common::MutexInternal *OSystem_DOS::createMutex() {

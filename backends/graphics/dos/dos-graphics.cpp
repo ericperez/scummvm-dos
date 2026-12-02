@@ -31,7 +31,7 @@
 
 #include "backends/graphics/dos/dos-graphics.h"
 #include "backends/platform/dos/dos-files.h"
-#include "backends/platform/dos/dos-input.h"
+#include "backends/events/dos/dos-input.h"
 #include "backends/platform/dos/dos-backend.h"
 
 #include "backends/keymapper/action.h"

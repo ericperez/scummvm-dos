@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_INPUT_H
-#define BACKENDS_PLATFORM_DOS_INPUT_H
+#ifndef BACKENDS_EVENTS_DOS_INPUT_H
+#define BACKENDS_EVENTS_DOS_INPUT_H
 
 #include "common/events.h"
 #include "common/keyboard.h"

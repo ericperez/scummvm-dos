@@ -106,4 +106,4 @@ its file's extension names: MOD, S3M, XM or IT); nothing is downloaded.
 * `check-plugin-config.sh`, `check-plugin-build.sh`, `check-plugin-ram.sh`: the plug-in build is configured (and a static one left alone), built (plug-ins with 8.3 names, the program free of engines, the export table complete), and needs less RAM to reach the launcher: see `../PLUGINS.md`. `check-no-regression.sh`: `make test` and the DOS tests of the static build still pass
 * `png-info.py`: reads the tests' screenshots (signature, size, pixels that are not black) with nothing but Python's own modules
 * `check-docs.sh`: the notes (`FEATURES.md`, this file, the libraries' README) describe what the port does now
-* `tools/gen-codepages.py` (one folder up) regenerates `dos-codepages.h` from Python's codecs
+* `tools/gen-codepages.py` (one folder up) regenerates `backends/events/dos/dos-codepages.h` from Python's codecs

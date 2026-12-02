@@ -13,8 +13,6 @@ else
 MODULE_OBJS := \
 	dos.o \
 	dos-files.o \
-	dos-input.o \
-	dos-keyboard.o \
 	dos-mousecheck.o \
 	dos-opl.o
 endif

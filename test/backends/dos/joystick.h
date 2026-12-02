@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/platform/dos/dos-joystick.h"
+#include "backends/events/dos/dos-joystick.h"
 
 /**
  * The joystick of the DOS port, the arithmetic part: the buttons in a game port reading and the joystick

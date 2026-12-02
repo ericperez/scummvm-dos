@@ -8,16 +8,16 @@ fail() { echo "DOS SUITES FAILED: $1"; exit 1; }
 
 # <test file> <suite> <least tests> <the DOS header it tests, under backends/>
 SUITES="
-keymap.h   DosKeymapTestSuite   15 platform/dos/dos-keymap.h
+keymap.h   DosKeymapTestSuite   15 events/dos/dos-keymap.h
 cd.h       DosCdTestSuite       43 platform/dos/dos-cd.h
 dither.h   DosDitherTestSuite   15 graphics/dos/dos-dither.h
 modes.h    DosModesTestSuite    37 graphics/dos/dos-modes.h
 names.h    DosNamesTestSuite    17 platform/dos/dos-names.h
 netparse.h DosNetParseTestSuite 10 platform/dos/dos-netparse.h
-joystick.h DosJoystickTestSuite 12 platform/dos/dos-joystick.h
+joystick.h DosJoystickTestSuite 12 events/dos/dos-joystick.h
 filesys.h  DosFileSysTestSuite  19 platform/dos/dos-filesys.h
 banner.h   DosBannerTestSuite   10 graphics/dos/dos-banner.h
-scancodes.h DosScanCodesTestSuite 20 platform/dos/dos-scancodes.h
+scancodes.h DosScanCodesTestSuite 20 events/dos/dos-scancodes.h
 blaster.h  DosBlasterTestSuite  17 platform/dos/dos-blaster.h
 vesa.h     DosVesaTestSuite     12 graphics/dos/dos-vesainfo.h
 dmaclock.h DosDmaClockTestSuite 20 mixer/dos/dos-dmaclock.h

@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/platform/dos/dos-scancodes.h"
+#include "backends/events/dos/dos-scancodes.h"
 
 /**
  * The keyboard controller's bytes on the DOS port: prefixes, releases, repeats, the modifier and lock
