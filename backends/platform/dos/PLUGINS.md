@@ -106,7 +106,10 @@ engines whose games are installed (`ENGINES_ONLY="scumm agi sci"`, see `ENGINES.
 * **The link** (`dxe-link.sh`, named by configure as the linker for `plugins/*.dxe`): `dxe3gen` with unresolved symbols
   allowed (the program supplies them) and only the `PLUGIN_` entry points exported. It links in
   `backends/plugins/dos/dos-plugin-eh.cpp`: `dlopen` runs a module's constructors but does not tell the C++ runtime where
-  its exception unwind tables are, so without this an exception thrown in a plug-in aborts the program. Each module is
+  its exception unwind tables are, so without this an exception thrown in a plug-in aborts the program. The same file
+  gives each module its own `atexit()`: the compiler registers the destructors of function-local static objects with
+  it, and in the program's list they outlived the module, so leaving the program after a plug-in had been unloaded
+  jumped into freed memory (a page fault on quitting). The module runs them when it is unloaded. Each module is
   linked in a folder of its own (`plugins/.dxe-work/`): `dxe3gen` writes a temporary file in the current folder, and two
   at once (make -j) mixed their objects up.
 * **The export table** (`dos.mk`, `dxe-exports.sh`): `dxe3res` reads what the finished plug-ins leave unresolved and writes
