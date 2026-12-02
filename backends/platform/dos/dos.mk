@@ -1,4 +1,4 @@
-# DOS port make rules, used in place of ports.mk for plug-in builds (see PLUGINS.md)
+# DOS port make rules, used in place of ports.mk (plug-in builds: see PLUGINS.md)
 
 ifdef DYNAMIC_MODULES
 
@@ -40,3 +40,22 @@ clean-dos-exports:
 clean: clean-dos-exports
 
 endif
+
+# Release archive: dist/ as make-dist.sh assembles it, zipped inside a SCUMMVM folder
+DOSDIST_ZIP ?= scummvm-$(VERSION)-dos$(if $(DYNAMIC_MODULES),,-static).zip
+
+dosdist: $(EXECUTABLE) plugins
+	MAKE="$(MAKE)" sh $(srcdir)/backends/platform/dos/make-dist.sh "$(CURDIR)" "$(CURDIR)/dist"
+	$(RM_REC) dosdist.tmp
+	$(RM) $(DOSDIST_ZIP)
+	$(MKDIR) dosdist.tmp
+	$(CP) -R dist dosdist.tmp/SCUMMVM
+	cd dosdist.tmp && $(ZIP) -r -X -9 ../$(DOSDIST_ZIP) SCUMMVM
+	$(RM_REC) dosdist.tmp
+	@echo "Release archive: $(CURDIR)/$(DOSDIST_ZIP)"
+
+# The documents make-dist.sh puts in DOC, the same list other ports' dist targets ship
+dosdist-docs:
+	@echo $(DIST_FILES_DOCS)
+
+.PHONY: dosdist dosdist-docs

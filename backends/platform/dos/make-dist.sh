@@ -172,7 +172,7 @@ for mk in engine_data_core.mk engine_data.mk; do
 done
 
 # ScummVM's documents and the licences of the code it includes, the files other ports' dist targets ship
-# (DIST_FILES_DOCS), listed by the build's makefile (dosdist-docs in module.mk)
+# (DIST_FILES_DOCS), listed by the build's makefile (dosdist-docs in dos.mk)
 DOCS=$(${MAKE:-make} -s --no-print-directory -C "$BUILD" dosdist-docs) || {
   echo "make-dist: cannot list the documents (make -C $BUILD dosdist-docs)" >&2
   exit 1

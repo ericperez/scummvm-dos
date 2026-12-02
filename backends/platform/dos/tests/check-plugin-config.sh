@@ -1,7 +1,7 @@
 #!/bin/sh
 # Check that configure sets up the DOS plug-in build (build-dos-stable: .dxe modules, 8.3 names, the uncached
-# plug-in manager, dos.mk and the link script) and leaves the static build's config.h and config.mk unchanged
-# (build-dos-stable-static). Make both with rebuild-builds.sh stable stable-static.
+# plug-in manager and the link script; dos.mk, which every DOS build reads) and leaves the static build's config.h
+# and config.mk unchanged (build-dos-stable-static). Make both with rebuild-builds.sh stable stable-static.
 #
 # Prints "PLUGIN CONFIG OK".
 . "$(dirname "$0")/common.sh"
@@ -43,6 +43,6 @@ cp config.mk "$WORK/static-config.mk.before"
 configure_named_build stable-static > "$WORK/static-configure.out" 2>&1 || fail "configure of the static build fails"
 cmp -s config.h "$WORK/static-config.h.before" || fail "config.h of the static build changed"
 cmp -s config.mk "$WORK/static-config.mk.before" || fail "config.mk of the static build changed"
-grep -q "^#define DYNAMIC_MODULES\|^DYNAMIC_MODULES *=\|^port_mk *= .*dos.mk\|^#define PLUGIN_SUFFIX" config.h config.mk && fail "the static build got plug-in settings"
+grep -q "^#define DYNAMIC_MODULES\|^DYNAMIC_MODULES *=\|^#define PLUGIN_SUFFIX" config.h config.mk && fail "the static build got plug-in settings"
 
 echo "PLUGIN CONFIG OK (plug-in build configured; static build's config.h and config.mk unchanged)"

@@ -1892,7 +1892,7 @@ kos32)
 	;;
 i[3-6]86-*-msdosdjgpp)
 	# 32-bit MS-DOS (protected mode, DPMI host) built with the DJGPP
-	# cross-compiler: i586-pc-msdosdjgpp-g++
+	# cross-compiler: i586-pc-msdosdjgpp-g++, for a Pentium (-march=i586 below)
 	_host_os=msdosdjgpp
 	_host_cpu=i586
 	_host_alias=$_host
@@ -3544,12 +3544,51 @@ EOF
 		# Plug-ins (--enable-plugins) are DXE3 modules: see backends/platform/dos/PLUGINS.md
 		if test "$_dynamic_modules" = yes ; then
 			_detection_features_static=no
-			_port_mk="backends/platform/dos/dos.mk"
 		fi
 		# Default to the dos backend unless --backend was given
 		if test "$_backend_explicit" = no; then
 			_backend="dos"
 		fi
+
+		# A Pentium or faster, unless CXXFLAGS names a CPU of its own
+		case "$CXXFLAGS" in
+		*-march=*)
+			;;
+		*)
+			append_var CXXFLAGS "-march=i586 -mtune=pentium"
+			;;
+		esac
+
+		# What a DOS machine has no use for, or cannot run; an explicit --enable-... still wins
+		for feature in alsa cloud dialogs discord ext_avx2 ext_sse2 fluidsynth fluidlite gtk libcurl libmikmod \
+				libunity nasm opengl_game_classic opengl_game_shaders osxdockplugin readline seq_midi sndio sonivox \
+				sparkle taskbar timidity tts vorbis vpx; do
+			if eval test \"\$_$feature\" = auto; then
+				eval _$feature=no
+			fi
+		done
+		if test "$_opengl_mode" = auto; then
+			_opengl_mode=none
+		fi
+		# The software MT-32 synthesizer needs a Pentium II, Nuked OPL a fast Pentium: only when asked for
+		case " $SAVED_CONFIGFLAGS " in
+		*" --enable-mt32emu "*)
+			;;
+		*)
+			_mt32emu=no
+			;;
+		esac
+		case " $SAVED_CONFIGFLAGS " in
+		*" --enable-nuked-opl "*)
+			;;
+		*)
+			_nuked_opl=no
+			;;
+		esac
+		_detection_features_full=no
+		_enet=no
+		_imgui=no
+		_port_mk="backends/platform/dos/dos.mk"
 		;;
 	morphos*)
 		if test "$_debug_build" = no; then

@@ -141,7 +141,8 @@ plug-in is newer than it.
 
 ## Changes outside the DOS folder
 
-* `configure`: DOS no longer forces plug-ins off; with `--enable-plugins`, the DOS plug-in settings and `dos.mk`.
+* `configure`: DOS no longer forces plug-ins off; with `--enable-plugins`, the DOS plug-in settings (`dos.mk` is every DOS
+  build's `ports.mk`).
 * `rules.mk`, `Makefile.common`: `PLUGIN_NAME`, the file name of a plug-in as a function of its folder (identity by default).
 * `base/plugins.cpp`, `base/plugins.h`: `PLUGIN_NAME_MAX` in the lookup by engine id; and a search for a game by id used to
   load the engine plug-ins one after another and list the game once for each of them (so `scummvm -p path gameid` called

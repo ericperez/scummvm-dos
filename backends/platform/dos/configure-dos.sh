@@ -21,7 +21,7 @@
 #                         SDL3's DOS driver for video, input and PCM (optional, pre-alpha; needs deps/build-sdl3.sh)
 #   DOS_STATIC=1          engines inside the program instead of plug-ins
 #   DOS_NO_OPENMPT=1      leave out tracker music (libopenmpt)
-#   DOS_MT32EMU=1         add the software MT-32 synthesiser (Pentium II or faster)
+#   DOS_MT32EMU=1         add the software MT-32 synthesizer (Pentium II or faster)
 #   DJGPP_HOME, DEPS      the cross compiler and the cross-built libraries (see dos-env.sh)
 
 PROFILE=$1
@@ -56,9 +56,8 @@ case "$DOS_BACKEND" in
       echo "error: DOS_BACKEND=sdl needs SDL3 built for DJGPP in $DEPS (sh $DOS_DIR/deps/build-sdl3.sh)." >&2
       exit 1
     }
-    # The Dear ImGui debugger would come with SDL: too heavy for a DOS machine. SDL's DOS driver has no OpenGL, so
-    # the OpenGL graphics manager would only be tried and fail, and offered in the Graphics options all the same.
-    BACKEND_OPTION="--backend=sdl --opengl-mode=none --disable-imgui"
+    # configure leaves out OpenGL and the Dear ImGui debugger for DOS
+    BACKEND_OPTION="--backend=sdl"
     ;;
   *) echo "error: DOS_BACKEND is dos or sdl" >&2; exit 2 ;;
 esac
@@ -74,9 +73,6 @@ echo "Build folder: $BUILD"
 PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
 PKG_CONFIG_PATH=
 export PKG_CONFIG_LIBDIR PKG_CONFIG_PATH
-
-CXXFLAGS="-march=i486 -mtune=i486"
-export CXXFLAGS
 
 case "$PROFILE" in
   stable) ENGINES="$DOS_ENGINES" ;;
@@ -133,37 +129,21 @@ echo "Network: $NETWORK"
 
 # The user interface in the language of the CONFIG.SYS country (translations.dat
 # next to the program). DOS_NO_TRANSLATION=1 leaves it out.
-if [ -n "$DOS_NO_TRANSLATION" ]; then
-  TRANSLATION=--disable-translation
-else
-  TRANSLATION=--enable-translation
-fi
+TRANSLATION=
+[ -n "$DOS_NO_TRANSLATION" ] && TRANSLATION=--disable-translation
 
-# The software MT-32 synthesiser needs a Pentium II or faster: only with DOS_MT32EMU=1
-if [ -n "$DOS_MT32EMU" ]; then
-  MT32EMU=--enable-mt32emu
-else
-  MT32EMU=--disable-mt32emu
-fi
+# The software MT-32 synthesizer needs a Pentium II or faster: configure leaves it out unless DOS_MT32EMU=1
+MT32EMU=
+[ -n "$DOS_MT32EMU" ] && MT32EMU=--enable-mt32emu
 
+# The rest of what a DOS machine cannot use is left out by configure itself (its msdosdjgpp case)
 
 exec "$CONFIGURE" \
   --host=i586-pc-msdosdjgpp $BACKEND_OPTION \
   --disable-all-engines --enable-engine="$ENGINE_LIST" \
-  --disable-detection-full \
-  --disable-ext-sse2 --disable-ext-avx2 \
   --enable-release --disable-debug \
   $PLUGIN_OPTIONS \
   $OPTIONAL_LIBS \
-  --disable-vorbis --enable-tremor --enable-ogg --enable-flac --enable-mad \
+  --enable-tremor --enable-ogg --enable-flac --enable-mad \
   --with-ogg-prefix=$DEPS --with-tremor-prefix=$DEPS --with-flac-prefix=$DEPS --with-mad-prefix=$DEPS \
-  --disable-mikmod $TRACKER \
-  --disable-vpx \
-  --disable-fluidsynth --disable-fluidlite --disable-sonivox $MT32EMU \
-  --disable-nuked-opl --disable-seq-midi --disable-timidity \
-  --disable-alsa --disable-sndio \
-  --disable-opengl-game --disable-opengl-game-classic --disable-opengl-game-shaders --enable-tinygl \
-  --disable-nasm --disable-readline --disable-libunity --disable-gtk \
-  --disable-libcurl $NETWORK --disable-cloud --disable-enet \
-  --disable-discord --disable-tts $TRANSLATION --disable-taskbar \
-  --disable-system-dialogs --disable-sparkle --disable-osx-dock-plugin
+  $TRACKER $NETWORK $TRANSLATION $MT32EMU
