@@ -26,7 +26,7 @@
 #include <time.h>
 #include <string.h>
 
-#include "backends/platform/dos/dos-mixer.h"
+#include "backends/mixer/dos/dos-mixer.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/textconsole.h"

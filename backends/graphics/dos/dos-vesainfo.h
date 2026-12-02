@@ -20,8 +20,8 @@
  */
 
 
-#ifndef BACKENDS_PLATFORM_DOS_VESAINFO_H
-#define BACKENDS_PLATFORM_DOS_VESAINFO_H
+#ifndef BACKENDS_GRAPHICS_DOS_VESAINFO_H
+#define BACKENDS_GRAPHICS_DOS_VESAINFO_H
 
 #include "common/endian.h"
 #include "common/scummsys.h"

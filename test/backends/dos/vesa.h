@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/platform/dos/dos-vesainfo.h"
+#include "backends/graphics/dos/dos-vesainfo.h"
 
 /**
  * The VESA BIOS Extension blocks as the DOS port reads them: the fields of a mode, which modes it can

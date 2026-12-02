@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/platform/dos/dos-banner.h"
+#include "backends/graphics/dos/dos-banner.h"
 
 /**
  * The banner shown while a game starts on the DOS port: its size on screens of different resolutions, and how its

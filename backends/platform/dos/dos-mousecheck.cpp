@@ -34,7 +34,7 @@
 #include "common/endian.h"
 #include "common/textconsole.h"
 
-#include "backends/platform/dos/dos-mouse.h"
+#include "backends/platform/dos/dos-mousecheck.h"
 
 static const char *const kNoMouseDriver = "no mouse driver is loaded: Load one, such as CTMOUSE or MOUSE, before starting ScummVM or the mouse will not work.";
 static bool g_noMouseDriver = false;

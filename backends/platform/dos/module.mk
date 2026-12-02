@@ -4,9 +4,8 @@ ifdef DOS_SDL
 # --backend=sdl: SDL3 does video, input and PCM output (backends/platform/sdl/dos); the rest comes from here
 MODULE_OBJS := \
 	dos-files.o \
-	dos-mouse.o \
-	dos-opl.o \
-	dos-vesa.o
+	dos-mousecheck.o \
+	dos-opl.o
 
 # A last -lm, so the float functions all come from libm, not libstdc++'s stubs (multiple definition of tanf)
 LIBS += -lm
@@ -14,14 +13,10 @@ else
 MODULE_OBJS := \
 	dos.o \
 	dos-files.o \
-	dos-graphics.o \
 	dos-input.o \
 	dos-keyboard.o \
-	dos-mixer.o \
-	dos-mouse.o \
-	dos-opl.o \
-	dos-sb.o \
-	dos-vesa.o
+	dos-mousecheck.o \
+	dos-opl.o
 endif
 
 # Plug-ins: the export table made by dos.mk, linked ahead of the libraries so what it names is taken from them;

@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_DMACLOCK_H
-#define BACKENDS_PLATFORM_DOS_DMACLOCK_H
+#ifndef BACKENDS_MIXER_DOS_DMACLOCK_H
+#define BACKENDS_MIXER_DOS_DMACLOCK_H
 
 #include "common/scummsys.h"
 

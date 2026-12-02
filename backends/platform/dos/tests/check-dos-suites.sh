@@ -6,22 +6,22 @@
 
 fail() { echo "DOS SUITES FAILED: $1"; exit 1; }
 
-# <test file> <suite> <least tests> <the DOS header it tests>
+# <test file> <suite> <least tests> <the DOS header it tests, under backends/>
 SUITES="
-keymap.h   DosKeymapTestSuite   15 dos-keymap.h
-cd.h       DosCdTestSuite       43 dos-cd.h
-dither.h   DosDitherTestSuite   15 dos-dither.h
-modes.h    DosModesTestSuite    37 dos-modes.h
-names.h    DosNamesTestSuite    17 dos-names.h
-netparse.h DosNetParseTestSuite 10 dos-netparse.h
-joystick.h DosJoystickTestSuite 12 dos-joystick.h
-filesys.h  DosFileSysTestSuite  19 dos-filesys.h
-banner.h   DosBannerTestSuite   10 dos-banner.h
-scancodes.h DosScanCodesTestSuite 20 dos-scancodes.h
-blaster.h  DosBlasterTestSuite  17 dos-blaster.h
-vesa.h     DosVesaTestSuite     12 dos-vesainfo.h
-dmaclock.h DosDmaClockTestSuite 20 dos-dmaclock.h
-drives.h   DosDrivesTestSuite   7  dos-drives.h
+keymap.h   DosKeymapTestSuite   15 platform/dos/dos-keymap.h
+cd.h       DosCdTestSuite       43 platform/dos/dos-cd.h
+dither.h   DosDitherTestSuite   15 graphics/dos/dos-dither.h
+modes.h    DosModesTestSuite    37 graphics/dos/dos-modes.h
+names.h    DosNamesTestSuite    17 platform/dos/dos-names.h
+netparse.h DosNetParseTestSuite 10 platform/dos/dos-netparse.h
+joystick.h DosJoystickTestSuite 12 platform/dos/dos-joystick.h
+filesys.h  DosFileSysTestSuite  19 platform/dos/dos-filesys.h
+banner.h   DosBannerTestSuite   10 graphics/dos/dos-banner.h
+scancodes.h DosScanCodesTestSuite 20 platform/dos/dos-scancodes.h
+blaster.h  DosBlasterTestSuite  17 platform/dos/dos-blaster.h
+vesa.h     DosVesaTestSuite     12 graphics/dos/dos-vesainfo.h
+dmaclock.h DosDmaClockTestSuite 20 mixer/dos/dos-dmaclock.h
+drives.h   DosDrivesTestSuite   7  platform/dos/dos-drives.h
 "
 
 grep -q 'test/backends/dos/\*\.h' "$SRC/test/module.mk" || fail "test/module.mk does not list test/backends/dos/*.h"
@@ -32,8 +32,8 @@ ALL=$(cd "$HOST" && ./test/runner --help-tests 2>&1)
 echo "$SUITES" | while read -r file suite least header; do
   [ -n "$file" ] || continue
   [ -f "$SRC/test/backends/dos/$file" ] || { echo "DOS SUITES FAILED: test/backends/dos/$file is missing"; exit 1; }
-  [ -f "$SRC/backends/platform/dos/$header" ] || { echo "DOS SUITES FAILED: $header is missing"; exit 1; }
-  grep -q "include.*$header" "$SRC/test/backends/dos/$file" || { echo "DOS SUITES FAILED: $file does not test $header"; exit 1; }
+  [ -f "$SRC/backends/$header" ] || { echo "DOS SUITES FAILED: $header is missing"; exit 1; }
+  grep -q "include.*backends/$header" "$SRC/test/backends/dos/$file" || { echo "DOS SUITES FAILED: $file does not test $header"; exit 1; }
 done || exit 1
 
 echo "$SUITES" | {

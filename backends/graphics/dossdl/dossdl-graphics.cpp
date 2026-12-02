@@ -32,11 +32,11 @@
 #include <sys/movedata.h>
 
 #include "backends/graphics/dossdl/dossdl-graphics.h"
-#include "backends/platform/dos/dos-banner.h"
+#include "backends/graphics/dos/dos-banner.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-backend.h"
-#include "backends/platform/dos/dos-modes.h"
-#include "backends/platform/dos/dos-vesa.h"
+#include "backends/graphics/dos/dos-modes.h"
+#include "backends/graphics/dos/dos-vesa.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/str.h"

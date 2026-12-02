@@ -56,12 +56,12 @@
 #endif
 #include "backends/audiocd/dos/dos-audiocd.h"
 #include "backends/platform/dos/dos-files.h"
-#include "backends/platform/dos/dos-graphics.h"
+#include "backends/graphics/dos/dos-graphics.h"
 #include "backends/platform/dos/dos-input.h"
 #include "backends/platform/dos/dos-backend.h"
 #include "backends/platform/dos/dos-keyboard.h"
-#include "backends/platform/dos/dos-mixer.h"
-#include "backends/platform/dos/dos-mouse.h"
+#include "backends/mixer/dos/dos-mixer.h"
+#include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/dos/dos-openmpt.h"
 #ifdef USE_SDL_NET
 	#include "backends/platform/dos/dos-net.h"

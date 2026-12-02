@@ -29,7 +29,7 @@
 #include <sys/movedata.h>
 #include <time.h>
 
-#include "backends/platform/dos/dos-graphics.h"
+#include "backends/graphics/dos/dos-graphics.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-input.h"
 #include "backends/platform/dos/dos-backend.h"

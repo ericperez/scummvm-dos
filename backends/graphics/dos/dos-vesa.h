@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_VESA_H
-#define BACKENDS_PLATFORM_DOS_VESA_H
+#ifndef BACKENDS_GRAPHICS_DOS_VESA_H
+#define BACKENDS_GRAPHICS_DOS_VESA_H
 
 #include <stdint.h>
 
@@ -29,7 +29,7 @@
 	#include "config.h"
 #endif
 
-#include "backends/platform/dos/dos-modes.h"
+#include "backends/graphics/dos/dos-modes.h"
 
 struct VesaModeInfo;
 

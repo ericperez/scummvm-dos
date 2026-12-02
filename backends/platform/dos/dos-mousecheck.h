@@ -20,8 +20,8 @@
  */
 
 
-#ifndef BACKENDS_PLATFORM_DOS_MOUSE_H
-#define BACKENDS_PLATFORM_DOS_MOUSE_H
+#ifndef BACKENDS_PLATFORM_DOS_MOUSECHECK_H
+#define BACKENDS_PLATFORM_DOS_MOUSECHECK_H
 
 /**
  * Look for a mouse driver (INT 33h) and, without one, log a warning saying to load one.

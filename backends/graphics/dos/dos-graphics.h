@@ -19,13 +19,13 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_GRAPHICS_H
-#define BACKENDS_PLATFORM_DOS_GRAPHICS_H
+#ifndef BACKENDS_GRAPHICS_DOS_GRAPHICS_H
+#define BACKENDS_GRAPHICS_DOS_GRAPHICS_H
 
 #include "backends/graphics/graphics.h"
-#include "backends/platform/dos/dos-banner.h"
-#include "backends/platform/dos/dos-dither.h"
-#include "backends/platform/dos/dos-vesa.h"
+#include "backends/graphics/dos/dos-banner.h"
+#include "backends/graphics/dos/dos-dither.h"
+#include "backends/graphics/dos/dos-vesa.h"
 #include "common/events.h"
 #include "common/path.h"
 #include "common/rect.h"

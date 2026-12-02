@@ -19,12 +19,12 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_MIXER_H
-#define BACKENDS_PLATFORM_DOS_MIXER_H
+#ifndef BACKENDS_MIXER_DOS_MIXER_H
+#define BACKENDS_MIXER_DOS_MIXER_H
 
 #include "backends/mixer/mixer.h"
-#include "backends/platform/dos/dos-dmaclock.h"
-#include "backends/platform/dos/dos-sb.h"
+#include "backends/mixer/dos/dos-dmaclock.h"
+#include "backends/mixer/dos/dos-sb.h"
 
 /**
  * ScummVM's mixer, played through a Sound Blaster (see dos-sb.h). update(),

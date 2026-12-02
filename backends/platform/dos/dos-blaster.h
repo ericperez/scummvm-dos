@@ -27,8 +27,8 @@
 #include "common/util.h"
 
 // The settings of a Sound Blaster card, from the BLASTER variable, and the arithmetic of its
-// DSP's sample rates, for dos-sb.cpp, backends/midi/dos.cpp and backends/audiocd/dos/dos-audiocd.cpp. No DOS calls, so unit
-// tested on the host.
+// DSP's sample rates, for backends/mixer/dos/dos-sb.cpp, backends/midi/dos.cpp and
+// backends/audiocd/dos/dos-audiocd.cpp. No DOS calls, so unit tested on the host.
 
 /** What a BLASTER variable such as "A220 I5 D1 H5 P330 T6" says about the card. */
 struct DosBlaster {

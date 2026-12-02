@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 
-#include "backends/platform/dos/dos-dither.h"
+#include "backends/graphics/dos/dos-dither.h"
 
 /**
  * Showing a high colour game on a 256 colour screen: the colour cube palette, the ordered dithering

@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "backends/platform/dos/dos-modes.h"
+#include "backends/graphics/dos/dos-modes.h"
 
 /**
  * Choosing the resolution of the launcher on the DOS port: reading a size, what a monitor's EDID block

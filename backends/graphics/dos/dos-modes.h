@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_MODES_H
-#define BACKENDS_PLATFORM_DOS_MODES_H
+#ifndef BACKENDS_GRAPHICS_DOS_MODES_H
+#define BACKENDS_GRAPHICS_DOS_MODES_H
 
 #include <stdint.h>
 #include <stdlib.h>

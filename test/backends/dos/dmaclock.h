@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/platform/dos/dos-dmaclock.h"
+#include "backends/mixer/dos/dos-dmaclock.h"
 
 /**
  * Where the Sound Blaster's looping DMA transfer has got to: the DMA controller's count turned into a

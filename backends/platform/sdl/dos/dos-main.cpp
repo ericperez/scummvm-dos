@@ -27,7 +27,7 @@
 
 #include <sys/nearptr.h>
 
-#include "backends/platform/dos/dos-mouse.h"
+#include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/sdl/dos/dos.h"
 #include "base/main.h"
 

@@ -33,8 +33,8 @@
 #include <time.h>
 
 #include "backends/platform/dos/dos-blaster.h"
-#include "backends/platform/dos/dos-dmaclock.h"
-#include "backends/platform/dos/dos-sb.h"
+#include "backends/mixer/dos/dos-dmaclock.h"
+#include "backends/mixer/dos/dos-sb.h"
 
 static SoundBlaster *g_active = nullptr;
 

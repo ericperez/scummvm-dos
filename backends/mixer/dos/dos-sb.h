@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef BACKENDS_PLATFORM_DOS_SB_H
-#define BACKENDS_PLATFORM_DOS_SB_H
+#ifndef BACKENDS_MIXER_DOS_SB_H
+#define BACKENDS_MIXER_DOS_SB_H
 
 #include <stdint.h>
 

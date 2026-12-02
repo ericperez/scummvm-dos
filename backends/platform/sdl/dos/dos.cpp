@@ -40,7 +40,7 @@
 #include "backends/audiocd/dos/dos-audiocd.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-backend.h"
-#include "backends/platform/dos/dos-mouse.h"
+#include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/dos/dos-net.h"
 #include "backends/platform/dos/dos-openmpt.h"
 #include "backends/platform/sdl/dos/dos.h"

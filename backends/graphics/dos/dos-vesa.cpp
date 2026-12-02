@@ -29,8 +29,8 @@
 #include <string.h>
 #include <sys/movedata.h>
 
-#include "backends/platform/dos/dos-vesa.h"
-#include "backends/platform/dos/dos-vesainfo.h"
+#include "backends/graphics/dos/dos-vesa.h"
+#include "backends/graphics/dos/dos-vesainfo.h"
 #include "common/config-manager.h"
 
 // VBE calls pass data in DOS memory: DJGPP's transfer buffer, at __tb
