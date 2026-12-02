@@ -351,6 +351,27 @@ GUI::OptionsContainerWidget *UltimaMetaEngine::buildEngineOptionsWidget(GUI::Gui
 	return AdvancedMetaEngine::buildEngineOptionsWidget(boss, name, target);
 }
 
+#ifdef ENABLE_ULTIMA4
+/**
+ * Ultima IV used to save its Game Enhancements option as the boolean key "enhancements", which Engine reads
+ * as an integer for every game. Move such a value to the key Ultima IV uses now, "gameEnhancements".
+ */
+static void upgradeUltima4EnhancementsKey() {
+	const Common::String domain = ConfMan.getActiveDomainName();
+	if (domain.empty() || !ConfMan.hasKey("enhancements", domain))
+		return;
+
+	const Common::String value = ConfMan.get("enhancements", domain);
+	if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false"))
+		return; // an integer is Engine's own value
+
+	if (!ConfMan.hasKey("gameEnhancements", domain))
+		ConfMan.setBool("gameEnhancements", value.equalsIgnoreCase("true"), domain);
+	ConfMan.removeKey("enhancements", domain);
+	ConfMan.flushToDisk();
+}
+#endif
+
 Common::Error UltimaMetaEngine::createInstance(OSystem *syst, Engine **engine, const Ultima::UltimaGameDescription *gd) const {
 	switch (gd->gameId) {
 #ifdef ENABLE_AKALABETH
@@ -375,6 +396,7 @@ Common::Error UltimaMetaEngine::createInstance(OSystem *syst, Engine **engine, c
 #endif
 #ifdef ENABLE_ULTIMA4
 	case Ultima::GAME_ULTIMA4:
+		upgradeUltima4EnhancementsKey();
 		*engine = new Ultima::Ultima4::Ultima4Engine(syst, gd);
 		break;
 #endif
