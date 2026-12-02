@@ -4,6 +4,13 @@ DOS
 
 This page contains all the information you need to get ScummVM up and running on an x86 PC running on DOS (FreeDOS, MS-DOS, or other compatible "Disk Operating System.")
 
+ScummVM for DOS can be built two ways:
+
+- The DOS build (the default) drives the VGA/VESA graphics card, the keyboard, the mouse, the game port and the Sound Blaster itself.
+- The SDL3 build uses the DOS drivers of the SDL3 library for graphics, input and digital sound instead. SDL3's DOS support is still at an early stage, so this build is optional.
+
+Both builds share everything else: FM and MIDI music, CD audio, 8.3 file names, saved games, the local web server, and the engines. Where the two differ, this page says so.
+
 What you'll need
 ===================
 
@@ -21,7 +28,7 @@ What you'll need
 Installing ScummVM
 =====================================
 
-Download the DOS package from the `ScummVM Downloads page <https://www.scummvm.org/downloads/>`_ (coming soon!)
+When the `ScummVM Downloads page <https://www.scummvm.org/downloads/>`_ offers a DOS package, download it from there. Until then, build ScummVM yourself as described in `Building ScummVM for DOS`_ below; ``make dosdist`` makes the same package.
 
 Extract the ``.zip`` archive to the root of a hard disk, for example ``C:\``. Everything in the archive is inside a ``SCUMMVM`` folder, so extracting it at ``C:\`` will create ``C:\SCUMMVM``. The archive can also be extracted on another computer, and the ``SCUMMVM`` folder copied over to the DOS machine.
 
@@ -127,7 +134,13 @@ See :doc:`../use_scummvm/game_files` for more information about game file requir
 Controls
 =================
 
-ScummVM is controlled with the keyboard and mouse. Load a DOS mouse driver before starting ScummVM.
+ScummVM is controlled with the keyboard and mouse. Load a DOS mouse driver, such as CuteMouse, before starting ScummVM. The mouse wheel works with drivers that support it, such as CuteMouse 1.9 and later.
+
+The DOS build follows the keyboard layout loaded with ``KEYB``, including AltGr and dead keys. The SDL3 build always works as a US keyboard.
+
+A joystick on the game port can move the cursor and click: by default the stick moves the cursor, and buttons 1 and 2 are the left and right mouse buttons. The SDL3 build finds the joystick by itself. The DOS build only reads the game port when ``SET SCUMMVM_DOS_JOYSTICK=1`` is set before starting ScummVM.
+
+Alt+S saves a screenshot. It is the "Save screenshot" action of the Graphics keymap, so it can be changed like any other control.
 
 Controls can be manually configured in the :doc:`Keymaps tab <../settings/keymaps>`. See the :doc:`../use_scummvm/keyboard_shortcuts` page for common default keyboard shortcuts.
 
@@ -160,6 +173,10 @@ Graphics
 ScummVM always runs full screen.
 
 The Launcher uses the largest high color mode the graphics card offers, up to 1024x768 or the monitor's own resolution, if the monitor reports it. If the card has no suitable mode, the Launcher runs at 640x480. The Launcher resolution can be changed with the ``dos_gui_mode`` and ``dos_gui_max`` configuration keys; see `Configuration keys`_ below.
+
+On the DOS build, a game is shown at its own size (a small high color game is doubled), and the monitor stretches a 320x200 game to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
+
+The SDL3 build offers the scalers and aspect ratio correction in the Graphics tab, and V-Sync, which is on by default.
 
 OpenGL is not available on the DOS port. Games with 3D graphics use the built-in software renderer, which needs a fast processor (Pentium III or higher recommended) to run those games at a decent framerate.
 
@@ -232,7 +249,14 @@ There are some additional configuration keys for the DOS port. Set them in the :
         dos_gui_mode, string, "The Launcher resolution: ``auto`` (the default), a size such as ``800x600``, or ``320x200`` for the small Launcher."
         dos_gui_max, string, "The largest resolution ``auto`` chooses for the Launcher. The default is ``1024x768``."
         dos_gui_edid, boolean, "If true (the default), ScummVM asks the monitor for its resolution when choosing the Launcher resolution."
+        dos_gui_depth, string, "DOS build only. The colors of the Launcher: ``auto`` (the default) uses high color if the card has a high color mode of the Launcher's size, ``8`` always uses 256 colors."
+        dos_16bit, boolean, "DOS build only. If false, high color (15/16-bit) modes are not used. The default is true."
+        dos_16bit_fallback, boolean, "DOS build only. If false, a high color game is not shown dithered in 256 colors when the card has no high color mode for it. The default is true."
+        dos_pageflip, boolean, "DOS build only. If false, ScummVM draws straight to the screen instead of to a hidden display page. The default is true."
         mpu_port, string, "The I/O port of the MPU-401 MIDI interface, in hexadecimal, such as ``330``."
+        sb_bits, integer, "DOS build only. ``8`` plays 8-bit mono sound, ``16`` asks for the 16-bit stereo sound of a Sound Blaster 16. By default the best the card can do is used."
+        sb_irq, boolean, "DOS build only. If false, ScummVM does not use the Sound Blaster's interrupt (IRQ). The default is true."
+        output_rate, integer, "DOS build only. The sample rate of the digital sound; the default is ``22050``. ``11025`` halves the work of mixing, for slower machines."
 
 Known Limitations
 =================
@@ -240,7 +264,32 @@ Known Limitations
 - "Cloud" functionality is not supported on ScummVM for DOS. The local web server does work though with a network card (running a DOS packet driver.)
 - Hpl1, Thimbleweed Park and The Watchmaker are not included because they need OpenGL. Macs2 is not included, because it needs a debugger that cannot run on DOS.
 - Cutscenes in the VP8 or VP9 video formats, used by some SLUDGE games, are skipped.
-- Keyboard layouts loaded with ``KEYB`` are not used; the keyboard always works as a US keyboard.
-- Sound can play up to about a quarter of a second behind the picture. Setting ``SET SDL_AUDIO_DEVICE_SAMPLE_FRAMES=1024`` before starting ScummVM shortens the delay, but makes gaps in the sound more likely on a slower machine. Long loading pauses, such as a change of scene, can briefly interrupt the sound.
-- The picture can tear, because the screen is not synchronized with the monitor's refresh.
+- SDL3 build: keyboard layouts loaded with ``KEYB`` are not used; the keyboard always works as a US keyboard.
+- SDL3 build: sound can play up to about a quarter of a second behind the picture. Setting ``SET SDL_AUDIO_DEVICE_SAMPLE_FRAMES=1024`` before starting ScummVM shortens the delay, but makes gaps in the sound more likely on a slower machine. Long loading pauses, such as a change of scene, can briefly interrupt the sound.
 - The ``fonts-cjk.dat`` file, used to display Chinese, Japanese and Korean text, is not included because of its size.
+
+Building ScummVM for DOS
+==========================
+
+ScummVM for DOS is cross-compiled on another computer (Linux, macOS, or Windows with a Unix-like shell) with the DJGPP cross-compiler, ``i586-pc-msdosdjgpp-g++``. The code is built for a Pentium (i586) or later CPU.
+
+1. Install the DJGPP cross-compiler, and put its ``bin`` folder on the ``PATH`` (or set ``DJGPP_HOME`` to the folder it is installed in).
+2. Build the libraries ScummVM uses with ``sh backends/platform/dos/deps/build-all.sh``. They are built into ``build-dos-deps`` in the source folder. The list of libraries is in ``backends/platform/dos/deps/README.md``.
+3. Configure and build:
+
+   .. code-block:: bash
+
+       sh backends/platform/dos/configure-dos.sh stable
+       make -C build-dos-stable -j8
+       make -C build-dos-stable dosdist
+
+``configure-dos.sh`` runs ScummVM's ``configure`` with ``--host=i586-pc-msdosdjgpp``, the engines that run on DOS, the engines as plug-ins, and the libraries built in step 2. ``make dosdist`` puts the program, the plug-ins, ``CWSDPMI.EXE`` and the data files in a ``dist`` folder, and zips it.
+
+For the SDL3 build, also build SDL3 for DJGPP (``build-all.sh`` does this; it needs ``cmake``), and configure with ``DOS_BACKEND=sdl``:
+
+.. code-block:: bash
+
+    DOS_BACKEND=sdl sh backends/platform/dos/configure-dos.sh stable
+    make -C build-dos-stable-sdl -j8
+
+The options of ``configure-dos.sh``, such as leaving out the network or the translations, are listed at the top of the script.

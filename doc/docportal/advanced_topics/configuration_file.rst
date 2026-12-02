@@ -140,7 +140,7 @@ There are many recognized configuration keys. In the table below, each key is ei
 		`boot_param <https://wiki.scummvm.org/index.php/Boot_Params>`_,integer,none,
 		":ref:`bright_palette <bright>`",boolean,true,
 		":ref:`camera_on_player <silencer>`",boolean,true,
-		cdrom,integer,0, "Sets which CD drive to play CD audio from (as a numeric index). If a negative number is set, ScummVM does not access the CD drive."
+		cdrom,integer,0, "Sets which CD drive to play CD audio from (as a numeric index). If a negative number is set, ScummVM does not access the CD drive. On DOS, a drive letter such as ``D:`` can also be set."
 		":ref:`cdromdelay <cdrom>`",boolean,,
 		":ref:`cheat <cheat>`",boolean,false,
 		":ref:`cheats <cheats>`",boolean,true,
@@ -164,7 +164,14 @@ There are many recognized configuration keys. In the table below, each key is ei
 		":ref:`disable_sensors <sensors>`",boolean,false,
 		":ref:`disable_stamina_drain <stamina>`",boolean,false,
 		":ref:`displaytext <displaytext>`",boolean,true,
+		dos_16bit,boolean,true,"DOS only. If set to false, high color (15/16-bit) VESA modes are not used, and high color games are shown in 256 colors."
+		dos_16bit_fallback,boolean,true,"DOS only. If set to false, a high color game is not shown dithered in 256 colors when the graphics card has no high color mode for it."
+		dos_gui_depth,string,auto,"DOS only. The colors of the Launcher: ``auto`` uses high color if the graphics card has a high color mode of the Launcher's size, ``8`` always uses 256 colors, ``16`` asks for high color."
+		dos_gui_edid,boolean,true,"DOS only. If set to false, ScummVM does not ask the monitor for its resolution when choosing the Launcher resolution."
+		dos_gui_max,string,1024x768,"DOS only. The largest resolution ``auto`` chooses for the Launcher."
+		dos_gui_mode,string,auto,"DOS only. The Launcher resolution: ``auto``, or a size such as ``800x600``."
 		":ref:`dos_music_tempo <dostempo>`",boolean,true,"If set to false, plays the Windows version music tempo."
+		dos_pageflip,boolean,true,"DOS only. If set to false, ScummVM draws straight to the screen instead of to a hidden display page."
 		":ref:`DurableArmor <durable>`",boolean,false,
 		":ref:`easier_ai <ai>`",boolean,false,
 		":ref:`EasyMouse <easy>`",boolean,true,
@@ -321,6 +328,7 @@ There are many recognized configuration keys. In the table below, each key is ei
 		":ref:`mousesupport <support>`",boolean,true,
 		":ref:`movie <movie>`",boolean,true,
 		":ref:`mpegmovies <mpeg>`",boolean,true,
+		mpu_port,string,330,"DOS only. The I/O port of the MPU-401 MIDI interface, in hexadecimal. If it is not set, the ``P`` value of the ``BLASTER`` environment variable is used."
 		":ref:`mt32_device <mt32>`",string,auto,"
 	- auto
 	- alsa
@@ -435,6 +443,8 @@ There are many recognized configuration keys. In the table below, each key is ei
 		":ref:`rootpath <rootpath>`",string,,
 		":ref:`savepath <savepath>`",string,,
 		save_slot,integer,autosave, Specifies the saved game slot to load
+		sb_bits,integer,,"DOS only. ``8`` plays 8-bit mono sound on any Sound Blaster, ``16`` asks for the 16-bit stereo sound of a Sound Blaster 16. If it is not set, the best the card can do is used."
+		sb_irq,boolean,true,"DOS only. If set to false, ScummVM does not use the Sound Blaster's interrupt (IRQ)."
 		":ref:`scalemakingofvideos <scale>`",boolean,false,
 		":ref:`scanlines <scan>`",boolean,false,
 		screenshotpath,string,See :ref:`screenshotpath <screenshotpath>`,Specifies where screenshots are saved
