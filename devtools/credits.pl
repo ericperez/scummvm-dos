@@ -559,6 +559,10 @@ begin_credits("Credits");
 				add_person("Lubomyr Lisen", "", "");
 			end_section();
 
+			begin_section("DOS");
+				add_person("Eric Perez", "", "");
+			end_section();
+
 			begin_section("Dreamcast");
 				add_person("Marcus Comstedt", "", "");
 			end_section();
