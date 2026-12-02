@@ -137,7 +137,7 @@ that builds it) had two faults:
   palette (`dos-dither.h`, including a check that the unrolled line converter gives the same bytes as the plain one),
   VESA mode information, display pages and banks (`dos-vesainfo.h`), video mode choice (`dos-modes.h`), 8.3 names and
   country languages (`dos-names.h`), dotted addresses (`dos-netparse.h`), the joystick (`dos-joystick.h`), the start-up
-  banner (`dos-banner.h`) and file and savegame lookups (`dos-filesys.h`).
+  banner (`dos-banner.h`) and file and savegame lookups (`dos-filesys.h`, `dos-saves.h`).
 * **Runtime tests under DOSBox-X** (`backends/platform/dos/tests/run-dos-tests.sh`): engine data found by long names,
   keyboard layout (`KEYB GR`), libopenmpt on four module formats, ScummVM's tracker stream, CD audio from a CD image,
   no CD drive, the web server over an emulated network card, and the launcher/a game coming up. See `tests/README.md`.

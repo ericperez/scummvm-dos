@@ -37,7 +37,8 @@ endif
 
 # For the DOS save tests; with cloud support the save manager also needs the cloud code
 ifndef USE_CLOUD
-TEST_LIBS += backends/saves/default/default-saves.o
+TEST_LIBS += backends/saves/default/default-saves.o \
+	backends/saves/dos/dos-saves.o
 endif
 
 ifdef USE_TINYGL

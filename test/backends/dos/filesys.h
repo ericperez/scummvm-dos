@@ -6,11 +6,13 @@
 #include "test/system/temp_directory.h"
 
 #include "backends/platform/dos/dos-filesys.h"
+#include "backends/saves/dos/dos-saves.h"
 
 /**
  * The DOS port's file lookups, on a folder of the build machine: a file DOS lists under its 8.3 name is
  * found by the long name an engine asks for, and savegames whose names do not fit 8.3 are found and written
- * with or without a long file name driver (and found again by a system of the other kind). See dos-filesys.h.
+ * with or without a long file name driver (and found again by a system of the other kind). See dos-filesys.h and
+ * dos-saves.h.
  */
 class DosFileSysTestSuite : public CxxTest::TestSuite {
 public:

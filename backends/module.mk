@@ -447,7 +447,8 @@ MODULE_OBJS += \
 	graphics/dos/dos-vesa.o \
 	midi/dos.o \
 	mixer/dos/dos-mixer.o \
-	mixer/dos/dos-sb.o
+	mixer/dos/dos-sb.o \
+	saves/dos/dos-saves.o
 ifdef DYNAMIC_MODULES
 MODULE_OBJS += \
 	plugins/dos/dos-provider.o
@@ -461,7 +462,8 @@ MODULE_OBJS += \
 	fs/dos/dos-fs-factory.o \
 	graphics/dos/dos-vesa.o \
 	graphics/dossdl/dossdl-graphics.o \
-	midi/dos.o
+	midi/dos.o \
+	saves/dos/dos-saves.o
 ifdef DYNAMIC_MODULES
 MODULE_OBJS += \
 	plugins/dos/dos-provider.o

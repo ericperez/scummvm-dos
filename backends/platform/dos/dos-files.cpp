@@ -39,7 +39,7 @@
 #include "common/stream.h"
 #include "common/system.h"
 
-#include "backends/saves/default/default-saves.h"
+#include "backends/saves/dos/dos-saves.h"
 #include "backends/platform/dos/dos-drives.h"
 #include "backends/platform/dos/dos-files.h"
 #include "backends/platform/dos/dos-filesys.h"
