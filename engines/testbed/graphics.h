@@ -58,6 +58,7 @@ TestExitStatus paletteRotation();
 TestExitStatus pixelFormatsSupported();
 TestExitStatus pixelFormatsRequired();
 TestExitStatus shaderCompatibility();
+TestExitStatus screenshots();
 // add more here
 
 } // End of namespace GFXtests

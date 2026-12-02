@@ -80,6 +80,9 @@ GFXTestSuite::GFXTestSuite() {
 	
 	// Shader compatibility test
 	addTest("ShaderCompatibility", &GFXtests::shaderCompatibility, false);
+
+	// Screenshots, as the screenshot key takes them
+	addTest("Screenshots", &GFXtests::screenshots, false);
 }
 
 void GFXTestSuite::prepare() {
@@ -1898,6 +1901,41 @@ TestExitStatus GFXtests::shaderCompatibility() {
 		Testsuite::logPrintf("\nSome shaders are incompatible.\n");
 		return kTestFailed;
 	}
+}
+
+/**
+ * Two screenshots taken as the screenshot key takes them must be saved under
+ * names of their own, also where file names are short (DOS without a long file
+ * name driver has 8.3 names). Without a user, the port's own tests check the
+ * files.
+ */
+TestExitStatus GFXtests::screenshots() {
+	Testsuite::clearScreen();
+
+	if (ConfParams.isSessionInteractive()) {
+		Common::String info = "Screenshots test. Two screenshots of this screen will be saved, each under a name of its own.";
+		if (Testsuite::handleInteractiveInput(info, "OK", "Skip", kOptionRight)) {
+			Testsuite::logPrintf("Info! Skipping test : Screenshots\n");
+			return kTestSkipped;
+		}
+	}
+
+	// Something to see in the screenshots: the upper half of the screen in white
+	g_system->fillScreen(Common::Rect(g_system->getWidth(), g_system->getHeight() / 2), kColorWhite);
+	g_system->updateScreen();
+
+	g_system->saveScreenshot();
+	g_system->saveScreenshot();
+
+	if (ConfParams.isSessionInteractive()) {
+		Common::String question = "Were two screenshots of the screen saved, each under a name of its own?";
+		if (Testsuite::handleInteractiveInput(question, "Yes", "No", kOptionRight)) {
+			Testsuite::logDetailedPrintf("The screenshots were not saved under names of their own\n");
+			return kTestFailed;
+		}
+	}
+
+	return kTestPassed;
 }
 
 } // End of namespace Testbed
