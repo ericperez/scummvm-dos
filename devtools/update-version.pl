@@ -50,6 +50,7 @@ my @subs_files = qw(
 	dists/amigaos/md2ag.rexx
 	backends/platform/psp/README.PSP
 	backends/platform/atari/readme.txt
+	backends/platform/dos/readme.txt
 	);
 
 my %subs = (

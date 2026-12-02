@@ -41,6 +41,9 @@ clean: clean-dos-exports
 
 endif
 
+# The port's readme, README.TXT next to the program (make-dist.sh)
+DIST_FILES_PLATFORM := $(srcdir)/backends/platform/dos/readme.txt
+
 # Release archive: dist/ as make-dist.sh assembles it, zipped inside a SCUMMVM folder
 DOSDIST_ZIP ?= scummvm-$(VERSION)-dos$(if $(DYNAMIC_MODULES),,-static).zip
 
@@ -58,4 +61,8 @@ dosdist: $(EXECUTABLE) plugins
 dosdist-docs:
 	@echo $(DIST_FILES_DOCS)
 
-.PHONY: dosdist dosdist-docs
+# The port's own documents, which make-dist.sh puts next to the program
+dosdist-platform:
+	@echo $(DIST_FILES_PLATFORM)
+
+.PHONY: dosdist dosdist-docs dosdist-platform

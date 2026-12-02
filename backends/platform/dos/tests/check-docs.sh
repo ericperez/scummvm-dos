@@ -1,12 +1,13 @@
 #!/bin/sh
 # Check that the notes describe what the port does now: the developer notes (README.md) cover the keyboard layouts,
-# tracker music, CD audio and the plug-ins, the tests README lists every runtime test and every unit suite there is,
-# and the library notes cover libopenmpt.
+# tracker music, CD audio and the plug-ins, the user readme ships, the tests README lists every runtime test and every
+# unit suite there is, and the library notes cover libopenmpt.
 # Prints "DOCS OK".
 . "$(dirname "$0")/common.sh"
 
 DOSDIR=$SRC/backends/platform/dos
 NOTES=$DOSDIR/README.md
+USER_README=$DOSDIR/readme.txt
 README=$DOSDIR/tests/README.md
 LIBS=$DOSDIR/deps/README.md
 FAILED=0
@@ -23,6 +24,8 @@ has() { # <file> <text>
 [ -f "$NOTES" ] || fail "no README.md"
 [ -f "$README" ] || fail "no tests/README.md"
 [ -f "$LIBS" ] || fail "no $LIBS"
+[ -f "$USER_README" ] || fail "no readme.txt"
+[ -f "$USER_README.in" ] || fail "no readme.txt.in"
 
 # What the notes say now
 for text in "KEYB" "libopenmpt 0.8.9" "MSCDEX" "tests/README.md" "universaltracker.cpp" "OPENMPT.DXE" \
@@ -34,6 +37,11 @@ done
 [ -z "$LIBS" ] || has "$LIBS" "libopenmpt.pc"
 has "$DOSDIR/configure-dos.sh" "DOS_NO_OPENMPT"
 has "$DOSDIR/configure-dos.sh" "DOS_STATIC"
+
+# The user readme is shipped, and is the template with the version filled in
+has "$DOSDIR/dos.mk" "DIST_FILES_PLATFORM"
+grep -q "backends/platform/dos/readme.txt" "$SRC/devtools/update-version.pl" || fail "devtools/update-version.pl does not list readme.txt"
+[ "$(sed 1d "$USER_README.in")" = "$(sed 1d "$USER_README")" ] || fail "readme.txt is not readme.txt.in (run devtools/update-version.pl)"
 
 # The README lists every runtime test case of run-dos-test.sh and every unit suite
 for name in $(sed -n 's/^  \([a-z]*\))$/\1/p' "$DOSDIR/tests/run-dos-test.sh"); do

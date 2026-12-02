@@ -9,6 +9,7 @@
 #   SCUMMREM.ZIP, GUIICONS.DAT the themes (also SCUMMCLA.ZIP, SCUMMMOD.ZIP) and the icons
 #   DATA/                      engine data and TRANSLAT.DAT, under 8.3 names
 #   COPYING.TXT, LICENSES/     the licences
+#   README.TXT                 the port's readme, as DOS text (DIST_FILES_PLATFORM)
 #   DOC/                       ScummVM's documents and the licences of the code in it, as DOS text (DIST_FILES_DOCS)
 #
 # fonts-cjk.dat (36 MB, Chinese, Japanese and Korean) is left out.
@@ -181,6 +182,15 @@ DOCS=$(${MAKE:-make} -s --no-print-directory -C "$BUILD" dosdist-docs) || {
 mkdir -p "$OUT/DOC"
 for doc in $DOCS; do
   put_text "$doc" DOC "$(doc_name "$(basename "$doc")")"
+done
+
+# The port's readme (DIST_FILES_PLATFORM, dosdist-platform in dos.mk), next to the program
+PLATFORM_DOCS=$(${MAKE:-make} -s --no-print-directory -C "$BUILD" dosdist-platform) || {
+  echo "make-dist: cannot list the port's documents (make -C $BUILD dosdist-platform)" >&2
+  exit 1
+}
+for doc in $PLATFORM_DOCS; do
+  put_text "$doc" . "$(doc_name "$(basename "$doc")")"
 done
 
 # The licence of ScummVM and of the libraries linked into the program (the folder deps/collect-licenses.sh makes)

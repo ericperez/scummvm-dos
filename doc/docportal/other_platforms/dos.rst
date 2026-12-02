@@ -55,6 +55,9 @@ The ``SCUMMVM`` folder contains:
 ``DOC``, ``LICENSES``
     ScummVM's documentation, and the license files for ScummVM and the libraries it uses.
 
+``README.TXT``
+    A short guide to the DOS port: what it needs, how to start it, its controls and settings.
+
 Starting ScummVM
 *******************
 
