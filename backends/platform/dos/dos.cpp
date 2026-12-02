@@ -171,9 +171,6 @@ private:
 	void parseScriptedClicks(const char *spec);
 	void scriptedClicks();
 
-	// Testing aid, from SCUMMVM_DOS_SAVESHOTS="seconds": Alt+S pressed every so many seconds
-	uint32 _saveShotEveryMs, _saveShotAtMs;
-
 	// Testing aid, from SCUMMVM_DOS_RTL="seconds": return to the launcher at that time
 	uint32 _rtlAtMs;
 	bool _rtlSent;
@@ -193,7 +190,6 @@ OSystem_DOS::OSystem_DOS() :
 	_queueHead(0), _queueCount(0),
 	_mouseX(-1), _mouseY(-1), _mouseButtons(0),
 	_clickCount(0), _clickNext(0), _clickPhase(0), _clickAt(0),
-	_saveShotEveryMs(0), _saveShotAtMs(0),
 	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false) {
 	_lastError[0] = '\0';
 	_fsFactory = new DOSFilesystemFactory();
@@ -276,10 +272,6 @@ void OSystem_DOS::initBackend() {
 	if (const char *clicks = getenv("SCUMMVM_DOS_CLICKS"))
 		parseScriptedClicks(clicks);
 
-	if (const char *saveShots = getenv("SCUMMVM_DOS_SAVESHOTS")) {
-		_saveShotEveryMs = (uint32)atoi(saveShots) * 1000;
-		_saveShotAtMs = _saveShotEveryMs;
-	}
 	if (const char *rtl = getenv("SCUMMVM_DOS_RTL"))
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
 	if (const char *quit = getenv("SCUMMVM_DOS_QUITAT"))
@@ -512,17 +504,6 @@ bool OSystem_DOS::pollEvent(Common::Event &event) {
 		}
 	}
 
-	if (_saveShotEveryMs && getMillis() >= _saveShotAtMs) {
-		_saveShotAtMs = getMillis() + _saveShotEveryMs;
-		// Alt+S, pressed and let go, through the keymapper
-		warning("DOS test: pressing Alt+S");
-		Common::Event press;
-		press.type = Common::EVENT_KEYDOWN;
-		press.kbd = Common::KeyState(Common::KEYCODE_s, 's', Common::KBD_ALT);
-		pushEvent(press);
-		press.type = Common::EVENT_KEYUP;
-		pushEvent(press);
-	}
 	if (_rtlAtMs && !_rtlSent && getMillis() >= _rtlAtMs) {
 		_rtlSent = true;
 		Common::Event ev;

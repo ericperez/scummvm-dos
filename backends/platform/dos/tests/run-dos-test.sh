@@ -27,8 +27,9 @@
 #                   stay as they were (not white)
 #   nomouse         no mouse driver: one warning in the log, a reminder on leaving, a clean exit (nomousesdl: the same
 #                   on the SDL3 build)
-#   shot            without long file names, two screenshots taken as Alt+S takes them are two PNG files with 8.3
-#                   names, not one cut-down name written over (shotsdl: the same on the SDL3 build)
+#   shot            without long file names, the two screenshots Testbed's Screenshots test takes as Alt+S takes them
+#                   are two PNG files with 8.3 names, not one cut-down name written over (shotsdl: the same on the SDL3
+#                   build)
 #   names           without long file names: saves of two targets DOS cuts to the same 8.3 name, and save 100 of a
 #                   game whose extension it cuts, are kept apart; the configuration is saved and read back (namessdl:
 #                   the same on the SDL3 build; nameslfn: with long file names)
@@ -619,17 +620,20 @@ case "$NAME" in
 
   shot|shotsdl)
     # Without a long file name driver, DOS cuts "scummvm-testbed-00000.png" to SCUMMVM-.PNG: every later name is
-    # then taken, and the search for a free one never ends. Screenshots taken as the hotkey takes them
-    # (SCUMMVM_DOS_SAVESHOTS) must be PNG files of the screen, each with a name of its own
+    # then taken, and the search for a free one never ends. The two screenshots Testbed's Screenshots test takes as
+    # the hotkey takes them must be PNG files of the screen, each with a name of its own
     write_conf "$CONF" 64 "$(printf '[dos]\nlfn=false\n')"
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
-    printf '[scummvm]\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n' > "$RUN/SCUMMVM.INI"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
-    run_dosbox "$CONF" 120 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_SAVESHOTS=6" -c "set SCUMMVM_DOS_QUITAT=21" \
+    run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c "set SCUMMVM_DOS_QUITAT=45" \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
     exited_cleanly
+    RESULT=$(testbed_result Screenshots)
+    [ -n "$RESULT" ] || fail "Testbed's Screenshots test did not run"
+    [ "$RESULT" = Passed ] || fail "Testbed's Screenshots test: $RESULT"
     LOG=$(program_log)
     echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
     SAVED=$(echo "$LOG" | grep -c "Saved screenshot 'SCUM[0-9]*\.PNG'")

@@ -101,7 +101,7 @@ void dosLogStartup() {
 }
 
 OSystem_SDL_DOS::OSystem_SDL_DOS() :
-	_shotEveryMs(0), _shotsTaken(0), _shotAtMs(0), _saveShotEveryMs(0), _saveShotAtMs(0), _rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false),
+	_shotEveryMs(0), _shotsTaken(0), _shotAtMs(0), _rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false),
 	_earlyLogDone(false) {
 	_lastError[0] = '\0';
 	_fsFactory = new DOSFilesystemFactory();
@@ -214,11 +214,6 @@ void OSystem_SDL_DOS::initBackend() {
 		_shotEveryMs = (uint32)atoi(shots) * 1000;
 		_shotAtMs = _shotEveryMs;
 	}
-	// SCUMMVM_DOS_SAVESHOTS=n: every n seconds, the screenshot the hotkey takes
-	if (const char *saveShots = getenv("SCUMMVM_DOS_SAVESHOTS")) {
-		_saveShotEveryMs = (uint32)atoi(saveShots) * 1000;
-		_saveShotAtMs = _saveShotEveryMs;
-	}
 	// SCUMMVM_DOS_RTL=n: return to the launcher after n seconds, as in the own backend
 	if (const char *rtl = getenv("SCUMMVM_DOS_RTL"))
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
@@ -275,12 +270,6 @@ void OSystem_SDL_DOS::delayMillis(uint msecs) {
 		_shotAtMs = now + _shotEveryMs;
 		if (SdlGraphicsManager *gfx = dynamic_cast<SdlGraphicsManager *>(_graphicsManager))
 			warning("DOS test: screenshot %s %s", name.c_str(), gfx->saveScreenshot(Common::Path(name)) ? "saved" : "FAILED");
-	}
-
-	if (_saveShotEveryMs && now >= _saveShotAtMs) {
-		_saveShotAtMs = now + _saveShotEveryMs;
-		warning("DOS test: taking a screenshot as the hotkey does");
-		saveScreenshot();
 	}
 
 	if (_rtlAtMs && !_rtlSent && now >= _rtlAtMs) {
