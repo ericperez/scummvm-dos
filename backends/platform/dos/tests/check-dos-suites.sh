@@ -15,7 +15,7 @@ modes.h    DosModesTestSuite    37 graphics/dos/dos-modes.h
 names.h    DosNamesTestSuite    17 platform/dos/dos-names.h
 netparse.h DosNetParseTestSuite 10 platform/dos/dos-netparse.h
 joystick.h DosJoystickTestSuite 12 events/dos/dos-joystick.h
-filesys.h  DosFileSysTestSuite  19 saves/dos/dos-saves.h
+filesys.h  DosFileSysTestSuite  20 saves/dos/dos-saves.h
 banner.h   DosBannerTestSuite   10 graphics/dos/dos-banner.h
 scancodes.h DosScanCodesTestSuite 20 events/dos/dos-scancodes.h
 blaster.h  DosBlasterTestSuite  17 platform/dos/dos-blaster.h

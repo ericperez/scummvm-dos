@@ -63,7 +63,8 @@ private:
 	 * configured target's save of the same kind has the same alias ("monkey2-vga.000" and "monkey2-ega.000" are
 	 * both cut to "monkey2-.000"; the port's own hashed names of two targets can be the same too, if seldom), nor,
 	 * for a name cut by Windows or by DJGPP, when the extension had to be cut ("x.s100" cut to "x.s10" is the name
-	 * of save 10).
+	 * of save 10) or the cut drops text the save has after its target ("testbed-first.000" and "testbed-other.000"
+	 * are both cut to "testbed-.000").
 	 *
 	 * @param name     the save's long name, such as "monkey2-vga.000"
 	 * @param aliases  its aliases, from dosSaveAliases()

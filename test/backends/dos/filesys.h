@@ -279,6 +279,31 @@ public:
 		#endif
 	}
 
+	void test_saves_of_one_target_cut_to_the_same_name_are_kept_apart() {
+		#ifndef USE_CLOUD
+		if (_dir.empty())
+			return;
+		ConfMan.addGameDomain("testbed");
+		// "testbed-first.000" and "testbed-other.000" are both cut to "testbed-.000": that file is neither's
+		write("testbed-.000", "OLD");
+		DOSSaveFileManager saves(withoutLongNames);
+
+		TS_ASSERT(!saves.exists("testbed-first.000"));
+		write(saves, "testbed-first.000", "FIRST");
+		write(saves, "testbed-other.000", "OTHER");
+		TS_ASSERT_EQUALS(load(saves, "testbed-first.000"), "FIRST");
+		TS_ASSERT_EQUALS(load(saves, "testbed-other.000"), "OTHER");
+		TS_ASSERT_EQUALS(saves.listSavefiles("testbed-first.###").size(), 1u);
+
+		// Removing one leaves the other
+		TS_ASSERT(saves.removeSavefile("testbed-other.000"));
+		TS_ASSERT_EQUALS(load(saves, "testbed-first.000"), "FIRST");
+		TS_ASSERT_EQUALS(read("testbed-.000"), "OLD");
+
+		ConfMan.removeGameDomain("testbed");
+		#endif
+	}
+
 	void test_targets_with_the_same_hashed_name_are_not_saved_over_each_other() {
 		#ifndef USE_CLOUD
 		if (_dir.empty())

@@ -130,6 +130,13 @@ bool DOSSaveFileManager::ownsAlias(const Common::String &name, const Common::Arr
 		return true;
 	const Common::String suffix(name.c_str() + target.size());
 
+	// A cut alias drops the end of the base: if that is the save's own text after the target ("-first" in
+	// "testbed-first.000"), another save of the same target ("testbed-other.000") is cut to the same name
+	const uint suffixDot = suffix.findLastOf('.');
+	const uint suffixBaseLength = (suffixDot == Common::String::npos) ? suffix.size() : suffixDot;
+	if (index > 0 && suffixBaseLength > 0)
+		return false;
+
 	for (const auto &domain : ConfMan.getGameDomains()) {
 		if (domain._key.equalsIgnoreCase(target))
 			continue;
