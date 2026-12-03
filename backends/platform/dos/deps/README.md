@@ -49,7 +49,7 @@ Two packages have no release to pin: Tremor and Watt-32 are taken from upstream 
 
 ## Licences
 
-`SCUMMVM.EXE` is ScummVM (GPL-3.0-or-later) with these libraries linked in. Four of them are under the GPL (libmad, libmpeg2, a52dec, faad2), which ScummVM's licence is compatible with; the others are BSD-style, zlib, MIT, IJG, FreeType's FTL, and the LGPL (FriBidi). `make-dist.sh` puts ScummVM's `COPYING.TXT` and a `LICENSES/` folder in `dist/`: the licence texts of every library, and an index (`INDEX.TXT`) with each library's licence and the URL its source comes from. Anyone who receives the program must be able to get the sources of the GPL libraries: the URLs and checksums in `sources.conf` are that offer, for the exact versions linked.
+`SCUMMVM.EXE` is ScummVM (GPL-3.0-or-later) with these libraries linked in. Four of them are under the GPL (libmad, libmpeg2, a52dec, faad2), which ScummVM's licence is compatible with; the others are BSD-style, zlib, MIT, IJG, FreeType's FTL, and the LGPL (FriBidi). Watt-32 is the exception: its license is not confirmed GPLv3-compatible, so it is only linked into builds made with `DOS_NO_NETWORK=0` (for local use), and `make-dist.sh` puts its entry and terms in `LICENSES/` only for those. `make-dist.sh` puts ScummVM's `COPYING.TXT` and a `LICENSES/` folder in `dist/`: the licence texts of every library, and an index (`INDEX.TXT`) with each library's licence and the URL its source comes from. Anyone who receives the program must be able to get the sources of the GPL libraries: the URLs and checksums in `sources.conf` are that offer, for the exact versions linked.
 
 CWSDPMI.EXE is © Charles W Sandmann. You have the right to its source code and updates, available at https://sandmann.dotster.com/cwsdpmi/.
 

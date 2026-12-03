@@ -200,6 +200,13 @@ DEPS_LICENSES=${DEPS:-$SRC/build-dos-deps/prefix}/licenses
 if [ -d "$DEPS_LICENSES" ]; then
   mkdir -p "$OUT/LICENSES"
   cp -R "$DEPS_LICENSES/." "$OUT/LICENSES/"
+  # Watt-32 is only linked in with the local web server (DOS_NO_NETWORK=0): otherwise leave its entry and terms out
+  if ! defined USE_SDL_NET; then
+    rm -rf "$OUT/LICENSES/Watt_32_master"
+    awk '/^Watt-32/ { skip = 1; blank = 0; next } skip && /^  / { next } { skip = 0 }
+         /^$/ { blank++; next } { for (; blank > 0; blank--) print ""; print }' "$OUT/LICENSES/INDEX.TXT" > "$OUT/LICENSES/INDEX.NEW"
+    mv "$OUT/LICENSES/INDEX.NEW" "$OUT/LICENSES/INDEX.TXT"
+  fi
 else
   echo "make-dist: warning: no $DEPS_LICENSES (run deps/collect-licenses.sh); the libraries' licences are not in the distribution" >&2
 fi

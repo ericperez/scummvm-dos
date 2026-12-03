@@ -42,6 +42,10 @@ has "$DOSDIR/configure-dos.sh" "DOS_STATIC"
 has "$DOSDIR/configure-dos.sh" 'DOS_NO_NETWORK=${DOS_NO_NETWORK:-1}'
 has "$NOTES" "DOS_NO_NETWORK=0"
 has "$SRC/doc/docportal/other_platforms/dos.rst" "DOS_NO_NETWORK=0"
+# Watt-32's terms are shipped only with it, and say they are not settled; CWSDPMI's source is named in the readme
+has "$DOSDIR/deps/collect-licenses.sh" "issues/70"
+has "$DOSDIR/make-dist.sh" "Watt_32_master"
+has "$USER_README" "sandmann.dotster.com/cwsdpmi"
 
 # The user readme is shipped, and is the template with the version filled in
 has "$DOSDIR/dos.mk" "DIST_FILES_PLATFORM"
