@@ -211,12 +211,6 @@ void BrowserDialog::updateListing() {
 	// Populate the ListWidget
 	Common::U32StringArray list;
 	Common::U32String color = ListWidget::getThemeColor(ThemeEngine::kFontColorNormal);
-#ifdef __DJGPP__
-	// Folders and drives end in DOS's own separator, as in the path above the list ("C:\GAMES")
-	const Common::U32String folderMark("\\");
-#else
-	const Common::U32String folderMark("/");
-#endif
 	for (auto &node : _nodeContent) {
 		if (_isDirBrowser) {
 			if (node.isDirectory())
@@ -226,7 +220,7 @@ void BrowserDialog::updateListing() {
 		}
 
 		if (node.isDirectory())
-			list.push_back(color + ListWidget::escapeString(Common::U32String(node.getName()) + folderMark));
+			list.push_back(color + ListWidget::escapeString(Common::U32String(node.getName()) + "/"));
 		else
 			list.push_back(color + ListWidget::escapeString(Common::U32String(node.getName())));
 	}
