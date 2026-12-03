@@ -6,7 +6,7 @@
 #   SCUMMVM.EXE, CWSDPMI.EXE   the program and its DPMI host (CWSDPMI r7)
 #   PLUGINS/                   the engine plug-ins (plug-in builds)
 #   OPENMPT.DXE                tracker music, loaded by the program when a game needs it (plug-in builds)
-#   SCUMMREM.ZIP, GUIICONS.DAT the themes (also SCUMMCLA.ZIP, SCUMMMOD.ZIP) and the icons
+#   SCUMMREM.ZIP, GUI-ICON.DAT the themes (also SCUMMCLA.ZIP, SCUMMMOD.ZIP) and the icons
 #   DATA/                      engine data and TRANSLAT.DAT, under 8.3 names
 #   COPYING.TXT, LICENSES/     the licences
 #   README.TXT                 the port's readme, as DOS text (DIST_FILES_PLATFORM)
@@ -149,7 +149,8 @@ fi
 cp "$SRC/gui/themes/scummremastered.zip" "$OUT/SCUMMREM.ZIP"
 cp "$SRC/gui/themes/scummclassic.zip" "$OUT/SCUMMCLA.ZIP"
 cp "$SRC/gui/themes/scummmodern.zip" "$OUT/SCUMMMOD.ZIP"
-cp "$SRC/gui/themes/gui-icons.dat" "$OUT/GUIICONS.DAT"
+# GUI-ICON.DAT is the 8.3 name of gui-icons.dat, under which the program finds it
+cp "$SRC/gui/themes/gui-icons.dat" "$OUT/GUI-ICON.DAT"
 
 if defined USE_TRANSLATION; then
   put "$SRC/gui/themes/translations.dat" DATA "$(short translations.dat)"

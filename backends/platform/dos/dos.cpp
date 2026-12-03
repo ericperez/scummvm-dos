@@ -246,6 +246,8 @@ void OSystem_DOS::initBackend() {
 
 	// The 320x200 menu's bitmap font is distorted when scaled
 	ConfMan.registerDefault("gui_disable_fixed_font_scaling", true);
+	// A theme's name is the name of its file: the Remastered theme is SCUMMREM.ZIP on an 8.3 disk
+	ConfMan.registerDefault("gui_theme", "scummrem");
 
 	_dosGfx = new DOSGraphicsManager();
 

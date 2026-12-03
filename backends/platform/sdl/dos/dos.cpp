@@ -158,8 +158,10 @@ static void dosPaletteSelfTest(SdlGraphicsManager *gfx) {
 void OSystem_SDL_DOS::initBackend() {
 	SDL_SetLogOutputFunction(dosSdlLog, nullptr);
 
-	// The 320x200 menu's bitmap font is distorted when scaled, as in the dos backend
+	// The 320x200 menu's bitmap font is distorted when scaled, and the Remastered theme is SCUMMREM.ZIP, as in the
+	// dos backend
 	ConfMan.registerDefault("gui_disable_fixed_font_scaling", true);
+	ConfMan.registerDefault("gui_theme", "scummrem");
 
 	// Savegames whose names do not fit 8.3 are found with or without a long file name driver
 	_savefileManager = dosCreateSaveFileManager();
