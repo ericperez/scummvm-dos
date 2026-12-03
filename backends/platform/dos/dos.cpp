@@ -53,6 +53,7 @@
 #include "gui/gui-manager.h"
 
 #ifdef DYNAMIC_MODULES
+	#include "backends/plugins/dos/dos-plugin-test.h"
 	#include "backends/plugins/dos/dos-provider.h"
 #endif
 #include "backends/audiocd/dos/dos-audiocd.h"

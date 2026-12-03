@@ -451,6 +451,7 @@ MODULE_OBJS += \
 	saves/dos/dos-saves.o
 ifdef DYNAMIC_MODULES
 MODULE_OBJS += \
+	plugins/dos/dos-plugin-test.o \
 	plugins/dos/dos-provider.o
 endif
 endif

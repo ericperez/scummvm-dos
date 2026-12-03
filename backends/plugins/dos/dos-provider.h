@@ -38,12 +38,6 @@ protected:
 	void addCustomDirectories(Common::FSList &dirs) const override;
 };
 
-/**
- * Testing aid (SCUMMVM_DOS_PLUGINTEST="id,id,..."): load and unload each engine's plug-in three times,
- * logging time and memory, ending in "PLUGINTEST: OK <n> checks". Needs the uncached plug-in manager.
- */
-void dosPluginSelfTest(const char *engineIds);
-
 /** The heap in use, in bytes (what plug-ins take and give back) */
 unsigned dosHeapInUse();
 
