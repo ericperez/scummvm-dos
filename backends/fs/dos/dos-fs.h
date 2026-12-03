@@ -53,6 +53,8 @@ public:
 	/** Whether a path (slashes, normalized) is a drive such as "C:". */
 	static bool isDrivePath(const Common::String &path);
 
+	Common::String getPath() const override;
+
 protected:
 	void setFlags() override;
 };

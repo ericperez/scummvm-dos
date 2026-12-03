@@ -47,6 +47,12 @@ Common::String DOSFilesystemNode::toPosixPath(const Common::String &path) {
 	return posixPath;
 }
 
+Common::String DOSFilesystemNode::getPath() const {
+	Common::String path(_path);
+	path.replace('/', '\\');
+	return path;
+}
+
 bool DOSFilesystemNode::isDrivePath(const Common::String &path) {
 	return path.size() == 2 && path[1] == ':' && Common::isAlpha(path[0]);
 }
