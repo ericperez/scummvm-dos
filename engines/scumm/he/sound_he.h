@@ -173,6 +173,7 @@ protected:
 	};
 
 	int32 _heSpoolingMusicCount;
+	bool _voiceFileReported; ///< playVoiceFile() has shown its message already
 	Common::File _heSpoolingMusicFile;
 	byte _heSpoolingCodeBuffer[HSND_MAX_SPOOLING_CODE_SIZE];
 

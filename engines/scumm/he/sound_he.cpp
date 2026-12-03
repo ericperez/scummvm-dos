@@ -44,6 +44,8 @@
 #include "audio/decoders/vorbis.h"
 #include "audio/decoders/flac.h"
 
+#include "gui/message.h"
+
 namespace Scumm {
 
 SoundHE::SoundHE(ScummEngine *parent, Audio::Mixer *mixer, Common::Mutex *mutex)
@@ -53,7 +55,8 @@ SoundHE::SoundHE(ScummEngine *parent, Audio::Mixer *mixer, Common::Mutex *mutex)
 	_mutex(mutex),
 	_overrideFreq(0),
 	_heSpoolingMusicTable(nullptr),
-	_heSpoolingMusicCount(0) {
+	_heSpoolingMusicCount(0),
+	_voiceFileReported(false) {
 
 	_createSndId = 0;
 	_createSndLastAppend = 0;
@@ -1550,15 +1553,18 @@ void SoundHE::playVoiceFile(char *filename) {
 	// Originally this served the purpose of fetching voice lines from separate files
 	// instead of using a single .HE2 bundle.
 	//
-	// Again, we should never end up in here, but IF WE DO we issue a message box.
-#ifndef USE_DOS_DRIVER
-	GUIErrorMessageWithURL(_(
-			"Unimplemented development codepath encountered within the sound engine,\n"
-			"please file a ticket at https://bugs.scummvm.org."),
-		"https://bugs.scummvm.org");
-#endif
-	// (The DOS port only logs it: the Pajama Sam's Lost & Found demo reaches this
-	// and the box stops the game, and a DOS machine cannot open the URL anyway.)
+	// Again, we should never end up in here, but IF WE DO we issue a message box,
+	// once: the game is running, so it is an in-game dialog (GUIErrorMessage() would
+	// switch the screen to 320x200 under the game).
+	if (!_voiceFileReported) {
+		_voiceFileReported = true;
+		GUI::MessageDialogWithURL dialog(_(
+				"Unimplemented development codepath encountered within the sound engine,\n"
+				"please file a ticket at https://bugs.scummvm.org."),
+			"https://bugs.scummvm.org");
+		PauseToken pauseToken = _vm->pauseEngine();
+		dialog.runModal();
+	}
 
 	warning("SoundHE::playVoiceFile(): Unimplemented development codepath");
 }
