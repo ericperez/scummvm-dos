@@ -58,13 +58,12 @@ void dosPluginSelfTest(const char *engineIds) {
 	PluginChecks checks;
 	PluginManager &pm = PluginMan;
 
-	// The memory the test started from: after the first round of everything, so that the one-time costs
-	// (directory listings, caches) are not mistaken for a leak
+	// Measured after the first round, so one-time costs are not taken for leaks
 	unsigned baseline = 0;
 	int engines = 0;
 
 	#ifndef DETECTION_STATIC
-	// The launcher has loaded the detection plug-in already: start from unloaded
+	// The launcher has loaded it already
 	pm.unloadDetectionPlugin();
 	for (int round = 0; round < 3; round++) {
 		const unsigned before = dosHeapInUse();
@@ -90,8 +89,7 @@ void dosPluginSelfTest(const char *engineIds) {
 
 	Common::String list(engineIds);
 
-	// "all": every engine plug-in file in the PLUGINS folder, one round each, by its file name (the name is cut to
-	// 8 characters like the file's, so it finds that file)
+	// "all": every plug-in file in PLUGINS, one round each, by its 8.3 name
 	const bool all = list == "all";
 	if (all) {
 		list.clear();
@@ -148,8 +146,7 @@ void dosPluginSelfTest(const char *engineIds) {
 			checks.check((int)(dosHeapInUse() - engineBaseline) < 256 * 1024, "loading and unloading again does not leak", id);
 	}
 
-	// Over the whole run the heap must not have grown by more than a little (the first load of each engine may keep
-	// a few things, like a directory listing)
+	// The first load of an engine may keep a little, such as a directory listing
 	if (all)
 		checks.check((int)(dosHeapInUse() - baseline) < 2 * 1024 * 1024, "loading and unloading every plug-in once leaves the heap where it was", "all");
 
