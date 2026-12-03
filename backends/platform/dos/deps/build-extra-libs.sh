@@ -71,12 +71,14 @@ build_watt32() {
   rm -rf "$B"; mkdir -p "$B/build/djgpp"
 
   # Built in a copy, leaving the sources as they came, without the "fast" packet receiver (a NASM
-  # stub, only an optimisation) and without gzip: Watt-32's private zlib would replace the real one's
-  # inflate functions and corrupt everything decompressed (the themes would not load).
+  # stub, only an optimisation), without gzip (Watt-32's private zlib would replace the real one's
+  # inflate functions and corrupt everything decompressed: the themes would not load), and without the
+  # DynDNS client (dynip.c), which nothing uses and whose code is under the Artistic License.
   cp "$SRC"/src/*.c "$SRC"/src/*.h "$SRC"/src/*.S "$SRC"/src/*.inc "$B/"
   cp -R "$SRC/src/iconv" "$B/iconv"
   sed -i.bak -e 's|^\( *\)#define USE_FAST_PKT.*|\1/* USE_FAST_PKT left out */|' \
-             -e 's|^\( *\)#define USE_GZIP.*|\1/* USE_GZIP left out */|' "$B/config.h"
+             -e 's|^\( *\)#define USE_GZIP.*|\1/* USE_GZIP left out */|' \
+             -e 's|^\( *\)#define USE_DYNIP_CLI.*|\1/* USE_DYNIP_CLI left out */|' "$B/config.h"
   rm -f "$B/config.h.bak"
   printf 'const char *w32_cflags = "%s";\nconst char *w32_cc     = "i586-pc-msdosdjgpp-gcc";\n' "$CFLAGS" > "$B/build/djgpp/cflags.h"
 
@@ -95,8 +97,8 @@ build_watt32() {
   cp "$B/errgen/DJGPP.ERR" "$B/sys/djgpp.err"
   cp "$B/errgen/SYSERR.C" "$B/build/djgpp/syserr.c"
 
-  # The objects the DJGPP build of makefile.all lists (the Windows ones left out)
-  FILES="accept bind bsddbug bsdname btree chksum close connect crc dynip echo fcntl get_ai get_ip get_ni get_xbyr geteth
+  # The objects the DJGPP build of makefile.all lists (the Windows ones and dynip left out)
+  FILES="accept bind bsddbug bsdname btree chksum close connect crc echo fcntl get_ai get_ip get_ni get_xbyr geteth
     gethost gethost6 getname getnet getopt getprot getput getserv gettod idna ioctl ip4_frag ip4_in ip4_out ip6_in ip6_out
     language linkaddr listen lookup loopback misc netaddr netback neterr nettime nsapaddr oldstuff packet32 pc_cbrk pcarp
     pcbootp pcbuf pcconfig pcdbug pcdhcp pcdns pcicmp pcicmp6 pcigmp pcping pcqueue pcrarp pcrecv pcsed pcstat pctcp ports
