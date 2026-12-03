@@ -15,7 +15,8 @@
 # Environment:
 #   EXTRA_ENGINES=...     engines to add, e.g. "testbed"
 #   ENGINES_ONLY=...      only these engines, e.g. "scumm" (sub-engines by name: scumm_7_8, he)
-#   DOS_NO_NETWORK=1      leave out the local web server (Watt-32)
+#   DOS_NO_NETWORK=0      add the local web server (Watt-32). Off by default (DOS_NO_NETWORK=1): Watt-32's
+#                         license is not yet confirmed GPLv3-compatible, so builds with it are for local use only
 #   DOS_NO_TRANSLATION=1  leave out the translated user interface
 #   DOS_BACKEND=dos|sdl   the port's own VGA/VESA, keyboard, mouse and Sound Blaster code (the default), or
 #                         SDL3's DOS driver for video, input and PCM (optional, pre-alpha; needs deps/build-sdl3.sh)
@@ -119,9 +120,16 @@ else
 fi
 echo "Tracker music: $TRACKER"
 
-# The local web server over Watt-32, unless DOS_NO_NETWORK=1
-if [ -z "$DOS_NO_NETWORK" ] && [ -f "$DEPS/watt32/lib/libwatt.a" ]; then
+# The local web server over Watt-32, only with DOS_NO_NETWORK=0. Watt-32's license is not yet confirmed
+# GPLv3-compatible, so a build with it is for local use, not to be distributed.
+DOS_NO_NETWORK=${DOS_NO_NETWORK:-1}
+if [ "$DOS_NO_NETWORK" = 0 ]; then
+  [ -f "$DEPS/watt32/lib/libwatt.a" ] || {
+    echo "error: DOS_NO_NETWORK=0 needs Watt-32 built for DJGPP in $DEPS/watt32 (sh $DOS_DIR/deps/build-extra-libs.sh watt32)." >&2
+    exit 1
+  }
   NETWORK="--with-sdlnet-prefix=$DEPS/watt32"
+  echo "warning: networking is on. Watt-32's license is not yet confirmed GPLv3-compatible: do not distribute this build." >&2
 else
   NETWORK=--disable-sdlnet
 fi

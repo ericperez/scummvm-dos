@@ -64,6 +64,8 @@ case "$NAME" in
   plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
   sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl|featuressdl|drivessdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
+  # The local web server is only in a build made with DOS_NO_NETWORK=0 (build-dos-testbed-net)
+  net) DOS_BUILD=${NET_BUILD:-$SRC/build-dos-testbed-net} ;;
 esac
 WORK=${DOS_TEST_WORK:-$SRC/build-dos-tests}
 RUN=$WORK/run-$NAME

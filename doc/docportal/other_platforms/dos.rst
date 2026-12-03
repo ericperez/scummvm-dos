@@ -9,7 +9,7 @@ ScummVM for DOS can be built two ways:
 - The DOS build (the default) drives the VGA/VESA graphics card, the keyboard, the mouse, the game port and the Sound Blaster itself.
 - The SDL3 build uses the DOS drivers of the SDL3 library for graphics, input and digital sound instead. SDL3's DOS support is still at an early stage, so this build is optional.
 
-Both builds share everything else: FM and MIDI music, CD audio, 8.3 file names, saved games, the local web server, and the engines. Where the two differ, this page says so.
+Both builds share everything else: FM and MIDI music, CD audio, 8.3 file names, saved games, the local web server (in builds made with it, see `Network`_), and the engines. Where the two differ, this page says so.
 
 What you'll need
 ===================
@@ -23,7 +23,7 @@ What you'll need
 - Optional: a Sound Blaster (including Pro, 16, etc.) or compatible sound card, for digitized sound and music.
 - Optional: an MPU-401 compatible MIDI interface, for a Roland MT-32 or General MIDI sound module, for high-quality MIDI Music.
 - Optional: a CD-ROM drive with MSCDEX (or compatible driver), for CD audio.
-- Optional: a network card with a DOS packet driver, to transfer game files via the local web server.
+- Optional: a network card with a DOS packet driver, to transfer game files via the local web server (only in builds made with networking, see `Network`_).
 
 Installing ScummVM
 =====================================
@@ -126,7 +126,7 @@ Transferring game files
 
 Game files can be copied to the machine directly from the original floppy disks or CD-ROMs, if available. DOS systems generally run on FAT16 or FAT32 file systems so any machine that can copy files onto either of those can be used, including removable disks, SD cards, USB thumb drives, etc. All major operating systems such as Windows, MacOS, and Linux can copy files to FAT32-formatted drives.
 
-If the DOS machine has a network card (with a packet driver installed), ScummVM's local web server is an easy way to upload game files from another computer. See `Network`_ below, and :doc:`../use_scummvm/LAN`.
+In a build made with networking, if the DOS machine has a network card (with a packet driver installed), ScummVM's local web server is an easy way to upload game files from another computer. See `Network`_ below, and :doc:`../use_scummvm/LAN`.
 
 .. note::
 
@@ -221,7 +221,11 @@ The drive plays the music itself, through the audio cable between the drive and 
 Network
 *********
 
-ScummVM's :doc:`local web server <../use_scummvm/LAN>` works on DOS. It uses the network card's packet driver, which must be loaded before ScummVM starts. For example, for an NE2000 compatible card:
+.. note::
+
+    ScummVM for DOS is built without networking by default, and then has no LAN tab. The TCP/IP stack it uses on DOS, Watt-32, is under license terms that are not yet confirmed to be compatible with ScummVM's GPLv3 license, so a build with networking is for your own use and must not be distributed. To build one, set ``DOS_NO_NETWORK=0`` when configuring (see `Building ScummVM for DOS`_).
+
+In a build made with networking, ScummVM's :doc:`local web server <../use_scummvm/LAN>` works on DOS. It uses the network card's packet driver, which must be loaded before ScummVM starts. For example, for an NE2000 compatible card:
 
 .. code-block:: bat
 
@@ -264,7 +268,7 @@ There are some additional configuration keys for the DOS port. Set them in the :
 Known Limitations
 =================
 
-- "Cloud" functionality is not supported on ScummVM for DOS. The local web server does work though with a network card (running a DOS packet driver.)
+- "Cloud" functionality is not supported on ScummVM for DOS. The local web server works with a network card (running a DOS packet driver), in a build made with networking (see `Network`_).
 - Hpl1, Thimbleweed Park and The Watchmaker are not included because they need OpenGL. Macs2 is not included, because it needs a debugger that cannot run on DOS.
 - Cutscenes in the VP8 or VP9 video formats, used by some SLUDGE games, are skipped.
 - SDL3 build: keyboard layouts loaded with ``KEYB`` are not used; the keyboard always works as a US keyboard.
@@ -295,4 +299,10 @@ For the SDL3 build, also build SDL3 for DJGPP (``build-all.sh`` does this; it ne
     DOS_BACKEND=sdl sh backends/platform/dos/configure-dos.sh stable
     make -C build-dos-stable-sdl -j8
 
-The options of ``configure-dos.sh``, such as leaving out the network or the translations, are listed at the top of the script.
+Builds have no networking by default (see `Network`_). For your own use, ``DOS_NO_NETWORK=0`` adds the local web server, after ``deps/build-extra-libs.sh watt32`` has built the Watt-32 TCP/IP stack:
+
+.. code-block:: bash
+
+    DOS_NO_NETWORK=0 sh backends/platform/dos/configure-dos.sh stable
+
+The other options of ``configure-dos.sh``, such as leaving out the translations, are listed at the top of the script.

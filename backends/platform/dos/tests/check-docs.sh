@@ -38,6 +38,11 @@ done
 has "$DOSDIR/configure-dos.sh" "DOS_NO_OPENMPT"
 has "$DOSDIR/configure-dos.sh" "DOS_STATIC"
 
+# Networking (Watt-32) is opt-in until its license is confirmed GPLv3-compatible, and the notes say how to turn it on
+has "$DOSDIR/configure-dos.sh" 'DOS_NO_NETWORK=${DOS_NO_NETWORK:-1}'
+has "$NOTES" "DOS_NO_NETWORK=0"
+has "$SRC/doc/docportal/other_platforms/dos.rst" "DOS_NO_NETWORK=0"
+
 # The user readme is shipped, and is the template with the version filled in
 has "$DOSDIR/dos.mk" "DIST_FILES_PLATFORM"
 grep -q "backends/platform/dos/readme.txt" "$SRC/devtools/update-version.pl" || fail "devtools/update-version.pl does not list readme.txt"

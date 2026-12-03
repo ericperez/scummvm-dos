@@ -48,7 +48,7 @@ folder with a backend that needs no screen. Make it from the source folder with:
 
 `DOS_BUILD` is the build folder whose `dist/` is run (default `build-dos-stable` in the source folder; `make-dist.sh` makes `dist/`).
 The builds these tests use (`build-dos-stable` with the engines as plug-ins, as every build is made by default, and `build-dos-stable-static` with them inside the program, the control the plug-in checks measure against)
-are made from their recipes in `common.sh` (`configure_named_build`) by `sh rebuild-builds.sh stable stable-static testbed sdl-testbed`, so a fresh clone needs
+are made from their recipes in `common.sh` (`configure_named_build`) by `sh rebuild-builds.sh stable stable-static testbed sdl-testbed testbed-net`, so a fresh clone needs
 only the DJGPP cross-compiler and the cross-built libraries, found through `DJGPP_HOME` and `DEPS` (see `../dos-env.sh`).
 All the folders the tests make are `build-...` folders in the source folder, which `/build*` in `.gitignore` keeps out of git status.
 Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribution, and reads the program's own log
@@ -60,7 +60,7 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `kbd` | with `KEYB GR` loaded, keys give the German layout's characters | `SCUMMVM_DOS_KBDTEST` |
 | `cd` | MSCDEX: a CD image of three audio tracks is found, read, played (at the right place), timed, stopped; the rip-the-tracks warning only logs with it in; a silent SB16 CD input is raised and put back | `SCUMMVM_DOS_CDTEST=drive` |
 | `nocd` | no CD drive: one WARNING, no audio CD reported, and the track file plays instead | `SCUMMVM_DOS_CDTEST=nodrive` |
-| `net` | a browser on the host gets the launcher's web server through an emulated NE2000 card | `SCUMMVM_DOS_CLICKS` |
+| `net` | a browser on the host gets the launcher's web server through an emulated NE2000 card (the `testbed-net` build, or `NET_BUILD`: the only one made with `DOS_NO_NETWORK=0`, as the default builds have no network) | `SCUMMVM_DOS_CLICKS` |
 | `pageflip`, `pageflipbanked`, `pageflip16` | page flipping: the launcher draws to a hidden display page; on every frame, with the cursor moving, video memory matches the picture (640x480 in 256 colours, linear or banked; 800x600 in high colour) | `SCUMMVM_DOS_VERIFY` |
 | `plugins` | the plug-in build (`build-dos-stable`, or `PLUGIN_BUILD`) finds its PLUGINS folder, the detection plug-in and an engine plug-in for each engine, and loads the detection plug-in for the launcher | `SCUMMVM_DOS_PLUGLOG` |
 | `plugload` | every engine plug-in, and the detection plug-in, loaded and unloaded three times: found by engine id, one in memory at a time, the heap back to where it was; the program then ends with status 0 | `SCUMMVM_DOS_PLUGINTEST` |

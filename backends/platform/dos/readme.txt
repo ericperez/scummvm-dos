@@ -26,7 +26,8 @@ What you need
 - Optional: an MPU-401 MIDI interface, for a Roland MT-32 or a General MIDI
   sound module.
 - Optional: a CD-ROM drive with MSCDEX, for CD audio.
-- Optional: a network card with a packet driver, for the local web server.
+- Optional: a network card with a packet driver, for the local web server
+  (only in builds made with networking, see Network below).
 
 
 Installing and starting
@@ -139,9 +140,15 @@ machine, prefer uncompressed audio or CD audio.
 Network
 -------
 
-The local web server (Global Options, LAN) is the easy way to copy game files
-to the DOS machine from another computer's browser. Load the network card's
-packet driver first, for example:
+ScummVM for DOS is built without networking by default, and then has no LAN
+tab. The TCP/IP stack it would use, Watt-32, is under license terms not yet
+confirmed to be compatible with ScummVM's GPLv3 license, so a build with
+networking (configured with DOS_NO_NETWORK=0, see the documentation) is for
+your own use and must not be distributed.
+
+In such a build, the local web server (Global Options, LAN) is the easy way to
+copy game files to the DOS machine from another computer's browser. Load the
+network card's packet driver first, for example:
 
     NE2000 0x60 10 0x300
 
@@ -189,7 +196,8 @@ cdrom=0                  the CD drive: a number, or a letter such as D:
 Known limitations
 -----------------
 
-- No cloud saves (no HTTPS on DOS). The local web server works.
+- No cloud saves (no HTTPS on DOS). The local web server works only in builds
+  made with networking (see Network).
 - Hpl1, Thimbleweed Park and The Watchmaker need OpenGL, and Macs2 needs a
   debugger DOS cannot run: they are not included.
 - The VP8/VP9 cutscenes of some SLUDGE games are skipped.

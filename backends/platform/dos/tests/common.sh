@@ -28,19 +28,22 @@ build_dir() {
 #   stable-static     engines inside the program (DOS_STATIC=1): the plug-in checks' control
 #   testbed           Testbed only, as a plug-in: for the tests that need no game data
 #   sdl-testbed       the same on SDL3 (the sdl test's build)
+#   testbed-net       Testbed only, with the local web server (DOS_NO_NETWORK=0): the net test's build
 configure_named_build() {
   (
     . "$DOS_DIR/engines.conf"
-    unset ENGINES_ONLY DOS_STATIC DOS_BACKEND
+    unset ENGINES_ONLY DOS_STATIC DOS_BACKEND DOS_NO_NETWORK
     case "$1" in
       stable)           profile=stable; DOS_BACKEND=dos ;;
       stable-sdl)       profile=stable; DOS_BACKEND=sdl ;;
       stable-static)    profile=stable; DOS_STATIC=1; DOS_BACKEND=dos ;;
       testbed)          profile=stable; ENGINES_ONLY=testbed; DOS_BACKEND=dos ;;
       sdl-testbed)      profile=stable; ENGINES_ONLY=testbed; DOS_BACKEND=sdl ;;
+      # The only build with the local web server (DOS_NO_NETWORK=0), for the net test; not to be distributed
+      testbed-net)      profile=stable; ENGINES_ONLY=testbed; DOS_BACKEND=dos; DOS_NO_NETWORK=0 ;;
       *) echo "unknown DOS test build: $1" >&2; exit 2 ;;
     esac
-    export ENGINES_ONLY DOS_STATIC DOS_BACKEND
+    export ENGINES_ONLY DOS_STATIC DOS_BACKEND DOS_NO_NETWORK
     sh "$DOS_DIR/configure-dos.sh" "$profile" "$(build_dir "$1")"
   )
 }

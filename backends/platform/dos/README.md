@@ -42,8 +42,9 @@ engines as plug-ins, and the library prefixes. The platform defaults (`-march=i5
 machine cannot use, `dos.mk` in place of `ports.mk`) are in `configure`'s `msdosdjgpp` case, so a plain `configure
 --host=i586-pc-msdosdjgpp` gets them too. Settings of `configure-dos.sh` (see its header): `DOS_BACKEND=sdl` (the SDL3
 build, in `build-dos-stable-sdl`; needs `deps/build-sdl3.sh`), `DOS_STATIC=1` (engines inside the program),
-`ENGINES_ONLY="scumm agi sci"` or `EXTRA_ENGINES="testbed"` (with a build folder as second argument), `DOS_NO_NETWORK`,
-`DOS_NO_TRANSLATION`, `DOS_NO_OPENMPT`, `DOS_MT32EMU`.
+`ENGINES_ONLY="scumm agi sci"` or `EXTRA_ENGINES="testbed"` (with a build folder as second argument),
+`DOS_NO_NETWORK=0` (adds the local web server; off by default, see below), `DOS_NO_TRANSLATION`, `DOS_NO_OPENMPT`,
+`DOS_MT32EMU`.
 
 `make dosdist` runs `make-dist.sh`, which assembles `dist/` (the program, `CWSDPMI.EXE`, `PLUGINS`, `OPENMPT.DXE`, the
 themes, `DATA` with 8.3 names, `readme.txt` as `README.TXT`, `DOC` with ScummVM's documents as DOS text, the libraries'
@@ -162,6 +163,13 @@ last bytes of a file.
   printed over it; the last error is printed again on exit.
 
 ## Network: the local web server
+
+Builds have no network by default (`DOS_NO_NETWORK=1`, no LAN tab). Watt-32's license is not yet confirmed
+GPLv3-compatible: its own files carry a 4-clause BSD notice with an advertising clause, and the WATTCP core still has its
+original "may not sell or distribute modified versions" terms, though their authors agreed to MIT in 2023
+(https://github.com/gvanem/Watt-32/issues/70). So a build with networking (`DOS_NO_NETWORK=0`) is for local use and
+testing, not for distribution; the plan is to move to a GPLv3-compatible TCP/IP stack. The DynDNS client (`dynip.c`,
+Artistic License) is left out of the Watt-32 build. The `net` test uses its own build, `testbed-net`.
 
 Watt-32 (`deps/build-extra-libs.sh`) gives TCP/IP over a packet driver. `backends/platform/dos/sdl-net/SDL_net.h` and
 `dos-net.cpp` are the part of SDL_net the server uses, over Watt-32 sockets (no SDL needed); `configure` takes
