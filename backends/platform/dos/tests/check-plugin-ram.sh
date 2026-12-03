@@ -25,7 +25,7 @@ for b in "$STABLE_PLUGINS" "$STABLE_STATIC"; do
 done
 
 PATH="$DJGPP_HOME/bin:$PATH" DJGPP="$DJGPP_HOME/i586-pc-msdosdjgpp/etc/djgpp.env" \
-  "$DJGPP_HOME/bin/i586-pc-msdosdjgpp-g++" -O2 -march=i486 -x c++ "$TESTS_DIR/dos-programs/dosrun.c" -o "$WORK/DOSRUN.EXE" \
+  "$DJGPP_HOME/bin/i586-pc-msdosdjgpp-g++" -O2 -march=i586 -mtune=pentium -x c++ "$TESTS_DIR/dos-programs/dosrun.c" -o "$WORK/DOSRUN.EXE" \
   || fail "cannot build DOSRUN.EXE"
 
 # held <build folder>: the MB the program holds at its launcher, or a failure

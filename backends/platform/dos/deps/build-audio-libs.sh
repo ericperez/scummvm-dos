@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-compile the audio decoding libraries that ScummVM can use but the DOS
-# builds did not have, for 32-bit MS-DOS with DJGPP, targeting the 486.
+# builds did not have, for 32-bit MS-DOS with DJGPP, targeting the Pentium.
 #
 #   liba52      0.7.4   https://ftp.osuosl.org/pub/blfs/conglomeration/a52dec/a52dec-0.7.4.tar.gz
 #                       (AC-3 audio: the Zork games on DVD, via the ZVision engine)
@@ -27,7 +27,7 @@ HOST=i586-pc-msdosdjgpp
 CC=$HOST-gcc
 AR=$HOST-ar
 RANLIB=$HOST-ranlib
-CFLAGS="-O2 -march=i486 -mtune=i486 -fomit-frame-pointer"
+CFLAGS="-O2 -march=i586 -mtune=pentium -fomit-frame-pointer"
 P=$L/prefix
 JOBS=${JOBS:-8}
 

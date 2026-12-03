@@ -2,7 +2,7 @@
  * port for a connection and answers it with a line of text. For trying the network
  * (a packet driver loaded, WATTCP.CFG set) without ScummVM.
  *
- * Build: i586-pc-msdosdjgpp-gcc -O2 -march=i486 -I prefix/watt32/include deps/tests/nettest.c \
+ * Build: i586-pc-msdosdjgpp-gcc -O2 -march=i586 -I prefix/watt32/include deps/tests/nettest.c \
  *          -o NETTEST.EXE -L prefix/watt32/lib -lwatt
  * Run:   NETTEST.EXE [port [quarter-seconds to wait for a connection]]
  */

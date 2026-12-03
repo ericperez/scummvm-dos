@@ -62,7 +62,7 @@ cd "$WORK"
 
 # The registration object (not a plug-in: it does not end in .dxe)
 EH_OBJECT=$SHORT/eh.o
-i586-pc-msdosdjgpp-g++ -O2 -march=i486 -fno-rtti -c "$EH_SOURCE" -o "$EH_OBJECT"
+i586-pc-msdosdjgpp-g++ -O2 -march=i586 -mtune=pentium -fno-rtti -c "$EH_SOURCE" -o "$EH_OBJECT"
 
 # shellcheck disable=SC2086
 dxe3gen -o "$OUT" -U -E "$EXPORT" $ABS_OBJS "$EH_OBJECT" $OPTIONS

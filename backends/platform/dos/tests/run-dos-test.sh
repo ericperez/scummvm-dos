@@ -136,7 +136,7 @@ build_dos_program() {
   DJ=$DJGPP_HOME
   LIBDEPS=$DEPS
   PATH="$DJ/bin:$PATH" DJGPP="$DJ/i586-pc-msdosdjgpp/etc/djgpp.env" \
-    "$DJ/bin/i586-pc-msdosdjgpp-g++" -O2 -march=i486 -x c++ -I"$LIBDEPS/include" "$SRC_FILE" \
+    "$DJ/bin/i586-pc-msdosdjgpp-g++" -O2 -march=i586 -mtune=pentium -x c++ -I"$LIBDEPS/include" "$SRC_FILE" \
     -o "$RUN/$OUT_FILE" -L"$LIBDEPS/lib" "$@" > "$WORK/compile-$NAME.log" 2>&1 \
     || { tail -20 "$WORK/compile-$NAME.log"; fail "cannot compile $(basename "$SRC_FILE") for DOS"; }
 }

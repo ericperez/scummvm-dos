@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cross-compile two more libraries for 32-bit MS-DOS with DJGPP, targeting the 486:
+# Cross-compile two more libraries for 32-bit MS-DOS with DJGPP, targeting the Pentium:
 #
 #   FriBidi     1.0.16  https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz
 #                       (right-to-left text: the Arabic, Hebrew and Persian user interface)
@@ -28,7 +28,7 @@ HOST=i586-pc-msdosdjgpp
 CC=$HOST-gcc
 AR=$HOST-ar
 RANLIB=$HOST-ranlib
-CFLAGS="-O2 -march=i486 -mtune=i486 -fomit-frame-pointer"
+CFLAGS="-O2 -march=i586 -mtune=pentium -fomit-frame-pointer"
 P=$L/prefix
 
 mkdir -p "$P/include" "$P/lib"

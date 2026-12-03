@@ -16,7 +16,7 @@ mkdir -p "$W"
 cd "$W" || exit 1
 
 CXX=i586-pc-msdosdjgpp-g++
-FLAGS="-O2 -std=gnu++17 -march=i486 -I$SRCDIR"
+FLAGS="-O2 -std=gnu++17 -march=i586 -mtune=pentium -I$SRCDIR"
 
 # The module, linked by the script the plug-in build uses (dxe-link.sh): unresolved symbols allowed, the host
 # supplies them; only the PLUGIN_ names exported; the unwind tables registered by the object the script adds
@@ -28,12 +28,12 @@ echo "MOD.DXE: $(ls -l MOD.DXE | awk '{print $5}') bytes, $(dxe3gen --show-unres
 dxe3res -o syms.c MOD.DXE || exit 1
 echo "export table: $(grep -c 'DXE_EXPORT' syms.c) symbols"
 $CXX $FLAGS -c "$SRCDIR/host.cpp" -o host.o || exit 1
-i586-pc-msdosdjgpp-gcc -O2 -march=i486 -c syms.c -o syms.o || exit 1
+i586-pc-msdosdjgpp-gcc -O2 -march=i586 -mtune=pentium -c syms.c -o syms.o || exit 1
 $CXX -o HOST.EXE host.o syms.o > link.log 2>&1 || { tail -20 link.log; echo "LINK FAILED"; exit 1; }
 echo "HOST.EXE: $(ls -l HOST.EXE | awk '{print $5}') bytes"
 
 # DOSRUN.EXE sends the error output (what a DJGPP program says when it dies) to the same file as the normal output
-$CXX -O2 -march=i486 -x c++ "$TESTS_DIR/dos-programs/dosrun.c" -o DOSRUN.EXE || exit 1
+$CXX -O2 -march=i586 -mtune=pentium -x c++ "$TESTS_DIR/dos-programs/dosrun.c" -o DOSRUN.EXE || exit 1
 
 printf '[cpu]\ncore=normal\ncputype=pentium_mmx\ncycles=fixed 100000\n[dosbox]\nmemsize=64\n' > dxe.conf
 rm -f OUT.TXT

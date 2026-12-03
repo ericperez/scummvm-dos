@@ -1,5 +1,5 @@
 /* Link and smoke test for the audio libraries built by build-audio-libs.sh.
- * Build:  i586-pc-msdosdjgpp-gcc -O2 -march=i486 -I prefix/include deps/tests/audiotest.c \
+ * Build:  i586-pc-msdosdjgpp-gcc -O2 -march=i586 -I prefix/include deps/tests/audiotest.c \
  *           -o AUDTEST.EXE -L prefix/lib -lmpcdec -lfaad -la52 -lm
  * Run it under DOS (DOSBox-X); it prints one line per library and "RESULT: OK".
  */

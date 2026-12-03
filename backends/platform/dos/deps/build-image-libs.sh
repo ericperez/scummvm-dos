@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-compile the image, font and video libraries that the "waiting" engines of
-# the DOS default build need, for 32-bit MS-DOS with DJGPP, targeting the 486.
+# the DOS default build need, for 32-bit MS-DOS with DJGPP, targeting the Pentium.
 #
 #   zlib         1.3.1   https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
 #   libpng       1.6.43  https://download.sourceforge.net/libpng/libpng-1.6.43.tar.xz
@@ -13,7 +13,7 @@
 # Same layout as build-libs.sh: sources in $L/src, objects in $L/build, installed in $L/prefix.
 #
 # zlib and giflib are compiled by hand, the others with their own configure, out of tree. SSE and
-# MMX code is off so nothing can trip a 486 (libmpeg2 picks its MMX code at run time).
+# MMX code is off so nothing can trip a Pentium without MMX (libmpeg2 picks its MMX code at run time).
 #
 # Usage: build-image-libs.sh [zlib] [png] [jpeg] [gif] [freetype] [mpeg2] [theora]   (default: all)
 set -e
@@ -29,7 +29,7 @@ HOST=i586-pc-msdosdjgpp
 CC=$HOST-gcc
 AR=$HOST-ar
 RANLIB=$HOST-ranlib
-CFLAGS="-O2 -march=i486 -mtune=i486 -fomit-frame-pointer"
+CFLAGS="-O2 -march=i586 -mtune=pentium -fomit-frame-pointer"
 P=$L/prefix
 JOBS=${JOBS:-8}
 

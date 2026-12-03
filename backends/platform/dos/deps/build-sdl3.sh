@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cross-compile SDL3 (with its DOS driver) for 32-bit MS-DOS with DJGPP, targeting the 486, as a static
+# Cross-compile SDL3 (with its DOS driver) for 32-bit MS-DOS with DJGPP, targeting the Pentium, as a static
 # library. The optional SDL3 backend of the port needs it (DOS_BACKEND=sdl; the default is the port's own backend).
 #
 #   sources   $L/src/SDL3    (fetch-sources.sh)
@@ -24,7 +24,7 @@ if command -v ninja > /dev/null 2>&1; then GENERATOR=Ninja; else GENERATOR="Unix
 rm -rf "$L/build/SDL3"
 cmake -S "$L/src/SDL3" -B "$L/build/SDL3" -G "$GENERATOR" \
   -DCMAKE_TOOLCHAIN_FILE="$L/src/SDL3/build-scripts/i586-pc-msdosdjgpp.cmake" \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-march=i486 -mtune=i486" \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-march=i586 -mtune=pentium" \
   -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
   -DCMAKE_INSTALL_PREFIX="$L/prefix"
 cmake --build "$L/build/SDL3"

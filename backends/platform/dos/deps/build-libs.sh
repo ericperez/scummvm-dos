@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cross-compile libmad, libogg, Tremor (libvorbisidec) and libFLAC (decoder only)
-# for 32-bit MS-DOS with DJGPP, targeting the 486, by hand (no configure scripts).
+# for 32-bit MS-DOS with DJGPP, targeting the Pentium, by hand (no configure scripts).
 #
 #   sources   $L/src/<lib>    (extracted tarballs, never modified, never built in)
 #   objects   $L/build/<lib>
@@ -19,7 +19,7 @@ L=${DEPS_ROOT:-$SRC/build-dos-deps}
 CC=i586-pc-msdosdjgpp-gcc
 AR=i586-pc-msdosdjgpp-ar
 RANLIB=i586-pc-msdosdjgpp-ranlib
-CFLAGS="-O2 -march=i486 -mtune=i486 -fomit-frame-pointer"
+CFLAGS="-O2 -march=i586 -mtune=pentium -fomit-frame-pointer"
 P=$L/prefix
 
 mkdir -p "$P/include" "$P/lib"

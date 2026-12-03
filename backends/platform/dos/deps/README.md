@@ -1,6 +1,6 @@
 # Libraries for the MS-DOS (DJGPP) port of ScummVM
 
-Everything here is built with `i586-pc-msdosdjgpp-gcc` for a 486 (`-march=i486`), as static libraries, into `build-dos-deps/prefix` in the source folder. `dos-env.sh` makes that the default `DEPS`, and `configure-dos.sh` points ScummVM at it (`--with-<lib>-prefix=$DEPS`).
+Everything here is built with `i586-pc-msdosdjgpp-gcc` for a Pentium (`-march=i586 -mtune=pentium`), as static libraries, into `build-dos-deps/prefix` in the source folder. `dos-env.sh` makes that the default `DEPS`, and `configure-dos.sh` points ScummVM at it (`--with-<lib>-prefix=$DEPS`).
 
 | Library | Version | Used by | Built by |
 |---|---|---|---|
@@ -66,7 +66,7 @@ CWSDPMI's terms (`cwsdpmi.doc`, copied to `LICENSES/cwsdpmi/`) allow the binary 
 ## Things that needed handling for DJGPP
 
 - libogg's DJGPP header section lacks `ogg_uint16_t` (libtheora needs it); `build-libs.sh` patches the installed copy.
-- libmpeg2: only the decoder is built. Its colour-conversion helper wants 32-byte alignment, which DJGPP's object format cannot give, and ScummVM does its own conversion. libmpeg2 picks its MMX code at run time by asking the processor, so a 486 never runs it.
+- libmpeg2: only the decoder is built. Its color-conversion helper wants 32-byte alignment, which DJGPP's object format cannot give, and ScummVM does its own conversion. libmpeg2 picks its MMX code at run time by asking the processor, so a Pentium without MMX never runs it.
 - FreeType's own `freetype-config` asks the host's `pkg-config` and so finds the Mac's FreeType; `build-image-libs.sh` installs a replacement that knows only this prefix. For the same reason the ScummVM `reconfigure.sh` scripts point `PKG_CONFIG_LIBDIR` at `prefix/lib/pkgconfig`.
 - libpng's and libjpeg's generated configuration headers (`pnglibconf.h`, `jconfig.h`) are not installed by their makefiles' usual targets; the script installs them.
 - libpng's SSE code and libtheora's MMX assembly are switched off.
