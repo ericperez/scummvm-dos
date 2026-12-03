@@ -1621,15 +1621,11 @@ void OptionsDialog::addGraphicControls(GuiObject *boss, const Common::String &pr
 	if (g_gui.useLowResGUI())
 		context = "lowres";
 
-	// The GFX mode popup
-	bool offerGfxModes = true;
-#ifdef USE_DOS_DRIVER
-	// The DOS builds have one graphics mode (or none listed): nothing to choose
+	// The GFX mode popup, when the backend has more than one mode to choose from
 	int gfxModeCount = 0;
-	for (const OSystem::GraphicsMode *m = gm; m->name; m++)
+	for (const OSystem::GraphicsMode *mode = gm; mode->name; mode++)
 		gfxModeCount++;
-	offerGfxModes = gfxModeCount > 1;
-#endif
+	const bool offerGfxModes = gfxModeCount > 1;
 	if (offerGfxModes) {
 		_gfxPopUpDesc = new StaticTextWidget(boss, prefix + "grModePopupDesc", _("Graphics mode:"));
 		if (ConfMan.isKeyTemporary("gfx_mode"))
@@ -1707,11 +1703,9 @@ void OptionsDialog::addGraphicControls(GuiObject *boss, const Common::String &pr
 		}
 	}
 
-	bool offerShaders = true;
-#ifdef USE_DOS_DRIVER
-	// No shaders on DOS
-	offerShaders = g_system->hasFeature(OSystem::kFeatureShaders);
-#endif
+	// Whether shaders work depends on the graphics mode: without another mode to switch to, the controls are only
+	// offered when the one mode there is has them
+	const bool offerShaders = offerGfxModes || g_system->hasFeature(OSystem::kFeatureShaders);
 	if (offerShaders) {
 		if (!g_gui.useLowResGUI())
 			_shaderButton = new ButtonWidget(boss, prefix + "grShaderButton", _("Shader:"), _("Specifies path to the shader used for scaling the game screen"), kChooseShaderCmd);
