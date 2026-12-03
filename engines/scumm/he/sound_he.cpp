@@ -1553,9 +1553,7 @@ void SoundHE::playVoiceFile(char *filename) {
 	// Originally this served the purpose of fetching voice lines from separate files
 	// instead of using a single .HE2 bundle.
 	//
-	// Again, we should never end up in here, but IF WE DO we issue a message box,
-	// once: the game is running, so it is an in-game dialog (GUIErrorMessage() would
-	// switch the screen to 320x200 under the game).
+	// Again, we should never end up in here, but IF WE DO we issue a message box.
 	if (!_voiceFileReported) {
 		_voiceFileReported = true;
 		GUI::MessageDialogWithURL dialog(_(

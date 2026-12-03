@@ -39,7 +39,6 @@ configure_named_build() {
       stable-static)    profile=stable; DOS_STATIC=1; DOS_BACKEND=dos ;;
       testbed)          profile=stable; ENGINES_ONLY=testbed; DOS_BACKEND=dos ;;
       sdl-testbed)      profile=stable; ENGINES_ONLY=testbed; DOS_BACKEND=sdl ;;
-      # The only build with the local web server (DOS_NO_NETWORK=0), for the net test; not to be distributed
       testbed-net)      profile=stable; ENGINES_ONLY=testbed; DOS_BACKEND=dos; DOS_NO_NETWORK=0 ;;
       *) echo "unknown DOS test build: $1" >&2; exit 2 ;;
     esac

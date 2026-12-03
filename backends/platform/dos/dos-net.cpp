@@ -123,7 +123,7 @@ int SDLNet_Init(void) {
 			debug(1, "DOS: packet driver found at interrupt 0x%02X", vector);
 		}
 	}
-	// Without a packet driver there is no network, which is not an error: dosNetworkAvailable() says so
+	// No packet driver is not an error: dosNetworkAvailable() reports it
 	return 0;
 }
 

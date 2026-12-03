@@ -15,8 +15,7 @@
 # Environment:
 #   EXTRA_ENGINES=...     engines to add, e.g. "testbed"
 #   ENGINES_ONLY=...      only these engines, e.g. "scumm" (sub-engines by name: scumm_7_8, he)
-#   DOS_NO_NETWORK=0      add the local web server (Watt-32). Off by default (DOS_NO_NETWORK=1): Watt-32's
-#                         license is not yet confirmed GPLv3-compatible, so builds with it are for local use only
+#   DOS_NO_NETWORK=0      add the local web server (Watt-32; not for distribution, see README.md)
 #   DOS_NO_TRANSLATION=1  leave out the translated user interface
 #   DOS_BACKEND=dos|sdl   the port's own VGA/VESA, keyboard, mouse and Sound Blaster code (the default), or
 #                         SDL3's DOS driver for video, input and PCM (optional, pre-alpha; needs deps/build-sdl3.sh)
@@ -120,8 +119,7 @@ else
 fi
 echo "Tracker music: $TRACKER"
 
-# The local web server over Watt-32, only with DOS_NO_NETWORK=0. Watt-32's license is not yet confirmed
-# GPLv3-compatible, so a build with it is for local use, not to be distributed.
+# The local web server (Watt-32), only with DOS_NO_NETWORK=0: not for distribution
 DOS_NO_NETWORK=${DOS_NO_NETWORK:-1}
 if [ "$DOS_NO_NETWORK" = 0 ]; then
   [ -f "$DEPS/watt32/lib/libwatt.a" ] || {

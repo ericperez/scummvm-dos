@@ -71,9 +71,9 @@ build_watt32() {
   rm -rf "$B"; mkdir -p "$B/build/djgpp"
 
   # Built in a copy, leaving the sources as they came, without the "fast" packet receiver (a NASM
-  # stub, only an optimisation), without gzip (Watt-32's private zlib would replace the real one's
-  # inflate functions and corrupt everything decompressed: the themes would not load), and without the
-  # DynDNS client (dynip.c), which nothing uses and whose code is under the Artistic License.
+  # stub, only an optimisation) and without gzip: Watt-32's private zlib would replace the real one's
+  # inflate functions and corrupt everything decompressed (the themes would not load).
+  # Nor the unused DynDNS client (dynip.c, Artistic License).
   cp "$SRC"/src/*.c "$SRC"/src/*.h "$SRC"/src/*.S "$SRC"/src/*.inc "$B/"
   cp -R "$SRC/src/iconv" "$B/iconv"
   sed -i.bak -e 's|^\( *\)#define USE_FAST_PKT.*|\1/* USE_FAST_PKT left out */|' \

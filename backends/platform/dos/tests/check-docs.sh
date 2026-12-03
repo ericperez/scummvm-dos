@@ -38,11 +38,11 @@ done
 has "$DOSDIR/configure-dos.sh" "DOS_NO_OPENMPT"
 has "$DOSDIR/configure-dos.sh" "DOS_STATIC"
 
-# Networking (Watt-32) is opt-in until its license is confirmed GPLv3-compatible, and the notes say how to turn it on
+# Networking is opt-in, and the notes say how to turn it on
 has "$DOSDIR/configure-dos.sh" 'DOS_NO_NETWORK=${DOS_NO_NETWORK:-1}'
 has "$NOTES" "DOS_NO_NETWORK=0"
 has "$SRC/doc/docportal/other_platforms/dos.rst" "DOS_NO_NETWORK=0"
-# Watt-32's terms are shipped only with it, and say they are not settled; CWSDPMI's source is named in the readme
+# Watt-32's terms ship only with it; the readme names CWSDPMI's source
 has "$DOSDIR/deps/collect-licenses.sh" "issues/70"
 has "$DOSDIR/make-dist.sh" "Watt_32_master"
 has "$USER_README" "sandmann.dotster.com/cwsdpmi"

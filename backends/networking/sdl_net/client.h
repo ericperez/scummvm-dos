@@ -44,7 +44,6 @@ enum ClientState {
 
 class Client;
 
-// Each of the 10 possible clients gets a buffer this big (a port with little memory may define a smaller one)
 #ifndef CLIENT_BUFFER_SIZE
 #define CLIENT_BUFFER_SIZE 1 * 1024 * 1024
 #endif

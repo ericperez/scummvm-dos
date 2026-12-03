@@ -1621,7 +1621,7 @@ void OptionsDialog::addGraphicControls(GuiObject *boss, const Common::String &pr
 	if (g_gui.useLowResGUI())
 		context = "lowres";
 
-	// The GFX mode popup, when the backend has more than one mode to choose from
+	// The GFX mode popup
 	int gfxModeCount = 0;
 	for (const OSystem::GraphicsMode *mode = gm; mode->name; mode++)
 		gfxModeCount++;
@@ -1703,8 +1703,7 @@ void OptionsDialog::addGraphicControls(GuiObject *boss, const Common::String &pr
 		}
 	}
 
-	// Whether shaders work depends on the graphics mode: without another mode to switch to, the controls are only
-	// offered when the one mode there is has them
+	// With no other mode to switch to, only offer shaders if this mode has them
 	const bool offerShaders = offerGfxModes || g_system->hasFeature(OSystem::kFeatureShaders);
 	if (offerShaders) {
 		if (!g_gui.useLowResGUI())

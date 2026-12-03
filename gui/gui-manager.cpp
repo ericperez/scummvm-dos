@@ -85,7 +85,7 @@ GuiManager::GuiManager() : CommandSender(nullptr), _redrawStatus(kRedrawDisabled
 	initIconsSet();
 	_iconsSetChanged = false;
 
-	// A backend whose file names are short may have registered the theme's file name of its own
+	// The backend may have registered a default of its own
 	if (!ConfMan.hasDefault("gui_theme"))
 		ConfMan.registerDefault("gui_theme", "scummremastered");
 	Common::String themefile(ConfMan.get("gui_theme"));

@@ -25,8 +25,8 @@
 #include "common/events.h"
 
 /**
- * SDL's DOS sound thread is cooperative and makes one device buffer (~23 ms) per turn, so a slow
- * event loop starves the card: give it several turns per poll (cheap once the ring is full).
+ * Event source for SDL's DOS driver: gives SDL's cooperative sound thread a few
+ * turns each time the wrapped source is polled.
  */
 class DOSAudioPumpEventSource : public Common::EventSource {
 public:
@@ -36,7 +36,7 @@ public:
 	bool allowMapping() const override;
 
 private:
-	// SDL's ring holds four device buffers; one more turn comes with the poll's own pump
+	// Plus the poll's own turn: SDL's ring holds four buffers
 	enum {
 		kAudioTurns = 3
 	};

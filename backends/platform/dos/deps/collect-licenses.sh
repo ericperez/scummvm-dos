@@ -36,7 +36,7 @@ grep -v '^[[:space:]]*#' "$DEPS_DIR/sources.conf" | grep . | while read -r name 
   printf '%-26s %-20s %s\n' "$name" "$licence" "$url" >> "$INDEX"
 done
 
-# notice_block <file> <text>: the comment block of <file> that holds <text> (a copyright notice), as it stands
+# notice_block <file> <text>: the comment block of <file> that holds <text>
 notice_block() {
   awk -v text="$2" '{ lines[NR] = $0 } !found && index($0, text) { found = NR }
     END {
@@ -47,9 +47,8 @@ notice_block() {
     }' "$1"
 }
 
-# Watt-32 has no license file of its own: its terms are in the files. Ship the WATTCP terms (copyrigh.h, for the files
-# that include it) and the other notices of the files linked into the program, and say what is not settled. make-dist.sh
-# leaves all of it out of a build without the local web server (DOS_NO_NETWORK=1, the default).
+# Watt-32 has no license file: ship copyrigh.h and the notices of the linked files (make-dist.sh drops them without
+# networking)
 if grep -q '^Watt-32-master ' "$DEPS_DIR/sources.conf"; then
   WATT_SRC=$L/src/Watt-32-master/src
   WATT_OUT=$OUT/Watt_32_master

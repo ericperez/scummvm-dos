@@ -29,12 +29,14 @@
 #include "backends/saves/default/default-saves.h"
 
 /**
- * Savegame names the disk can hold, whatever the name asked for (see dosSaveAliases()).
- * It makes no DOS calls, so it is unit tested on the host.
+ * Provides a savefile manager implementation for DOS, which keeps saves whose
+ * names do not fit 8.3 under names that do (see dosSaveAliases()).
  */
 class DOSSaveFileManager : public DefaultSaveFileManager {
 public:
-	/** @param longNames says whether the system can hold long file names (a long file name driver is loaded) */
+	/**
+	 * @param longNames returns whether a long file name driver is loaded
+	 */
 	explicit DOSSaveFileManager(bool (*longNames)());
 
 	Common::StringArray listSavefiles(const Common::String &pattern) override;
@@ -49,28 +51,10 @@ private:
 
 	static bool contains(const Common::Array<Common::String> &list, const Common::String &name);
 
-	/**
-	 * The name of the file that holds the save called `name`, or `name` if there is none yet.
-	 *
-	 * Without a long file name driver DOS cuts a long name to 8.3 when it is asked for, and so can find another
-	 * save's file under it: the long name is asked for only with a driver, and an alias only if it is this save's
-	 * (ownsAlias()).
-	 */
+	/** The file that holds the save `name`: the name itself, or an alias that is this save's. */
 	Common::String existingName(const Common::String &name);
 
-	/**
-	 * Whether an alias of a save's name (dosSaveAliases()) can only be that save's. It is not when another
-	 * configured target's save of the same kind has the same alias ("monkey2-vga.000" and "monkey2-ega.000" are
-	 * both cut to "monkey2-.000"; the port's own hashed names of two targets can be the same too, if seldom), nor,
-	 * for a name cut by Windows or by DJGPP, when the extension had to be cut ("x.s100" cut to "x.s10" is the name
-	 * of save 10) or the cut drops text the save has after its target ("testbed-first.000" and "testbed-other.000"
-	 * are both cut to "testbed-.000").
-	 *
-	 * @param name     the save's long name, such as "monkey2-vga.000"
-	 * @param aliases  its aliases, from dosSaveAliases()
-	 * @param index    the alias asked about
-	 * @return whether the file of that name can be taken for this save
-	 */
+	/** Whether aliases[index] of `name` can only be this save's, not another target's or save's. */
 	static bool ownsAlias(const Common::String &name, const Common::Array<Common::String> &aliases, uint index);
 };
 

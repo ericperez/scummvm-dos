@@ -53,8 +53,7 @@
 #define nearbyint rint
 #define nearbyintf rintf
 
-// The local web server's buffer for each of its 10 clients (backends/networking/sdl_net/client.h): memory a game
-// could use, and the TCP/IP stack never has this much to give at once
+// Smaller buffers for the local web server's clients (sdl_net/client.h)
 #define CLIENT_BUFFER_SIZE 128 * 1024
 
 // DJGPP's C library has no wide-character string functions such as wcslen()
