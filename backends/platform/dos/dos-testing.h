@@ -40,7 +40,6 @@ struct DOSTestingAids {
 	const char *modeMax;    ///< SCUMMVM_DOS_MODE_MAX
 	const char *palTest;    ///< SCUMMVM_DOS_PALTEST
 	const char *pluginTest; ///< SCUMMVM_DOS_PLUGINTEST
-	const char *plugLog;    ///< SCUMMVM_DOS_PLUGLOG
 	const char *quitAt;     ///< SCUMMVM_DOS_QUITAT
 	const char *rtl;        ///< SCUMMVM_DOS_RTL
 	const char *shots;      ///< SCUMMVM_DOS_SHOTS

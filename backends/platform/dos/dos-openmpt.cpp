@@ -34,6 +34,7 @@
 #include <time.h>
 
 #include "backends/platform/dos/dos-testing.h"
+#include "common/debug.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
@@ -47,17 +48,12 @@ int g_openModules = 0;
 bool g_loadFailed = false;
 unsigned g_heapBeforeLoad = 0;
 
-bool logging() {
-	return dosTestingAids().plugLog != nullptr;
-}
-
 void unload() {
 	const unsigned heapLoaded = dosHeapInUse();
 	dlclose(g_handle);
 	g_handle = nullptr;
 	g_api = nullptr;
-	if (logging())
-		warning("DOSOPENMPT: unloaded %s, %d KB of memory given back", kDosOpenMPTFile, (int)((int)heapLoaded - (int)dosHeapInUse()) / 1024);
+	debug(2, "DOSOPENMPT: unloaded %s, %d KB of memory given back", kDosOpenMPTFile, (int)((int)heapLoaded - (int)dosHeapInUse()) / 1024);
 }
 
 bool load() {
@@ -94,9 +90,8 @@ bool load() {
 	}
 	g_api = api;
 
-	if (logging())
-		warning("DOSOPENMPT: loaded %s in %u ms, %u KB of memory", kDosOpenMPTFile,
-		        (unsigned)((uclock() - begin) * 1000 / UCLOCKS_PER_SEC), (dosHeapInUse() - g_heapBeforeLoad) / 1024);
+	debug(2, "DOSOPENMPT: loaded %s in %u ms, %u KB of memory", kDosOpenMPTFile,
+	      (unsigned)((uclock() - begin) * 1000 / UCLOCKS_PER_SEC), (dosHeapInUse() - g_heapBeforeLoad) / 1024);
 	return true;
 }
 

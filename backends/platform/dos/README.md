@@ -192,9 +192,9 @@ back). SDL's drivers need `__djgpp_nearptr_enable()`, which turns off the DPMI h
 
 Unit tests in `test/backends/dos/` (part of `make test`) and runtime tests that run the program in DOSBox-X: see
 `tests/README.md`. The testing aids are environment variables read by the backend: `SCUMMVM_DOS_SHOTS`,
-`SCUMMVM_DOS_RTL`, `SCUMMVM_DOS_QUITAT`, `SCUMMVM_DOS_CLICKS`, `SCUMMVM_DOS_TESTEXIT`, `SCUMMVM_DOS_PLUGLOG`,
-`SCUMMVM_DOS_PLUGINTEST`, `SCUMMVM_DOS_VERIFY`, `SCUMMVM_DOS_KBDTEST`, `SCUMMVM_DOS_CDTEST`, `SCUMMVM_DOS_JOYTEST` and the
-others named there.
+`SCUMMVM_DOS_RTL`, `SCUMMVM_DOS_QUITAT`, `SCUMMVM_DOS_CLICKS`, `SCUMMVM_DOS_TESTEXIT`, `SCUMMVM_DOS_PLUGINTEST`,
+`SCUMMVM_DOS_VERIFY`, `SCUMMVM_DOS_KBDTEST`, `SCUMMVM_DOS_CDTEST`, `SCUMMVM_DOS_JOYTEST` and the others named there.
+`-d2` logs each plug-in's load time and memory.
 
 ## What is left
 

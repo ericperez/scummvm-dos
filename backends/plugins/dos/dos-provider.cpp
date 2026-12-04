@@ -35,6 +35,7 @@
 #include "backends/plugins/dynamic-plugin.h"
 #include "backends/platform/dos/dos-testing.h"
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/fs.h"
 #include "common/textconsole.h"
 
@@ -42,15 +43,6 @@
 #include <string.h>
 
 namespace {
-
-// SCUMMVM_DOS_PLUGLOG=1: say in the log what each plug-in takes to load, and what it gives back
-int g_logState = -1;
-
-bool pluginLogging() {
-	if (g_logState < 0)
-		g_logState = dosTestingAids().plugLog ? 1 : 0;
-	return g_logState == 1;
-}
 
 unsigned millisSince(uclock_t begin) {
 	return (unsigned)((uclock() - begin) * 1000 / UCLOCKS_PER_SEC);
@@ -92,17 +84,13 @@ public:
 			return false;
 		}
 
-		if (pluginLogging())
-			warning("DOSPLUGIN: dlopen of %s done, asking it for its plug-in object", _filename.baseName().c_str());
-
 		if (!DynamicPlugin::loadPlugin()) {
 			unloadPlugin();
 			return false;
 		}
 
-		if (pluginLogging())
-			warning("DOSPLUGIN: loaded %s in %u ms, %u KB of memory", _filename.baseName().c_str(), millisSince(begin),
-			        (dosHeapInUse() - heapBefore) / 1024);
+		debug(2, "DOSPLUGIN: loaded %s in %u ms, %u KB of memory", _filename.baseName().c_str(), millisSince(begin),
+		      (dosHeapInUse() - heapBefore) / 1024);
 		return true;
 	}
 
@@ -116,9 +104,8 @@ public:
 				warning("Failed unloading plugin '%s' (%s)", _filename.toString(Common::Path::kNativeSeparator).c_str(), dlerror());
 			_dlHandle = nullptr;
 
-			if (pluginLogging())
-				warning("DOSPLUGIN: unloaded %s in %u ms, %d KB of memory given back", _filename.baseName().c_str(),
-				        millisSince(begin), (int)((int)heapLoaded - (int)dosHeapInUse()) / 1024);
+			debug(2, "DOSPLUGIN: unloaded %s in %u ms, %d KB of memory given back", _filename.baseName().c_str(),
+			      millisSince(begin), (int)((int)heapLoaded - (int)dosHeapInUse()) / 1024);
 		}
 
 		// An engine with tracker music leaves with its plug-in
@@ -129,8 +116,7 @@ public:
 } // End of anonymous namespace
 
 Plugin *DOSPluginProvider::createPlugin(const Common::FSNode &node) const {
-	if (pluginLogging())
-		warning("DOSPLUGIN: found %s", node.getName().c_str());
+	debug(2, "DOSPLUGIN: found %s", node.getName().c_str());
 	return new DOSPlugin(node.getPath());
 }
 

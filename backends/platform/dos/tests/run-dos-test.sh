@@ -241,8 +241,8 @@ case "$NAME" in
     write_conf "$CONF" 64
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_TESTEXIT=1" -c "set SCUMMVM_DOS_PLUGLOG=1" \
-      -c "DOSRUN.EXE SCUMMVM.EXE > OUT.TXT" -c "exit"
+      -c "set SCUMMVM_DOS_TESTEXIT=1" \
+      -c "DOSRUN.EXE SCUMMVM.EXE -d2 > OUT.TXT" -c "exit"
     exited_cleanly
     LOG=$(program_log)
     for f in DETECTIO.DXE SCUMM.DXE AGI.DXE SCI.DXE MOHAWK.DXE GROOVIE.DXE; do
@@ -258,7 +258,7 @@ case "$NAME" in
     write_conf "$CONF" 64
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_TESTEXIT=1" -c "set SCUMMVM_DOS_PLUGLOG=1" \
+      -c "set SCUMMVM_DOS_TESTEXIT=1" \
       -c "set SCUMMVM_DOS_PLUGINTEST=scumm,agi,sci,mohawk,groovie" \
       -c "DOSRUN.EXE SCUMMVM.EXE > OUT.TXT" -c "exit"
     exited_cleanly
@@ -291,7 +291,7 @@ case "$NAME" in
     : > "$RUN/GAME/TESTBED"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 120 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_PLUGLOG=1" -c 'DOSRUN.EXE SCUMMVM.EXE --add --path=D:\ --recursive > OUT.TXT' -c "exit"
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d2 --add --path=D:\ --recursive > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     INI=$(tr -d '\r' < "$RUN/SCUMMVM.INI" 2>/dev/null)
@@ -308,8 +308,8 @@ case "$NAME" in
     : > "$RUN/GAME/TESTBED"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_SHOTS=5" -c "set SCUMMVM_DOS_PLUGLOG=1" -c "set SCUMMVM_DOS_QUITAT=40" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -p D:\ testbed > OUT.TXT' -c "exit"
+      -c "set SCUMMVM_DOS_SHOTS=5" -c "set SCUMMVM_DOS_QUITAT=40" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d2 -p D:\ testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -qi "DOSPLUGIN: loaded TESTBED.DXE" || fail "the Testbed plug-in was not loaded"
@@ -366,8 +366,8 @@ case "$NAME" in
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
 
     run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_PLUGLOG=1" -c "set SCUMMVM_DOS_QUITAT=12" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+      -c "set SCUMMVM_DOS_QUITAT=12" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d2 > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "DOSPLUGIN: loaded" || fail "the launcher run did not log its plug-ins"
@@ -375,8 +375,8 @@ case "$NAME" in
     rm -f "$RUN"/[Ss][Cc][Uu][Mm][Mm][Vv][Mm].[Ll][Oo][Gg] "$RUN/OUT.TXT"
 
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_PLUGLOG=1" -c "set SCUMMVM_DOS_QUITAT=45" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
+      -c "set SCUMMVM_DOS_QUITAT=45" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d2 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "DOSOPENMPT: loaded OPENMPT.DXE" || fail "starting the Testbed game did not load OPENMPT.DXE"
