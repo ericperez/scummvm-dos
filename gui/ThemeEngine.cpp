@@ -540,16 +540,7 @@ bool ThemeEngine::addFont(TextData textId, const Common::String &language, const
 	if (file == "default") {
 		_texts[textId]->_fontPtr = _font;
 	} else {
-#ifdef USE_DOS_DRIVER
-		// The debugger console is text at 640x480 in 256 colours: no smoothing,
-		// and two points bigger
-		const bool sharp = textId == kTextDataConsole;
-		const int fontSize = sharp ? pointsize + 2 : pointsize;
-#else
-		const bool sharp = false;
-		const int fontSize = pointsize;
-#endif
-		_texts[textId]->_fontPtr = loadFont(file, scalableFile, fontSize, textId == kTextDataDefault, sharp);
+		_texts[textId]->_fontPtr = loadFont(file, scalableFile, pointsize, textId == kTextDataDefault);
 
 		if (!_texts[textId]->_fontPtr) {
 			warning("Couldn't load font '%s'/'%s'", file.c_str(), scalableFile.empty()? "(none)" : scalableFile.c_str());
@@ -1828,11 +1819,9 @@ DrawData ThemeEngine::parseDrawDataId(const Common::String &name) const {
  * External data loading
  *********************************************************/
 
-const Graphics::Font *ThemeEngine::loadScalableFont(const Common::String &filename, const int pointsize, Common::String &name, bool sharp) {
+const Graphics::Font *ThemeEngine::loadScalableFont(const Common::String &filename, const int pointsize, Common::String &name) {
 #ifdef USE_FREETYPE2
-	// Cache a sharp (not anti-aliased) font apart from the smooth one
-	const Graphics::TTFRenderMode renderMode = sharp ? Graphics::kTTFRenderModeMonochrome : Graphics::kTTFRenderModeLight;
-	name = Common::String::format("%s@%d%s", filename.c_str(), pointsize, sharp ? "m" : "");
+	name = Common::String::format("%s@%d", filename.c_str(), pointsize);
 
 	// Try already loaded fonts.
 	const Graphics::Font *font = FontMan.getFontByName(name);
@@ -1845,7 +1834,7 @@ const Graphics::Font *ThemeEngine::loadScalableFont(const Common::String &filena
 	for (Common::ArchiveMemberList::const_iterator i = members.begin(), end = members.end(); i != end; ++i) {
 		Common::SeekableReadStream *stream = (*i)->createReadStream();
 		if (stream) {
-			font = Graphics::loadTTFFont(stream, DisposeAfterUse::YES, pointsize, Graphics::kTTFSizeModeCharacter, 0, 0, renderMode);
+			font = Graphics::loadTTFFont(stream, DisposeAfterUse::YES, pointsize, Graphics::kTTFSizeModeCharacter, 0, 0, Graphics::kTTFRenderModeLight);
 
 			if (font)
 				return font;
@@ -1855,7 +1844,7 @@ const Graphics::Font *ThemeEngine::loadScalableFont(const Common::String &filena
 	}
 
 	// Try loading the font from the common fonts archive.
-	font = Graphics::loadTTFFontFromArchive(filename, pointsize, Graphics::kTTFSizeModeCharacter, 0, 0, renderMode);
+	font = Graphics::loadTTFFontFromArchive(filename, pointsize, Graphics::kTTFSizeModeCharacter, 0, 0, Graphics::kTTFRenderModeLight);
 	if (font)
 		return font;
 #endif
@@ -1898,14 +1887,14 @@ const Graphics::Font *ThemeEngine::loadFont(const Common::String &filename, Comm
 	return nullptr;
 }
 
-const Graphics::Font *ThemeEngine::loadFont(const Common::String &filename, const Common::String &scalableFilename, const int pointsize, const bool makeLocalizedFont, bool sharp) {
+const Graphics::Font *ThemeEngine::loadFont(const Common::String &filename, const Common::String &scalableFilename, const int pointsize, const bool makeLocalizedFont) {
 	Common::String fontName;
 
 	const Graphics::Font *font = nullptr;
 
 	// Prefer scalable fonts over non-scalable fonts
 	if (!scalableFilename.empty())
-		font = loadScalableFont(scalableFilename, pointsize, fontName, sharp);
+		font = loadScalableFont(scalableFilename, pointsize, fontName);
 
 	// We can use non-scalable fonts, but only for English
 	bool allowNonScalable = true;
