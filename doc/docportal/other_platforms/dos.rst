@@ -141,7 +141,7 @@ ScummVM is controlled with the keyboard and mouse. Load a DOS mouse driver, such
 
 The DOS build follows the keyboard layout loaded with ``KEYB``, including AltGr and dead keys. The SDL3 build always works as a US keyboard.
 
-A joystick on the game port can move the cursor and click: by default the stick moves the cursor, and buttons 1 and 2 are the left and right mouse buttons. The SDL3 build finds the joystick by itself. The DOS build only reads the game port when ``SET SCUMMVM_DOS_JOYSTICK=1`` is set before starting ScummVM.
+A joystick on the game port can move the cursor and click: by default the stick moves the cursor, and buttons 1 and 2 are the left and right mouse buttons. The SDL3 build finds the joystick by itself. The DOS build only reads the game port when asked to: start ScummVM with ``--joystick=0``, or set ``joystick_num=0`` in the configuration file.
 
 Alt+S saves a screenshot. It is the "Save screenshot" action of the Graphics keymap, so it can be changed like any other control.
 

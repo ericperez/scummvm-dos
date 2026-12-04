@@ -145,7 +145,7 @@ last bytes of a file.
 * **Mouse**: INT 33h, the wheel with drivers that support it (CuteMouse 1.9+). Without a driver the program warns once,
   and again on exit.
 * **Joystick** (`dos-joystick.h`): the game port (0x201), two axes and four buttons as ScummVM joystick events, so the
-  keymapper's virtual mouse moves the cursor. Off unless `SCUMMVM_DOS_JOYSTICK=1` is set; the SDL3 build uses SDL's
+  keymapper's virtual mouse moves the cursor. Off unless `joystick_num` is set (the DOS backend's default is -1); the SDL3 build uses SDL's
   driver.
 * `DOSEventSource` (`backends/events/dos/dos-events.cpp`) turns all of this into ScummVM events for `DefaultEventManager`.
   `OSystem_DOS::update()` runs at each poll: timers (not from inside a timer callback), the audio pump, the testing aids.

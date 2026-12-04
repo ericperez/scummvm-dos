@@ -263,10 +263,6 @@ static bool joyRead(int &x, int &y, int &buttons) {
 }
 
 bool dosJoystickInit() {
-	// Only when asked for: an empty game port can make the cursor drift
-	const char *wanted = getenv("SCUMMVM_DOS_JOYSTICK");
-	if (!wanted || wanted[0] == '0')
-		return false;
 	g_joyTest = getenv("SCUMMVM_DOS_JOYTEST") != nullptr;
 
 	// The stick must be centred now. Take a few readings: all must complete, and

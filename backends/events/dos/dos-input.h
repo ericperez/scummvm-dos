@@ -47,7 +47,7 @@ void dosMouseSetPosition(int x, int y);
 int dosMouseTakeWheel();
 
 /**
- * Look for a centred joystick on the game port (only with SCUMMVM_DOS_JOYSTICK=1).
+ * Look for a centred joystick on the game port (only with joystick_num set).
  *
  * @return true if a joystick was found.
  */

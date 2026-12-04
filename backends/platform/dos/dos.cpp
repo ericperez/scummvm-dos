@@ -70,7 +70,7 @@
 #endif
 
 /**
- * Testing aid (SCUMMVM_DOS_JOYTEST, with SCUMMVM_DOS_JOYSTICK): logs what the keymapper makes of the joystick's
+ * Testing aid (SCUMMVM_DOS_JOYTEST, with joystick_num set): logs what the keymapper makes of the joystick's
  * events, the left clicks and how far the cursor goes.
  */
 class DosJoyTestObserver : public Common::EventObserver {
@@ -249,6 +249,8 @@ void OSystem_DOS::initBackend() {
 	ConfMan.registerDefault("gui_disable_fixed_font_scaling", true);
 	// The Remastered theme's 8.3 file name
 	ConfMan.registerDefault("gui_theme", "scummrem");
+	// An empty game port can make the cursor drift: the joystick only when asked for
+	ConfMan.registerDefault("joystick_num", -1);
 
 	_dosGfx = new DOSGraphicsManager();
 
@@ -264,11 +266,11 @@ void OSystem_DOS::initBackend() {
 	_mixerManager->init();
 
 	dosKeyboardInit();
-	if (getenv("SCUMMVM_DOS_JOYSTICK")) {
+	if (ConfMan.getInt("joystick_num") >= 0) {
 		if (dosJoystickInit())
 			debug(1, "DOS: joystick found on the game port (its stick moves the virtual mouse, buttons A and B click)");
 		else
-			warning("DOS: SCUMMVM_DOS_JOYSTICK is set but no joystick answered on the game port");
+			warning("DOS: joystick_num is set but no joystick answered on the game port");
 		// Testing aid: what the keymapper makes of the joystick's events goes to the log
 		if (getenv("SCUMMVM_DOS_JOYTEST"))
 			_eventManager->getEventDispatcher()->registerObserver(new DosJoyTestObserver(), 1, true);

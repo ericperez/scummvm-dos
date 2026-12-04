@@ -688,8 +688,8 @@ case "$NAME" in
     SCRIPTED=
     [ "$NAME" = joy ] && SCRIPTED=1
     run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_JOYSTICK=1" ${SCRIPTED:+-c "set SCUMMVM_DOS_JOYTEST=1"} -c "set SCUMMVM_DOS_QUITAT=10" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+      ${SCRIPTED:+-c "set SCUMMVM_DOS_JOYTEST=1"} -c "set SCUMMVM_DOS_QUITAT=10" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 --joystick=0 > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "DOS: joystick found on the game port" || fail "no joystick was found on the game port"

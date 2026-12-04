@@ -92,7 +92,8 @@ and dead keys. The SDL3 build always works as a US keyboard.
 
 A joystick on the game port moves the cursor; buttons 1 and 2 are the left
 and right mouse buttons. The SDL3 build finds it by itself; the DOS build
-reads the game port only after SET SCUMMVM_DOS_JOYSTICK=1.
+reads the game port only when asked to: start SCUMMVM --joystick=0, or put
+joystick_num=0 in SCUMMVM.INI.
 
 Alt+S saves a screenshot. Controls can be changed in the Keymaps tab.
 
