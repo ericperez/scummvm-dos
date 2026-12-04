@@ -35,7 +35,7 @@
 
 namespace Sci {
 
-// The RGB renderer is of no use on a backend that cannot show true colour
+// The RGB renderer is of no use on a backend that cannot show true color
 static bool isOptionShown(const ADExtraGuiOptionsMap *entry, const Common::String &guiOptions) {
 	if (!checkGameGUIOption(entry->guioFlag, guiOptions))
 		return false;

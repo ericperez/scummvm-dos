@@ -34,7 +34,7 @@
 struct VesaModeInfo;
 
 #ifdef USE_RGB_COLOR
-/** A 15 or 16 bit "high colour" mode, with the card's layout of its colour fields */
+/** A 15 or 16 bit "high color" mode, with the card's layout of its color fields */
 struct VesaDirectMode {
 	uint16_t width, height;
 	uint8_t bpp;                       ///< 15 or 16
@@ -67,7 +67,7 @@ public:
 	void release();
 
 	/**
-	 * The sizes of the card's 256 colour modes, each once.
+	 * The sizes of the card's 256 color modes, each once.
 	 *
 	 * @param vbeVersion If not null, set to the VBE version (0 without VBE).
 	 * @return How many sizes were stored in out.
@@ -127,7 +127,7 @@ public:
 	}
 
 	/**
-	 * Copy a rectangle of pixels to the screen (in high colour, x and w are in bytes).
+	 * Copy a rectangle of pixels to the screen (in high color, x and w are in bytes).
 	 *
 	 * @param src Top left pixel of the rectangle in main memory.
 	 * @param srcPitch Distance in bytes from one row of src to the next.
@@ -139,13 +139,13 @@ public:
 
 	#ifdef USE_RGB_COLOR
 	/**
-	 * The 15 and 16 bit modes the card offers (each size and colour layout once).
+	 * The 15 and 16 bit modes the card offers (each size and color layout once).
 	 * @return How many were stored in out.
 	 */
 	static int listDirectModes(VesaDirectMode *out, int maxCount);
 
 	/**
-	 * Switch to a high colour mode: the size, the bits per pixel and the position
+	 * Switch to a high color mode: the size, the bits per pixel and the position
 	 * of the red field pick it (565 has red at bit 11, 555 at bit 10).
 	 */
 	bool setDirectMode(int width, int height, int bpp, int redPos, bool allowLinear = true);

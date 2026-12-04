@@ -8,7 +8,7 @@
 #   net             the local web server answers a browser (emulated network card)
 #   pageflip        page flipping at 640x480x8: the display matches the picture every frame
 #   pageflipbanked  the same with banked access
-#   pageflip16      the same in 800x600 high colour
+#   pageflip16      the same in 800x600 high color
 #   plugadd         --add finds a folder holding an empty TESTBED file, through the detection plug-in
 #   plugsmoke       the Testbed engine runs through its plug-in and is left cleanly
 #   mpt             a MOD, an S3M, an XM and an IT file play with sound through ScummVM's tracker stream (libopenmpt)
@@ -23,7 +23,7 @@
 #   edidsdl         the SDL3 build: a 3x scale factor with a monitor that reports 800x600 (and a card with larger modes):
 #                   the launcher is 800x600 and the game is lowered to 2x, no video mode larger than the monitor is used
 #   edid            the dos backend: a monitor that reports 640x480 and dos_gui_mode=800x600: the menus use 640x480
-#   palsdl          the SDL3 build: after a palette update of colours 0-15 only, the other colours on the screen
+#   palsdl          the SDL3 build: after a palette update of colors 0-15 only, the other colors on the screen
 #                   stay as they were (not white)
 #   nomouse         no mouse driver: one warning in the log, a reminder on leaving, a clean exit (nomousesdl: the same
 #                   on the SDL3 build)
@@ -586,10 +586,10 @@ case "$NAME" in
     ;;
 
   palsdl)
-    # The SDL3 build (SurfaceSdlGraphicsManager): a 320x200 screen in 256 colours filled with colour 200, then a
-    # palette update of colours 0-15 only, as a SCUMM game makes every frame. The screen after the palette (a
-    # screenshot) must still show colour 200 as it was: SDL3 gives a surface a new, all-white palette each time
-    # one is made for it, so a palette made for each update turned every colour outside the update white
+    # The SDL3 build (SurfaceSdlGraphicsManager): a 320x200 screen in 256 colors filled with color 200, then a
+    # palette update of colors 0-15 only, as a SCUMM game makes every frame. The screen after the palette (a
+    # screenshot) must still show color 200 as it was: SDL3 gives a surface a new, all-white palette each time
+    # one is made for it, so a palette made for each update turned every color outside the update white
     write_conf "$CONF" 64
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
@@ -680,7 +680,7 @@ case "$NAME" in
     ;;
 
   joy|joyport)
-    # joy: a stick scripted by SCUMMVM_DOS_JOYTEST (centred; button 1 pressed and let go; pushed all the way right
+    # joy: a stick scripted by SCUMMVM_DOS_JOYTEST (centerd; button 1 pressed and let go; pushed all the way right
     # for a second and a half) on the launcher: its events arrive, the keymapper makes a left click of the button
     # and the virtual mouse moves the cursor right. joyport: DOSBox-X's own joystick, read through the game port
     write_conf "$CONF" 64 "$(printf '[joystick]\njoysticktype=2axis\n')"

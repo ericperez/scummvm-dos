@@ -8,9 +8,9 @@
 #   OPENMPT.DXE                tracker music, loaded by the program when a game needs it (plug-in builds)
 #   SCUMMREM.ZIP, GUI-ICON.DAT the themes (also SCUMMCLA.ZIP, SCUMMMOD.ZIP) and the icons
 #   DATA/                      engine data and TRANSLAT.DAT, under 8.3 names
-#   COPYING.TXT, LICENSES/     the licences
+#   COPYING.TXT, LICENSES/     the licenses
 #   README.TXT                 the port's readme, as DOS text (DIST_FILES_PLATFORM)
-#   DOC/                       ScummVM's documents and the licences of the code in it, as DOS text (DIST_FILES_DOCS)
+#   DOC/                       ScummVM's documents and the licenses of the code in it, as DOS text (DIST_FILES_DOCS)
 #
 # fonts-cjk.dat (36 MB, Chinese, Japanese and Korean) is left out.
 #
@@ -112,7 +112,7 @@ put_text() {
 }
 
 # The 8.3 name of a document: a text or Markdown file, or one with no extension, ends in .TXT (README.md: README.TXT,
-# COPYRIGHT: COPYRIGH.TXT); a licence named by its extension keeps it (COPYING.LGPL: COPYING.LGP)
+# COPYRIGHT: COPYRIGH.TXT); a license named by its extension keeps it (COPYING.LGPL: COPYING.LGP)
 doc_name() {
   case "$1" in
     *.md|*.txt) short "${1%.*}.txt" ;;
@@ -173,7 +173,7 @@ for mk in engine_data_core.mk engine_data.mk; do
   done
 done
 
-# ScummVM's documents and the licences of the code it includes, the files other ports' dist targets ship
+# ScummVM's documents and the licenses of the code it includes, the files other ports' dist targets ship
 # (DIST_FILES_DOCS), listed by the build's makefile (dosdist-docs in dos.mk)
 DOCS=$(${MAKE:-make} -s --no-print-directory -C "$BUILD" dosdist-docs) || {
   echo "make-dist: cannot list the documents (make -C $BUILD dosdist-docs)" >&2
@@ -194,7 +194,7 @@ for doc in $PLATFORM_DOCS; do
   put_text "$doc" . "$(doc_name "$(basename "$doc")")"
 done
 
-# The licence of ScummVM and of the libraries linked into the program (the folder deps/collect-licenses.sh makes)
+# The license of ScummVM and of the libraries linked into the program (the folder deps/collect-licenses.sh makes)
 cp "$SRC/COPYING" "$OUT/COPYING.TXT"
 DEPS_LICENSES=${DEPS:-$SRC/build-dos-deps/prefix}/licenses
 if [ -d "$DEPS_LICENSES" ]; then
@@ -208,7 +208,7 @@ if [ -d "$DEPS_LICENSES" ]; then
     mv "$OUT/LICENSES/INDEX.NEW" "$OUT/LICENSES/INDEX.TXT"
   fi
 else
-  echo "make-dist: warning: no $DEPS_LICENSES (run deps/collect-licenses.sh); the libraries' licences are not in the distribution" >&2
+  echo "make-dist: warning: no $DEPS_LICENSES (run deps/collect-licenses.sh); the libraries' licenses are not in the distribution" >&2
 fi
 
 # The DPMI host, unmodified from the pinned package (deps/fetch-sources.sh). Its terms require the notice in
@@ -220,7 +220,7 @@ if [ ! -f "$CWSDPMI" ]; then
   exit 1
 fi
 if ! grep -q "right to receive the source code" "$OUT/LICENSES/INDEX.TXT" 2>/dev/null || [ ! -f "$OUT/LICENSES/cwsdpmi/cwsdpmi.doc" ]; then
-  echo "make-dist: CWSDPMI's licence and notice are not in $OUT/LICENSES (run deps/collect-licenses.sh)" >&2
+  echo "make-dist: CWSDPMI's license and notice are not in $OUT/LICENSES (run deps/collect-licenses.sh)" >&2
   exit 1
 fi
 cp "$CWSDPMI" "$OUT/CWSDPMI.EXE"

@@ -71,7 +71,7 @@ build_watt32() {
   rm -rf "$B"; mkdir -p "$B/build/djgpp"
 
   # Built in a copy, leaving the sources as they came, without the "fast" packet receiver (a NASM
-  # stub, only an optimisation) and without gzip: Watt-32's private zlib would replace the real one's
+  # stub, only an optimization) and without gzip: Watt-32's private zlib would replace the real one's
   # inflate functions and corrupt everything decompressed (the themes would not load).
   # Nor the unused DynDNS client (dynip.c, Artistic License).
   cp "$SRC"/src/*.c "$SRC"/src/*.h "$SRC"/src/*.S "$SRC"/src/*.inc "$B/"
@@ -110,7 +110,7 @@ build_watt32() {
   for f in $FILES; do
     # pcpkt.c locks the memory of the packet receiver by taking the address of its first
     # function (pkt_enqueue) to that of its last (_pkt_end), so they must stay in
-    # the order they are written in: the optimiser must not move functions around
+    # the order they are written in: the optimizer must not move functions around
     EXTRA=""
     [ "$f" = pcpkt ] && EXTRA="-fno-toplevel-reorder -fno-reorder-functions -fno-inline"
     $CC $WFLAGS $EXTRA -c "$B/$f.c" -o "$B/$f.o"

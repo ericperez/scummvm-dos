@@ -20,7 +20,7 @@
  */
 
 // Game port joystick arithmetic for dos-input.cpp; no port access, so unit tested on the host.
-// Each axis is a timer counted in port reads; a centred stick gives about half the maximum.
+// Each axis is a timer counted in port reads; a centerd stick gives about half the maximum.
 
 #ifndef BACKENDS_EVENTS_DOS_JOYSTICK_H
 #define BACKENDS_EVENTS_DOS_JOYSTICK_H
@@ -29,7 +29,7 @@
 
 enum {
 	kDosJoyButtons = 4,     ///< buttons on the game port: two of each of its two sticks
-	kDosJoyDeadZone = 200   ///< thousandths of the travel around the centre read as the centre (port noise)
+	kDosJoyDeadZone = 200   ///< thousandths of the travel around the center read as the center (port noise)
 };
 
 /**
@@ -57,33 +57,33 @@ static inline int dosJoyButtonId(int button) {
 
 /** Are resting readings steady enough to be a stick? An empty port gives noise. */
 static inline bool dosJoyCalibrated(int sumX, int sumY, int minX, int maxX, int minY, int maxY, int samples,
-                                    int &centreX, int &centreY) {
+                                    int &centerX, int &centerY) {
 	if (samples < 1)
 		return false;
-	centreX = sumX / samples;
-	centreY = sumY / samples;
-	if (centreX < 15 || centreY < 15)
+	centerX = sumX / samples;
+	centerY = sumY / samples;
+	if (centerX < 15 || centerY < 15)
 		return false;
-	if ((maxX - minX) * 4 > centreX || (maxY - minY) * 4 > centreY)
+	if ((maxX - minX) * 4 > centerX || (maxY - minY) * 4 > centerY)
 		return false;
 	return true;
 }
 
 /**
- * Where an axis is, for an EVENT_JOYAXIS_MOTION: from -JOYAXIS_MAX to JOYAXIS_MAX, 0 at the centre and
+ * Where an axis is, for an EVENT_JOYAXIS_MOTION: from -JOYAXIS_MAX to JOYAXIS_MAX, 0 at the center and
  * within the dead zone around it (kDosJoyDeadZone), which keeps the noise of the port's timers out.
  * The keymapper's virtual mouse applies the user's own dead zone (joystick_deadzone) on top.
  *
  * @param raw     the axis timer, in port reads
- * @param centre  the timer with the stick centred (dosJoyCalibrated())
+ * @param center  the timer with the stick centerd (dosJoyCalibrated())
  * @return the position
  */
-static inline int16 dosJoyAxisPosition(int raw, int centre) {
-	if (centre <= 0)
+static inline int16 dosJoyAxisPosition(int raw, int center) {
+	if (center <= 0)
 		return 0;
 
-	// How far the stick is from the centre, in thousandths of its travel
-	int deflection = (raw - centre) * 1000 / centre;
+	// How far the stick is from the center, in thousandths of its travel
+	int deflection = (raw - center) * 1000 / center;
 	if (deflection < -1000)
 		deflection = -1000;
 	if (deflection > 1000)

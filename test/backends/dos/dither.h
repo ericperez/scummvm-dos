@@ -6,7 +6,7 @@
 #include "backends/graphics/dos/dos-dither.h"
 
 /**
- * Showing a high colour game on a 256 colour screen: the colour cube palette, the ordered dithering
+ * Showing a high color game on a 256 color screen: the color cube palette, the ordered dithering
  * tables and the line converter of the DOS port. See dos-dither.h.
  */
 class DosDitherTestSuite : public CxxTest::TestSuite {
@@ -29,7 +29,7 @@ class DosDitherTestSuite : public CxxTest::TestSuite {
 
 public:
 	void test_the_cube_fills_the_palette() {
-		TS_ASSERT_EQUALS((int)kDitherColours, 252);
+		TS_ASSERT_EQUALS((int)kDitherColors, 252);
 		TS_ASSERT_EQUALS((int)kDitherMulRed, 42);
 		TS_ASSERT_EQUALS((int)kDitherMulGreen, 6);
 		TS_ASSERT_EQUALS((int)kDitherMulBlue, 1);
@@ -78,21 +78,21 @@ public:
 			TS_ASSERT_EQUALS(pal[i * kDitherMulRed][0], i * 51);
 	}
 
-	void test_the_last_four_entries_are_greys() {
+	void test_the_last_four_entries_are_grays() {
 		uint8_t pal[256][3];
 		dosDitherPalette(pal);
-		for (int i = kDitherColours; i < 256; i++) {
+		for (int i = kDitherColors; i < 256; i++) {
 			TS_ASSERT_EQUALS(pal[i][0], pal[i][1]);
 			TS_ASSERT_EQUALS(pal[i][1], pal[i][2]);
 		}
 		TS_ASSERT_EQUALS(pal[255][0], 255);
 	}
 
-	void test_every_cube_colour_is_different() {
+	void test_every_cube_color_is_different() {
 		uint8_t pal[256][3];
 		dosDitherPalette(pal);
-		for (int i = 0; i < kDitherColours; i++) {
-			for (int j = i + 1; j < kDitherColours; j++)
+		for (int i = 0; i < kDitherColors; i++) {
+			for (int j = i + 1; j < kDitherColors; j++)
 				TS_ASSERT(memcmp(pal[i], pal[j], 3) != 0);
 		}
 	}
@@ -208,7 +208,7 @@ public:
 		TS_ASSERT_EQUALS(table[100], 5);
 	}
 
-	/** A pixel through the tables lands on the palette entry of the colour it is */
+	/** A pixel through the tables lands on the palette entry of the color it is */
 	void test_white_and_black_pixels_pick_white_and_black() {
 		uint8_t pal[256][3];
 		dosDitherPalette(pal);
@@ -225,7 +225,7 @@ public:
 		}
 	}
 
-	/** A flat mid grey is a mix of two neighbouring greys over the pattern, not a band */
+	/** A flat mid gray is a mix of two neighbouring grays over the pattern, not a band */
 	void test_a_flat_area_uses_two_neighbouring_levels() {
 		const Tables t(5, 6, 5);
 		bool low = false, high = false;
@@ -320,7 +320,7 @@ public:
 		TS_ASSERT_EQUALS(b, 21);
 	}
 
-	void test_colours_to_the_overlay_palette() {
+	void test_colors_to_the_overlay_palette() {
 		TS_ASSERT_EQUALS(dosRgbTo332(0, 0, 0), 0x00);
 		TS_ASSERT_EQUALS(dosRgbTo332(255, 255, 255), 0xFF);
 		TS_ASSERT_EQUALS(dosRgbTo332(255, 0, 0), 0xE0);
@@ -330,7 +330,7 @@ public:
 		TS_ASSERT_EQUALS(dosRgbTo332(32, 32, 64), 0x25);
 	}
 
-	void test_each_overlay_colour_maps_back_to_its_own_index() {
+	void test_each_overlay_color_maps_back_to_its_own_index() {
 		// What the screenshot and the cursor do: a palette entry, widened to 8 bits, finds itself again
 		for (int i = 0; i < 256; i++) {
 			uint8 r, g, b;

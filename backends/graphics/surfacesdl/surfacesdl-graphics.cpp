@@ -3226,7 +3226,7 @@ void SurfaceSdlGraphicsManager::SDL_UpdateRects(SDL_Surface *screen, int numrect
 int SurfaceSdlGraphicsManager::SDL_SetColors(SDL_Surface *surface, SDL_Color *colors, int firstcolor, int ncolors) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 	// SDL_CreateSurfacePalette() gives the surface a new palette, all white, so it is made once: making it for
-	// each update would turn every colour outside the updated range white
+	// each update would turn every color outside the updated range white
 	SDL_Palette *palette = SDL_GetSurfacePalette(surface);
 	if (!palette && SDL_ISPIXELFORMAT_INDEXED(surface->format))
 		palette = SDL_CreateSurfacePalette(surface);

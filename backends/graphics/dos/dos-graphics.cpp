@@ -175,7 +175,7 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	_banner.clear();
 	_bannerBlank = false;
 	#ifdef USE_RGB_COLOR
-	// A high colour screen of the same size is a different mode
+	// A high color screen of the same size is a different mode
 	if (_modeSet && _physBpp == 1 && _physW == width && _physH == height)
 		return true;
 	#else
@@ -189,7 +189,7 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 		_useVesa = false;
 
 		__dpmi_regs r;
-		r.x.ax = 0x0013; // BIOS: set video mode 13h, 320x200 256 colours
+		r.x.ax = 0x0013; // BIOS: set video mode 13h, 320x200 256 colors
 		__dpmi_int(0x10, &r);
 	} else {
 		// SCUMMVM_DOS_BANKED=1 forces the slower banked access, for a card
@@ -197,7 +197,7 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 		bool allowLinear = dosTestingAids().banked == nullptr;
 		_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
 		if (!_vesa.setMode(width, height, allowLinear)) {
-			warning("DOSGFX: no 256 colour VESA mode of %dx%d", width, height);
+			warning("DOSGFX: no 256 color VESA mode of %dx%d", width, height);
 			return false;
 		}
 		_useVesa = true;
@@ -289,7 +289,7 @@ void DOSGraphicsManager::logModeNotes() {
 	_modeNotes.clear();
 }
 
-// The menus' resolution: the largest 256 colour mode, up to a limit, that suits the monitor
+// The menus' resolution: the largest 256 color mode, up to a limit, that suits the monitor
 //
 //   dos_gui_mode  auto (default) | 320x200 | <width>x<height>
 //   dos_gui_max   limit for auto, default 1024x768
@@ -344,7 +344,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	int vbeVersion = 0;
 	int count = listFittingModes(modes, 64, &vbeVersion);
 	if (!count) {
-		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 colour VESA modes (VBE %d.%d); menus use VGA mode 13h",
+		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 color VESA modes (VBE %d.%d); menus use VGA mode 13h",
 		                     vbeVersion >> 8, vbeVersion & 0xFF));
 		return false;
 	}
@@ -352,7 +352,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 	Common::String list;
 	for (int i = 0; i < count && i < 40; i++)
 		list += Common::String::format(" %dx%d", modes[i].w, modes[i].h);
-	_modeNotes.push_back(Common::String::format("DOSGFX: VBE %d.%d, 256 colour modes:%s", vbeVersion >> 8, vbeVersion & 0xFF, list.c_str()));
+	_modeNotes.push_back(Common::String::format("DOSGFX: VBE %d.%d, 256 color modes:%s", vbeVersion >> 8, vbeVersion & 0xFF, list.c_str()));
 	_modeNotes.push_back(Common::String::format("DOSGFX: the card reports %d KB of video memory", VesaDisplay::videoMemoryKB()));
 
 	// A size asked for by name, if the card has it
@@ -372,12 +372,12 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 				return true;
 			}
 		}
-		_modeNotes.push_back(Common::String::format("DOSGFX: no %dx%d 256 colour mode that the card and the monitor can show; choosing one", explicitW, explicitH));
+		_modeNotes.push_back(Common::String::format("DOSGFX: no %dx%d 256 color mode that the card and the monitor can show; choosing one", explicitW, explicitH));
 	}
 
 	DosModeSize best = { 0, 0 };
 	if (!dosChooseGuiMode(modes, count, maxW, maxH, haveNative, nativeW, nativeH, best)) {
-		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 colour mode suits (limit %dx%d); menus use VGA mode 13h", maxW, maxH));
+		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 color mode suits (limit %dx%d); menus use VGA mode 13h", maxW, maxH));
 		return false;
 	}
 
@@ -397,7 +397,7 @@ bool DOSGraphicsManager::setLauncherMode() {
 	int w, h;
 	if (chooseGuiMode(w, h)) {
 		#ifdef USE_RGB_COLOR
-		// High colour menus: the theme is drawn in its own colours instead of 256
+		// High color menus: the theme is drawn in its own colors instead of 256
 		if (_guiBpp == 16) {
 			for (int i = 0; i < _directCount; i++) {
 				if (_direct[i].width == w && _direct[i].height == h && _direct[i].redPos == _guiRedPos) {
@@ -406,7 +406,7 @@ bool DOSGraphicsManager::setLauncherMode() {
 					break;
 				}
 			}
-			_modeNotes.push_back(Common::String::format("DOSGFX: could not set the %dx%d high colour menu mode; using 256 colours", w, h));
+			_modeNotes.push_back(Common::String::format("DOSGFX: could not set the %dx%d high color menu mode; using 256 colors", w, h));
 			_guiBpp = 8;
 		}
 		#endif
@@ -484,7 +484,7 @@ void DOSGraphicsManager::writeOverlayDAC() {
 
 bool DOSGraphicsManager::hasFeature(OSystem::Feature f) const {
 	if (f == OSystem::kFeatureNoTrueColor) {
-		// Without a direct colour mode, high colour is only dithered: no true colour options
+		// Without a direct color mode, high color is only dithered: no true color options
 		#ifdef USE_RGB_COLOR
 		const_cast<DOSGraphicsManager *>(this)->listDirectModes();
 		return _directCount == 0;
@@ -514,8 +514,8 @@ Graphics::PixelFormat DOSGraphicsManager::getScreenFormat() const {
 	return Graphics::PixelFormat::createFormatCLUT8();
 }
 
-// The formats the card can show, best first: its high colour ones (RGB565 ahead
-// of RGB555), then 256 colours, which every card has.
+// The formats the card can show, best first: its high color ones (RGB565 ahead
+// of RGB555), then 256 colors, which every card has.
 Common::List<Graphics::PixelFormat> DOSGraphicsManager::getSupportedFormats() const {
 	const_cast<DOSGraphicsManager *>(this)->listDirectModes();
 
@@ -566,7 +566,7 @@ void DOSGraphicsManager::initSize(uint width, uint height, const Graphics::Pixel
 	_pendingW = width;
 	_pendingH = height;
 	#ifdef USE_RGB_COLOR
-	// 256 colours is always possible; a high colour format only if the card
+	// 256 colors is always possible; a high color format only if the card
 	// has a mode laid out that way
 	_pendingFormat = format ? *format : Graphics::PixelFormat::createFormatCLUT8();
 	_pendingFormatOk = true;
@@ -578,7 +578,7 @@ void DOSGraphicsManager::initSize(uint width, uint height, const Graphics::Pixel
 				_pendingFormatOk = true;
 		}
 
-		// Or a 16-bit format that can be shown dithered in 256 colours
+		// Or a 16-bit format that can be shown dithered in 256 colors
 		if (!_pendingFormatOk && ditherAllowed() && format->bytesPerPixel == 2 &&
 		        format->rBits() >= 5 && format->gBits() >= 5 && format->bBits() >= 5)
 			_pendingFormatOk = true;
@@ -614,7 +614,7 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 	#ifdef USE_RGB_COLOR
 	if (_pendingFormat.bytesPerPixel == 2)
 		return endDeepTransaction();
-	_dither = false; // an ordinary 256 colour game: the game's own palette
+	_dither = false; // an ordinary 256 color game: the game's own palette
 	#endif
 
 	if (_pendingW == 0 || _pendingH == 0 || _pendingW > kGuiMaxWidth || _pendingH > kGuiMaxHeight)
@@ -625,7 +625,7 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 	bool small = _pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kVgaHeight;
 
 	// SCUMMVM_DOS_MODE=640 uses the 640x480 mode even for small games, which
-	// are then centred in it: for trying that mode without a v7 or v8 game
+	// are then centerd in it: for trying that mode without a v7 or v8 game
 	const char *forced = dosTestingAids().mode;
 	if (forced && atoi(forced) == 640)
 		small = false;
@@ -638,7 +638,7 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 		DosModeSize best = { 0, 0 };
 		int count = listFittingModes(modes, 64);
 		if (!dosChooseGameMode(modes, count, _pendingW, _pendingH, kGuiMaxWidth, kGuiMaxHeight, best)) {
-			warning("DOSGFX: no 256 colour VESA mode holds a %ux%u screen", _pendingW, _pendingH);
+			warning("DOSGFX: no 256 color VESA mode holds a %ux%u screen", _pendingW, _pendingH);
 			return OSystem::kTransactionSizeChangeFailed;
 		}
 		physW = best.w;
@@ -690,13 +690,13 @@ void DOSGraphicsManager::setPalette(const byte *colors, uint start, uint num) {
 	memcpy(_palette + start * 3, colors, num * 3);
 	_cursorMapDirty = true;
 
-	// The DAC takes care of the screen; only a cursor whose colours depend
+	// The DAC takes care of the screen; only a cursor whose colors depend
 	// on this palette has to be redrawn.
 	if (_cursorPaletteEnabled || _overlayVisible)
 		_cursorDirty = true;
 
 	// Written in updateScreen(), after the new pixels: the DAC would otherwise
-	// show the previous picture in the new colours
+	// show the previous picture in the new colors
 	if (_modeSet && !_overlayVisible)
 		_palettePending = true;
 }
@@ -874,14 +874,14 @@ void DOSGraphicsManager::rebuildCursorMap() {
 	}
 	#ifdef USE_RGB_COLOR
 	else if (_dither) {
-		// A high colour game on a 256 colour screen: the colour cube
+		// A high color game on a 256 color screen: the color cube
 		const byte *pal = _cursorPaletteEnabled ? _cursorPalette : _palette;
 		for (int i = 0; i < 256; i++)
 			_cursorMap[i] = _plainR[pal[i * 3]] + _plainG[pal[i * 3 + 1]] + _plainB[pal[i * 3 + 2]];
 	}
 	#endif
 	else if (_cursorPaletteEnabled) {
-		// The cursor has its own colours; find the closest ones in the
+		// The cursor has its own colors; find the closest ones in the
 		// game palette, since VGA has one palette for everything.
 		for (int i = 0; i < 256; i++) {
 			int best = 0;
@@ -917,7 +917,7 @@ void DOSGraphicsManager::drawCursor(byte *dst, const Common::Rect &clip) {
 		return;
 	}
 	if (_cursorBpp != 1) {
-		// A high colour cursor: only a high colour game on a 256 colour screen has one
+		// A high color cursor: only a high color game on a 256 color screen has one
 		if (_dither && !_overlayVisible)
 			drawCursorDithered(dst, clip);
 		return;
@@ -1077,7 +1077,7 @@ void DOSGraphicsManager::showBanner(const char *text) {
 	else
 		addDirty(bannerRect());
 
-	// 256 colours: a palette entry of its own, put back with the next palette
+	// 256 colors: a palette entry of its own, put back with the next palette
 	// write. Written after the update, which brings the game's palette.
 	updateScreen();
 	#ifdef USE_RGB_COLOR
@@ -1219,7 +1219,7 @@ void DOSGraphicsManager::applyPalette() {
 // for one page only)
 void DOSGraphicsManager::presentDirect(bool big, bool blank) {
 	// A fast card gets the new palette at the retrace, then the pixels, ahead of the beam;
-	// a slow one gets it after the pixels, so the old picture never shows in new colours
+	// a slow one gets it after the pixels, so the old picture never shows in new colors
 	const uint64 fastBlit = UCLOCKS_PER_SEC / 80; // 12.5 ms, a frame at 60 Hz is 16.7
 	bool paletteFirst = _palettePending && !blank && !_overlayVisible && _bigBlitTicks != 0 &&
 	                    _bigBlitTicks < fastBlit;
@@ -1262,7 +1262,7 @@ void DOSGraphicsManager::presentDirect(bool big, bool blank) {
 // Page flipping: draw to the hidden page, then show it with the new palette at the retrace
 void DOSGraphicsManager::presentFlipped() {
 	if (!_dirtyAll && _dirtyCount == 0) {
-		// Nothing to draw: a palette change alone (a fade, colour cycling)
+		// Nothing to draw: a palette change alone (a fade, color cycling)
 		if (_palettePending) {
 			waitRetrace();
 			applyPalette();
@@ -1353,13 +1353,13 @@ void DOSGraphicsManager::updateScreen() {
 	const bool big = area >= (long)_physW * _physH / 2;
 
 	#ifdef USE_RGB_COLOR
-	// A direct colour mode has no palette to write
+	// A direct color mode has no palette to write
 	if (_physBpp == 2)
 		_palettePending = false;
 	#endif
 
 	// After an overlay or mode switch the screen holds the other picture's
-	// pixels: show black until the new ones are drawn, then the new colours.
+	// pixels: show black until the new ones are drawn, then the new colors.
 	const bool blank = _palettePending && !_dacKnown;
 	if (blank) {
 		static const byte black[256 * 3] = { 0 };
@@ -1481,8 +1481,8 @@ bool DOSGraphicsManager::saveScreenshot(const Common::Path &path) const {
 	}
 	#endif
 
-	// The palette the screen shows now: the fixed 3-3-2 one for the overlay, the colour cube for a dithered
-	// high colour game, otherwise the game's (the DAC keeps only the top 6 bits of each part)
+	// The palette the screen shows now: the fixed 3-3-2 one for the overlay, the color cube for a dithered
+	// high color game, otherwise the game's (the DAC keeps only the top 6 bits of each part)
 	byte palette[256 * 3];
 	#ifdef USE_RGB_COLOR
 	uint8 cube[256][3];
@@ -1540,7 +1540,7 @@ void DOSGraphicsManager::showOverlay(bool inGUI) {
 	_cursorMapDirty = true;
 	_cursorDirty = true;
 	markAllDirty();
-	_palettePending = true; // the overlay's colours once its pixels are drawn
+	_palettePending = true; // the overlay's colors once its pixels are drawn
 	_dacKnown = false;
 
 	// The menus and the debugger console of a 320x200 game are drawn at 640x480,
@@ -1562,7 +1562,7 @@ void DOSGraphicsManager::hideOverlay() {
 	_cursorMapDirty = true;
 	_cursorDirty = true;
 	markAllDirty();
-	_palettePending = true; // the game's colours once its pixels are drawn
+	_palettePending = true; // the game's colors once its pixels are drawn
 	_dacKnown = false;
 
 	if (_overlayRaised) {
@@ -1579,8 +1579,8 @@ Graphics::PixelFormat DOSGraphicsManager::getOverlayFormat() const {
 	return Graphics::PixelFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 }
 
-// The game screen, in the overlay's colours, as large a whole multiple as fits
-// and centred. Only for a 256 colour game.
+// The game screen, in the overlay's colors, as large a whole multiple as fits
+// and centerd. Only for a 256 color game.
 void DOSGraphicsManager::drawGameIntoOverlay() {
 	if (!_screen.getPixels() || _screen.format.bytesPerPixel != 1 || !_overlay.getPixels() ||
 	        _overlay.format.bytesPerPixel != 2)
@@ -1710,7 +1710,7 @@ void DOSGraphicsManager::setMouseCursor(const void *buf, uint w, uint h, int hot
 	_cursorW = _cursorH = 0;
 
 	#ifdef USE_RGB_COLOR
-	// Palettised cursors, and 16-bit ones for a high colour screen
+	// Palettized cursors, and 16-bit ones for a high color screen
 	if (!buf || !w || !h || (format && format->bytesPerPixel != 1 && format->bytesPerPixel != 2))
 		return;
 
@@ -1719,7 +1719,7 @@ void DOSGraphicsManager::setMouseCursor(const void *buf, uint w, uint h, int hot
 	_cursor = new byte[w * h * _cursorBpp];
 	memcpy(_cursor, buf, w * h * _cursorBpp);
 	#else
-	// Only palettised cursors can be drawn on an 8-bit screen
+	// Only palettized cursors can be drawn on an 8-bit screen
 	if (!buf || !w || !h || (format && format->bytesPerPixel != 1))
 		return;
 
@@ -1748,7 +1748,7 @@ void DOSGraphicsManager::setCursorPalette(const byte *colors, uint start, uint n
 
 #ifdef USE_RGB_COLOR
 
-// High colour (15 and 16 bit): a VESA mode with two bytes a pixel, the game doubled
+// High color (15 and 16 bit): a VESA mode with two bytes a pixel, the game doubled
 // when it fits twice. The RGB565 overlay goes straight onto it.
 //
 //   dos_16bit     false turns high color off (256 colors only)
@@ -1767,7 +1767,7 @@ void DOSGraphicsManager::listDirectModes() {
 	if (ConfMan.hasKey("dos_16bit"))
 		wanted = ConfMan.getBool("dos_16bit");
 	if (!wanted) {
-		_modeNotes.push_back("DOSGFX: high colour switched off");
+		_modeNotes.push_back("DOSGFX: high color switched off");
 		logModeNotes();
 		return;
 	}
@@ -1793,7 +1793,7 @@ void DOSGraphicsManager::listDirectModes() {
 	Common::String list;
 	for (int i = 0; i < _directCount && i < 24; i++)
 		list += Common::String::format(" %dx%dx%d", _direct[i].width, _direct[i].height, _direct[i].bpp);
-	_modeNotes.push_back(Common::String::format("DOSGFX: high colour modes:%s", _directCount ? list.c_str() : " none"));
+	_modeNotes.push_back(Common::String::format("DOSGFX: high color modes:%s", _directCount ? list.c_str() : " none"));
 	logModeNotes();
 }
 
@@ -1828,7 +1828,7 @@ bool DOSGraphicsManager::pickDirectMode(uint gameW, uint gameH, const Graphics::
 				else if (s == 2)
 					cost = (long)m.width * m.height;                // doubled
 				else
-					cost = (long)m.width * m.height + 10000000L;    // centred, smaller than doubled
+					cost = (long)m.width * m.height + 10000000L;    // centerd, smaller than doubled
 
 				if (!found || cost < bestCost) {
 					found = true;
@@ -1860,7 +1860,7 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 	if (_modeSet && _physBpp == 2 && _physW == m.width && _physH == m.height && _physFormat == format)
 		return true;
 
-	// SCUMMVM_DOS_BANKED=1 forces the slower banked access, as for 256 colours
+	// SCUMMVM_DOS_BANKED=1 forces the slower banked access, as for 256 colors
 	bool allowLinear = dosTestingAids().banked == nullptr;
 	_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
 	if (!_vesa.setDirectMode(m.width, m.height, m.bpp, m.redPos, allowLinear)) {
@@ -1879,7 +1879,7 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 	_scale = 1;
 	_dither = false;
 
-	debug(1, "DOSGFX: VESA mode %dx%d, %d-bit colour (%d-%d-%d), %s", _physW, _physH, m.bpp,
+	debug(1, "DOSGFX: VESA mode %dx%d, %d-bit color (%d-%d-%d), %s", _physW, _physH, m.bpp,
 	        m.redSize, m.greenSize, m.blueSize, _vesa.isLinear() ? "linear framebuffer" : "banked access");
 
 	// The frame that is sent to video memory: two bytes a pixel
@@ -1919,7 +1919,7 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 	VesaDirectMode mode;
 	int scale = 1;
 	if (!pickDirectMode(_pendingW, _pendingH, _pendingFormat, mode, scale)) {
-		warning("DOSGFX: no high colour mode holds %ux%u", _pendingW, _pendingH);
+		warning("DOSGFX: no high color mode holds %ux%u", _pendingW, _pendingH);
 		return endDitherTransaction();
 	}
 	if (!setPhysicalDirect(mode))
@@ -1950,7 +1950,7 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 	return OSystem::kTransactionSuccess;
 }
 
-// A high colour game on a 256 colour screen, dithered, when no high colour mode holds it
+// A high color game on a 256 color screen, dithered, when no high color mode holds it
 //
 //   dos_16bit_fallback  false turns it off
 
@@ -1967,7 +1967,7 @@ void DOSGraphicsManager::buildDitherTables() {
 	dosDitherChannelTable(_ditherG, f.gBits(), kDitherGreen, kDitherMulGreen);
 	dosDitherChannelTable(_ditherB, f.bBits(), kDitherBlue, kDitherMulBlue);
 
-	// For the cursor, which is crisp: its colours arrive as 8-bit components
+	// For the cursor, which is crisp: its colors arrive as 8-bit components
 	dosPlainChannelTable(_plainR, 8, kDitherRed, kDitherMulRed);
 	dosPlainChannelTable(_plainG, 8, kDitherGreen, kDitherMulGreen);
 	dosPlainChannelTable(_plainB, 8, kDitherBlue, kDitherMulBlue);
@@ -1981,12 +1981,12 @@ void DOSGraphicsManager::writeDitherDAC() {
 
 OSystem::TransactionError DOSGraphicsManager::endDitherTransaction() {
 	if (!ditherAllowed()) {
-		warning("DOSGFX: high colour is not possible here and the 256 colour fallback is switched off");
+		warning("DOSGFX: high color is not possible here and the 256 color fallback is switched off");
 		return OSystem::kTransactionSizeChangeFailed;
 	}
 
-	// The 256 colour mode: VGA 13h for a game of up to 320x200, otherwise the
-	// smallest VESA mode that holds the game (the game is centred in it)
+	// The 256 color mode: VGA 13h for a game of up to 320x200, otherwise the
+	// smallest VESA mode that holds the game (the game is centerd in it)
 	int modeW, modeH;
 	if (_pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kVgaHeight) {
 		modeW = kVgaWidth;
@@ -2008,7 +2008,7 @@ OSystem::TransactionError DOSGraphicsManager::endDitherTransaction() {
 			}
 		}
 		if (!found) {
-			warning("DOSGFX: no 256 colour mode holds %ux%u either", _pendingW, _pendingH);
+			warning("DOSGFX: no 256 color mode holds %ux%u either", _pendingW, _pendingH);
 			return OSystem::kTransactionSizeChangeFailed;
 		}
 	}
@@ -2026,7 +2026,7 @@ OSystem::TransactionError DOSGraphicsManager::endDitherTransaction() {
 	buildDitherTables();
 	_dacKnown = false;
 	writeDitherDAC();
-	warning("DOSGFX: %ux%u high colour game shown in 256 colours (dithered) in a %dx%d mode", _pendingW, _pendingH, _physW, _physH);
+	warning("DOSGFX: %ux%u high color game shown in 256 colors (dithered) in a %dx%d mode", _pendingW, _pendingH, _physW, _physH);
 
 	_overlayRaised = false;
 	markAllDirty();
@@ -2079,7 +2079,7 @@ void DOSGraphicsManager::renderRectDither(byte *dst, const Common::Rect &r) {
 	}
 }
 
-// A high colour cursor on the 256 colour screen: nearest colour, no pattern
+// A high color cursor on the 256 color screen: nearest color, no pattern
 void DOSGraphicsManager::drawCursorDithered(byte *dst, const Common::Rect &clip) {
 	const int ox = _hostMouseX - _hotX;
 	const int oy = _hostMouseY - _hotY;
@@ -2102,7 +2102,7 @@ void DOSGraphicsManager::drawCursorDithered(byte *dst, const Common::Rect &clip)
 	}
 }
 
-// Whether the menus get a high colour mode, once their size is known
+// Whether the menus get a high color mode, once their size is known
 void DOSGraphicsManager::chooseGuiDepth() {
 	_guiBpp = 8;
 
@@ -2114,7 +2114,7 @@ void DOSGraphicsManager::chooseGuiDepth() {
 
 	listDirectModes();
 
-	// The same size as the 256 colour menu; RGB565 ahead of 555
+	// The same size as the 256 color menu; RGB565 ahead of 555
 	int pick = -1;
 	for (int i = 0; i < _directCount; i++) {
 		if (_direct[i].width == _guiW && _direct[i].height == _guiH) {
@@ -2124,7 +2124,7 @@ void DOSGraphicsManager::chooseGuiDepth() {
 	}
 	if (pick < 0) {
 		if (depth == "16")
-			_modeWarnings.push_back(Common::String::format("DOSGFX: no high colour mode of %dx%d; menus use 256 colours", _guiW, _guiH));
+			_modeWarnings.push_back(Common::String::format("DOSGFX: no high color mode of %dx%d; menus use 256 colors", _guiW, _guiH));
 		return;
 	}
 
@@ -2150,7 +2150,7 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 		return;
 	}
 
-	// A 256 colour game screen cannot be shown on a high colour one (it is only
+	// A 256 color game screen cannot be shown on a high color one (it is only
 	// there between a menu and the game that replaces it): black
 	const bool haveGame = _screen.getPixels() && _screen.format.bytesPerPixel == 2;
 	const int gameW = haveGame ? _screen.w * _scale : 0;
@@ -2200,13 +2200,13 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 void DOSGraphicsManager::rebuildCursorMap16() {
 	_cursorMapDirty = false;
 
-	// The colours of a palettised cursor, as pixels of the card's format
+	// The colors of a palettized cursor, as pixels of the card's format
 	const byte *pal = _cursorPaletteEnabled ? _cursorPalette : _palette;
 	for (int i = 0; i < 256; i++)
 		_cursorMap16[i] = (uint16)_physFormat.RGBToColor(pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]);
 }
 
-/** Draw the cursor into a high colour frame, but only the part inside clip. */
+/** Draw the cursor into a high color frame, but only the part inside clip. */
 void DOSGraphicsManager::drawCursor16(byte *dst, const Common::Rect &clip) {
 	if (_cursorMapDirty)
 		rebuildCursorMap16();

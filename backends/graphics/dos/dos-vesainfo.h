@@ -39,7 +39,7 @@ enum {
 /** VBE memory models (offset 0x1B of the mode information block) */
 enum {
 	kDosVesaPackedPixel = 4,        ///< one byte a pixel at 8 bits per pixel
-	kDosVesaDirectColour = 6        ///< the colour fields described at offset 0x1F
+	kDosVesaDirectColor = 6        ///< the color fields described at offset 0x1F
 };
 
 /** The fields of the VBE "mode information block" that the port uses. */
@@ -53,7 +53,7 @@ struct VesaModeInfo {
 	uint16 xResolution;
 	uint16 yResolution;
 	byte bitsPerPixel;
-	byte memoryModel;           ///< kDosVesaPackedPixel, kDosVesaDirectColour, ...
+	byte memoryModel;           ///< kDosVesaPackedPixel, kDosVesaDirectColor, ...
 	uint32 physBase;            ///< linear framebuffer address (VBE 2.0)
 };
 
@@ -82,14 +82,14 @@ inline bool dosVesaIsUsableGraphicsMode(const VesaModeInfo &mi) {
 	return (mi.attributes & kDosVesaModeSupported) && (mi.attributes & kDosVesaModeGraphics);
 }
 
-/** Is this a usable mode of 256 colours, one byte a pixel? */
-inline bool dosVesaIs256ColourMode(const VesaModeInfo &mi) {
+/** Is this a usable mode of 256 colors, one byte a pixel? */
+inline bool dosVesaIs256ColorMode(const VesaModeInfo &mi) {
 	return dosVesaIsUsableGraphicsMode(mi) && mi.bitsPerPixel == 8 && mi.memoryModel == kDosVesaPackedPixel;
 }
 
-/** Is this a usable "high colour" mode of two bytes a pixel? */
-inline bool dosVesaIsHighColourMode(const VesaModeInfo &mi) {
-	return dosVesaIsUsableGraphicsMode(mi) && mi.memoryModel == kDosVesaDirectColour &&
+/** Is this a usable "high color" mode of two bytes a pixel? */
+inline bool dosVesaIsHighColorMode(const VesaModeInfo &mi) {
+	return dosVesaIsUsableGraphicsMode(mi) && mi.memoryModel == kDosVesaDirectColor &&
 	       (mi.bitsPerPixel == 15 || mi.bitsPerPixel == 16);
 }
 
@@ -99,7 +99,7 @@ inline bool dosVesaHasLinearFramebuffer(const VesaModeInfo &mi) {
 }
 
 /**
- * The colour fields of a high colour mode, from its mode information block. A BIOS that
+ * The color fields of a high color mode, from its mode information block. A BIOS that
  * does not describe them gets the usual layouts: 5-6-5 at 16 bits, 5-5-5 at 15.
  *
  * @param block  the mode information block

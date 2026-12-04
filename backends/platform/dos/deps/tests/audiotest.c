@@ -40,10 +40,10 @@ int main(void) {
 	if (aac)
 		NeAACDecClose(aac);
 
-	/* Musepack: the stream info structure initialises */
+	/* Musepack: the stream info structure initializes */
 	mpc_streaminfo info;
 	mpc_streaminfo_init(&info);
-	printf("libmpcdec: stream info initialised (%u Hz)\n", (unsigned)info.sample_freq);
+	printf("libmpcdec: stream info initialized (%u Hz)\n", (unsigned)info.sample_freq);
 
 	printf("RESULT: %s\n", ok ? "OK" : "FAILED");
 	return ok ? 0 : 1;

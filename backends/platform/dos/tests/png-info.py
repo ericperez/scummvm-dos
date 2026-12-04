@@ -10,7 +10,7 @@ import sys
 import zlib
 
 SIGNATURE = b'\x89PNG\r\n\x1a\n'
-CHANNELS = {2: 3, 3: 1, 6: 4}   # colour type: samples a pixel
+CHANNELS = {2: 3, 3: 1, 6: 4}   # color type: samples a pixel
 
 
 def paeth(left, up, upLeft):
@@ -26,15 +26,15 @@ def decode(path):
     if data[:8] != SIGNATURE:
         raise ValueError('not a PNG file')
     pos, idat, palette = 8, b'', None
-    width = height = colour = None
+    width = height = color = None
     while pos < len(data):
         length, kind = struct.unpack('>I4s', data[pos:pos + 8])
         body = data[pos + 8:pos + 8 + length]
         pos += 12 + length
         if kind == b'IHDR':
-            width, height, depth, colour, _, _, interlace = struct.unpack('>IIBBBBB', body)
-            if depth != 8 or colour not in CHANNELS or interlace:
-                raise ValueError('unsupported PNG (depth %d, colour type %d, interlace %d)' % (depth, colour, interlace))
+            width, height, depth, color, _, _, interlace = struct.unpack('>IIBBBBB', body)
+            if depth != 8 or color not in CHANNELS or interlace:
+                raise ValueError('unsupported PNG (depth %d, color type %d, interlace %d)' % (depth, color, interlace))
         elif kind == b'PLTE':
             palette = body
         elif kind == b'IDAT':
@@ -44,7 +44,7 @@ def decode(path):
     if width is None:
         raise ValueError('no IHDR chunk')
     raw = zlib.decompress(idat)
-    bpp = CHANNELS[colour]
+    bpp = CHANNELS[color]
     stride = width * bpp
     if len(raw) != height * (stride + 1):
         raise ValueError('image data of %d bytes, not %d' % (len(raw), height * (stride + 1)))
@@ -67,7 +67,7 @@ def decode(path):
             elif kind == 4:
                 line[index] = (line[index] + paeth(left, up, upLeft)) & 255
         for column in range(width):
-            if colour == 3:
+            if color == 3:
                 if palette is None:
                     raise ValueError('a palette image without a PLTE chunk')
                 rgb = palette[line[column] * 3:line[column] * 3 + 3]

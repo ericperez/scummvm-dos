@@ -25,7 +25,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-// Choosing the launcher's resolution from the card's VESA 256 colour modes and, when the
+// Choosing the launcher's resolution from the card's VESA 256 color modes and, when the
 // monitor answers DDC, its EDID; no DOS calls, so unit tested on the host
 
 /** The size of a video mode, in pixels */

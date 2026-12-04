@@ -139,7 +139,7 @@ build_freetype() {
 }
 
 build_mpeg2() {
-  # Only the decoder: the colour conversion helper (libmpeg2convert) wants
+  # Only the decoder: the color conversion helper (libmpeg2convert) wants
   # 32-byte alignment, which DJGPP's file format cannot give, and ScummVM does
   # its own conversion
   configured libmpeg2 --disable-sdl

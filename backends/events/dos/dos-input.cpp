@@ -181,12 +181,12 @@ static const unsigned kGamePort = 0x201;
 static const int kJoyTimeout = 8000;
 
 static bool g_joyPresent = false;
-static int g_joyCenterX = 0, g_joyCenterY = 0; ///< timer length with the stick centred, in port reads
+static int g_joyCenterX = 0, g_joyCenterY = 0; ///< timer length with the stick centerd, in port reads
 static uint32 g_joyLastMs = 0;
 static int g_joyButtons = 0;                    ///< the buttons last reported pressed (dosJoyButtons())
 static int16 g_joyPositions[2] = { 0, 0 };      ///< the axis positions last reported
 
-// Testing aid, from SCUMMVM_DOS_JOYTEST=1: no port reads, but a stick that is centred, then has button 1
+// Testing aid, from SCUMMVM_DOS_JOYTEST=1: no port reads, but a stick that is centerd, then has button 1
 // pressed and let go, then is pushed all the way right and let go again (g_joyTestScript)
 static bool g_joyTest = false;
 static uint32 g_joyTestNowMs = 0;   ///< the time of the reading asked for
@@ -197,7 +197,7 @@ struct DosJoyTestStep {
 	int rawX, rawY, buttons;
 };
 static const DosJoyTestStep g_joyTestScript[] = {
-	{ 1000, 100, 100, 0 },   // centred
+	{ 1000, 100, 100, 0 },   // centerd
 	{ 1300, 100, 100, 1 },   // button 1 pressed
 	{ 1500, 100, 100, 0 },
 	{ 3000, 200, 100, 0 },   // all the way right
@@ -266,7 +266,7 @@ static bool joyRead(int &x, int &y, int &buttons) {
 bool dosJoystickInit() {
 	g_joyTest = dosTestingAids().joyTest != nullptr;
 
-	// The stick must be centred now. Take a few readings: all must complete, and
+	// The stick must be centerd now. Take a few readings: all must complete, and
 	// agree with each other to within a quarter.
 	int sumX = 0, sumY = 0, minX = 1 << 30, maxX = 0, minY = 1 << 30, maxY = 0;
 	const int kSamples = 6;
@@ -312,10 +312,10 @@ int dosJoystickUpdate(uint32 nowMs, Common::Event *events) {
 
 	// The axes (dos-joystick.h): a dead zone in the middle, then the whole range of a joystick axis
 	const int raws[2] = { x, y };
-	const int centres[2] = { g_joyCenterX, g_joyCenterY };
+	const int centers[2] = { g_joyCenterX, g_joyCenterY };
 	const int axisIds[2] = { Common::JOYSTICK_AXIS_LEFT_STICK_X, Common::JOYSTICK_AXIS_LEFT_STICK_Y };
 	for (int axis = 0; axis < 2; axis++) {
-		const int16 position = dosJoyAxisPosition(raws[axis], centres[axis]);
+		const int16 position = dosJoyAxisPosition(raws[axis], centers[axis]);
 		if (position == g_joyPositions[axis])
 			continue;
 		g_joyPositions[axis] = position;

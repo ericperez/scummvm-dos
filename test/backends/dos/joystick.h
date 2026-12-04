@@ -32,7 +32,7 @@ public:
 		TS_ASSERT_EQUALS(dosJoyButtonId(3), (int)Common::JOYSTICK_BUTTON_Y);
 	}
 
-	void test_a_steady_centred_stick_is_calibrated() {
+	void test_a_steady_centerd_stick_is_calibrated() {
 		int cx = 0, cy = 0;
 		TS_ASSERT(dosJoyCalibrated(600, 780, 98, 102, 128, 132, 6, cx, cy));
 		TS_ASSERT_EQUALS(cx, 100);
@@ -41,22 +41,22 @@ public:
 
 	void test_readings_that_scatter_are_not_a_stick() {
 		int cx = 0, cy = 0;
-		// Centre 100, but the readings range over 60..140: nothing is attached
+		// Center 100, but the readings range over 60..140: nothing is attached
 		TS_ASSERT(!dosJoyCalibrated(600, 600, 60, 140, 98, 102, 6, cx, cy));
 		TS_ASSERT(!dosJoyCalibrated(600, 600, 98, 102, 60, 140, 6, cx, cy));
 	}
 
-	void test_the_spread_may_be_a_quarter_of_the_centre() {
+	void test_the_spread_may_be_a_quarter_of_the_center() {
 		int cx = 0, cy = 0;
 		TS_ASSERT(dosJoyCalibrated(600, 600, 90, 110, 90, 110, 6, cx, cy));      // 20 * 4 = 80 <= 100
 		TS_ASSERT(dosJoyCalibrated(600, 600, 88, 113, 90, 110, 6, cx, cy));      // 25 * 4 = 100: still fine
 		TS_ASSERT(!dosJoyCalibrated(600, 600, 87, 113, 90, 110, 6, cx, cy));     // 26 * 4 = 104: too much
 	}
 
-	void test_a_centre_too_small_to_measure_is_refused() {
+	void test_a_center_too_small_to_measure_is_refused() {
 		int cx = 0, cy = 0;
-		TS_ASSERT(!dosJoyCalibrated(60, 600, 10, 10, 100, 100, 6, cx, cy));      // x centre 10
-		TS_ASSERT(!dosJoyCalibrated(600, 60, 100, 100, 10, 10, 6, cx, cy));      // y centre 10
+		TS_ASSERT(!dosJoyCalibrated(60, 600, 10, 10, 100, 100, 6, cx, cy));      // x center 10
+		TS_ASSERT(!dosJoyCalibrated(600, 60, 100, 100, 10, 10, 6, cx, cy));      // y center 10
 		TS_ASSERT(dosJoyCalibrated(90, 90, 15, 15, 15, 15, 6, cx, cy));          // 15 is the least
 		TS_ASSERT(!dosJoyCalibrated(84, 84, 14, 14, 14, 14, 6, cx, cy));
 	}
@@ -66,7 +66,7 @@ public:
 		TS_ASSERT(!dosJoyCalibrated(0, 0, 0, 0, 0, 0, 0, cx, cy));
 	}
 
-	void test_a_stick_at_rest_is_at_the_centre() {
+	void test_a_stick_at_rest_is_at_the_center() {
 		TS_ASSERT_EQUALS(dosJoyAxisPosition(100, 100), 0);
 		TS_ASSERT_EQUALS(dosJoyAxisPosition(100, 0), 0);         // no calibration: nothing
 	}

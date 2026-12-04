@@ -26,7 +26,7 @@
 #include "common/keyboard.h"
 
 /**
- * Initialise the INT 33h mouse driver for a screen of this size, after the
+ * Initialize the INT 33h mouse driver for a screen of this size, after the
  * video mode is set (the driver's range depends on the mode).
  *
  * @return true if a mouse driver is present.
@@ -47,7 +47,7 @@ void dosMouseSetPosition(int x, int y);
 int dosMouseTakeWheel();
 
 /**
- * Look for a centred joystick on the game port (only with joystick_num set).
+ * Look for a centerd joystick on the game port (only with joystick_num set).
  *
  * @return true if a joystick was found.
  */

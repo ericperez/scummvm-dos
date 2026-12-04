@@ -646,8 +646,8 @@ public:
 		kFeatureStaleMousePositionWorkaround,
 
 		/**
-		 * The backend cannot show more than 256 colours natively (at best it dithers). Game options
-		 * that only make sense in true colour, such as "Use RGB rendering" of the SCI engine, are
+		 * The backend cannot show more than 256 colors natively (at best it dithers). Game options
+		 * that only make sense in true color, such as "Use RGB rendering" of the SCI engine, are
 		 * not offered. Off by default: a backend that has the feature is the exception.
 		 */
 		kFeatureNoTrueColor,

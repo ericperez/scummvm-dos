@@ -24,16 +24,16 @@
 
 #include <stdint.h>
 
-// High colour (15/16 bit) games on a 256 colour screen, for cards without the video memory
-// for a high colour mode: a fixed 6x7x6 colour cube with 4x4 Bayer ordered dithering, and
+// High color (15/16 bit) games on a 256 color screen, for cards without the video memory
+// for a high color mode: a fixed 6x7x6 color cube with 4x4 Bayer ordered dithering, and
 // plain (undithered) tables for the mouse cursor. No DOS calls, so unit tested on the host.
 
-/** The colour cube */
+/** The color cube */
 enum {
 	kDitherRed = 6,                                            ///< levels of red
 	kDitherGreen = 7,                                          ///< levels of green
 	kDitherBlue = 6,                                           ///< levels of blue
-	kDitherColours = kDitherRed * kDitherGreen * kDitherBlue,  ///< 252 palette entries are used
+	kDitherColors = kDitherRed * kDitherGreen * kDitherBlue,  ///< 252 palette entries are used
 	kDitherMulRed = kDitherGreen * kDitherBlue,                ///< palette index step of one red level
 	kDitherMulGreen = kDitherBlue,
 	kDitherMulBlue = 1
@@ -96,10 +96,10 @@ static inline void dosPlainChannelTable(uint8_t *table, int bits, int levels, in
 	}
 }
 
-/** The palette (8 bits per component): the 252 colour cube entries, then four unused greys */
+/** The palette (8 bits per component): the 252 color cube entries, then four unused grays */
 static inline void dosDitherPalette(uint8_t pal[256][3]) {
 	for (int i = 0; i < 256; i++) {
-		if (i < kDitherColours) {
+		if (i < kDitherColors) {
 			int ri = i / kDitherMulRed;
 			int gi = (i % kDitherMulRed) / kDitherMulGreen;
 			int bi = i % kDitherMulGreen;
@@ -107,8 +107,8 @@ static inline void dosDitherPalette(uint8_t pal[256][3]) {
 			pal[i][1] = (uint8_t)((gi * 255 + (kDitherGreen - 1) / 2) / (kDitherGreen - 1));
 			pal[i][2] = (uint8_t)((bi * 255 + (kDitherBlue - 1) / 2) / (kDitherBlue - 1));
 		} else {
-			uint8_t grey = (uint8_t)((i - kDitherColours + 1) * 255 / 4);
-			pal[i][0] = pal[i][1] = pal[i][2] = grey;
+			uint8_t gray = (uint8_t)((i - kDitherColors + 1) * 255 / 4);
+			pal[i][0] = pal[i][1] = pal[i][2] = gray;
 		}
 	}
 }
@@ -155,13 +155,13 @@ static inline void dosDitherRowReference(uint8_t *d, const uint16_t *s, int x0, 
 // The fixed 3-3-2 palette shown while the overlay (the launcher, the menus) is visible: an index
 // holds 3 bits of red, 3 of green and 2 of blue
 
-/** The closest 3-3-2 palette index of an 8-bit-per-component colour. */
+/** The closest 3-3-2 palette index of an 8-bit-per-component color. */
 static inline uint8_t dosRgbTo332(uint8_t r, uint8_t g, uint8_t b) {
 	return (uint8_t)(((r >> 5) << 5) | ((g >> 5) << 2) | (b >> 6));
 }
 
 /**
- * The colour of a 3-3-2 palette index, as the VGA DAC takes it (6 bits a component).
+ * The color of a 3-3-2 palette index, as the VGA DAC takes it (6 bits a component).
  *
  * @param index    the palette index
  * @param r, g, b  set to 0..63

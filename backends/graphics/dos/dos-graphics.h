@@ -34,9 +34,9 @@
 
 /**
  * Graphics through VGA mode 13h (up to 320x200) and VESA modes (larger games,
- * the menus, and high colour).
+ * the menus, and high color).
  *
- * A smaller game screen is centred. On a 256 colour screen the RGB565 overlay
+ * A smaller game screen is centerd. On a 256 color screen the RGB565 overlay
  * is shown through a fixed 3-3-2 palette. The cursor is drawn in software, and
  * only what changed is sent to video memory.
  *
@@ -196,7 +196,7 @@ private:
 	bool setLauncherMode();
 
 	/**
-	 * The card's 256 colour modes that the monitor (when its size is known) and the video memory can take (see
+	 * The card's 256 color modes that the monitor (when its size is known) and the video memory can take (see
 	 * dosModeFits()); the others are named once in the log.
 	 */
 	int listFittingModes(DosModeSize *modes, int maxCount, int *vbeVersion = nullptr);
@@ -205,12 +205,12 @@ private:
 	void noteRefusedModes(const Common::String &refused, bool haveMonitor, int monitorW, int monitorH, long videoMemory);
 
 	#ifdef USE_RGB_COLOR
-	// High colour (15 and 16 bit) screens
+	// High color (15 and 16 bit) screens
 
-	/** Ask the card, once, which high colour modes it has. */
+	/** Ask the card, once, which high color modes it has. */
 	void listDirectModes();
 
-	/** Decide whether the menus use a high colour mode of the size already chosen. */
+	/** Decide whether the menus use a high color mode of the size already chosen. */
 	void chooseGuiDepth();
 	static Graphics::PixelFormat modeFormat(const VesaDirectMode &m);
 
@@ -228,7 +228,7 @@ private:
 	void drawCursor16(byte *dst, const Common::Rect &clip);
 	void verifyFrame16();
 
-	// A high colour game on a 256 colour screen (see dos-dither.h)
+	// A high color game on a 256 color screen (see dos-dither.h)
 
 	bool ditherAllowed() const;
 	OSystem::TransactionError endDitherTransaction();
@@ -320,12 +320,12 @@ private:
 	void logModeNotes();
 
 	#ifdef USE_RGB_COLOR
-	// High colour
+	// High color
 
-	int _physBpp;                       ///< Bytes per physical pixel: 1, or 2 in high colour
-	Graphics::PixelFormat _physFormat;  ///< Its pixel format when it is high colour
-	int _scale;                         ///< 1, or 2 when a small high colour game is shown doubled
-	VesaDirectMode _direct[32];         ///< The card's high colour modes
+	int _physBpp;                       ///< Bytes per physical pixel: 1, or 2 in high color
+	Graphics::PixelFormat _physFormat;  ///< Its pixel format when it is high color
+	int _scale;                         ///< 1, or 2 when a small high color game is shown doubled
+	VesaDirectMode _direct[32];         ///< The card's high color modes
 	int _directCount;
 	bool _directListed;
 	Graphics::PixelFormat _pendingFormat;
@@ -337,7 +337,7 @@ private:
 	int _guiBpp;                        ///< Bits per pixel chosen for the menus: 8 or 16
 	int _guiRedPos;                     ///< When 16: the red field of that mode (11 or 10)
 
-	// A high colour game shown on a 256 colour screen, dithered
+	// A high color game shown on a 256 color screen, dithered
 
 	bool _dither;
 	uint8 _ditherR[16 * 256];           ///< per matrix entry and raw channel value: palette index share

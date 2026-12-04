@@ -175,8 +175,8 @@ int VesaDisplay::listModes(DosModeSize *out, int maxCount, int *vbeVersion) {
 		VesaModeInfo mi;
 		dosVesaParseModeInfo(mb, mi);
 
-		if (!dosVesaIs256ColourMode(mi))
-			continue; // not supported, a text mode, or not 256 colours
+		if (!dosVesaIs256ColorMode(mi))
+			continue; // not supported, a text mode, or not 256 colors
 
 		bool seen = false;
 		for (int j = 0; j < n; j++) {
@@ -265,8 +265,8 @@ bool VesaDisplay::findMode(int width, int height, bool wantLinear, uint16_t &mod
 		VesaModeInfo mi;
 		dosVesaParseModeInfo(mb, mi);
 
-		if (!dosVesaIs256ColourMode(mi))
-			continue; // not supported, a text mode, or not 256 colours
+		if (!dosVesaIs256ColorMode(mi))
+			continue; // not supported, a text mode, or not 256 colors
 		if (mi.xResolution != width || mi.yResolution != height)
 			continue;
 		if (wantLinear && !dosVesaHasLinearFramebuffer(mi))
@@ -510,8 +510,8 @@ int VesaDisplay::listDirectModes(VesaDirectMode *out, int maxCount) {
 		VesaModeInfo mi;
 		dosVesaParseModeInfo(mb, mi);
 
-		if (!dosVesaIsHighColourMode(mi))
-			continue; // not supported, a text mode, or not direct colour at two bytes a pixel
+		if (!dosVesaIsHighColorMode(mi))
+			continue; // not supported, a text mode, or not direct color at two bytes a pixel
 
 		uint8_t rs, rp, gs, gp, bs, bp;
 		if (!dosVesaDirectFields(mb, mi.bitsPerPixel, rs, rp, gs, gp, bs, bp))
@@ -564,7 +564,7 @@ bool VesaDisplay::setDirectMode(int width, int height, int bpp, int redPos, bool
 
 			VesaModeInfo m;
 			dosVesaParseModeInfo(mb, m);
-			if (!dosVesaIsHighColourMode(m) || m.bitsPerPixel != bpp)
+			if (!dosVesaIsHighColorMode(m) || m.bitsPerPixel != bpp)
 				continue;
 			if (m.xResolution != width || m.yResolution != height)
 				continue;

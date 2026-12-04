@@ -4,7 +4,7 @@
 
 /**
  * The VESA BIOS Extension blocks as the DOS port reads them: the fields of a mode, which modes it can
- * use, the colour fields of high colour modes, how many display pages fit in video memory, and the
+ * use, the color fields of high color modes, how many display pages fit in video memory, and the
  * banks a run of bytes crosses when there is no linear framebuffer. See dos-vesainfo.h.
  */
 class DosVesaTestSuite : public CxxTest::TestSuite {
@@ -14,7 +14,7 @@ public:
 	}
 
 	void test_mode_information_block_fields() {
-		// A 640x480 256 colour mode of an S3 card: 64 KB banks at A000, linear framebuffer at E0000000
+		// A 640x480 256 color mode of an S3 card: 64 KB banks at A000, linear framebuffer at E0000000
 		WRITE_LE_UINT16(_block + 0x00, 0x009B);
 		_block[0x02] = 0x07;
 		WRITE_LE_UINT16(_block + 0x04, 64);
@@ -40,9 +40,9 @@ public:
 		TS_ASSERT_EQUALS(mi.bitsPerPixel, 8);
 		TS_ASSERT_EQUALS(mi.memoryModel, 4);
 		TS_ASSERT_EQUALS(mi.physBase, 0xE0000000u);
-		TS_ASSERT(dosVesaIs256ColourMode(mi));
+		TS_ASSERT(dosVesaIs256ColorMode(mi));
 		TS_ASSERT(dosVesaHasLinearFramebuffer(mi));
-		TS_ASSERT(!dosVesaIsHighColourMode(mi));
+		TS_ASSERT(!dosVesaIsHighColorMode(mi));
 	}
 
 	void test_the_block_is_little_endian_byte_by_byte() {
@@ -60,39 +60,39 @@ public:
 
 	void test_modes_that_cannot_be_used() {
 		VesaModeInfo mi = mode256();
-		TS_ASSERT(dosVesaIs256ColourMode(mi));
+		TS_ASSERT(dosVesaIs256ColorMode(mi));
 
 		mi.attributes = kDosVesaModeGraphics;               // not supported by the monitor or card
-		TS_ASSERT(!dosVesaIs256ColourMode(mi));
+		TS_ASSERT(!dosVesaIs256ColorMode(mi));
 		mi.attributes = kDosVesaModeSupported;              // a text mode
-		TS_ASSERT(!dosVesaIs256ColourMode(mi));
+		TS_ASSERT(!dosVesaIs256ColorMode(mi));
 
 		mi = mode256();
 		mi.memoryModel = 3;                                 // 8 bits but planar
-		TS_ASSERT(!dosVesaIs256ColourMode(mi));
+		TS_ASSERT(!dosVesaIs256ColorMode(mi));
 		mi = mode256();
-		mi.bitsPerPixel = 4;                                // 16 colours
-		TS_ASSERT(!dosVesaIs256ColourMode(mi));
+		mi.bitsPerPixel = 4;                                // 16 colors
+		TS_ASSERT(!dosVesaIs256ColorMode(mi));
 	}
 
-	void test_high_colour_modes() {
+	void test_high_color_modes() {
 		VesaModeInfo mi = mode256();
-		mi.memoryModel = kDosVesaDirectColour;
+		mi.memoryModel = kDosVesaDirectColor;
 		mi.bitsPerPixel = 16;
-		TS_ASSERT(dosVesaIsHighColourMode(mi));
-		TS_ASSERT(!dosVesaIs256ColourMode(mi));
+		TS_ASSERT(dosVesaIsHighColorMode(mi));
+		TS_ASSERT(!dosVesaIs256ColorMode(mi));
 		mi.bitsPerPixel = 15;
-		TS_ASSERT(dosVesaIsHighColourMode(mi));
+		TS_ASSERT(dosVesaIsHighColorMode(mi));
 		mi.bitsPerPixel = 24;                               // three bytes a pixel
-		TS_ASSERT(!dosVesaIsHighColourMode(mi));
+		TS_ASSERT(!dosVesaIsHighColorMode(mi));
 		mi.bitsPerPixel = 32;
-		TS_ASSERT(!dosVesaIsHighColourMode(mi));
+		TS_ASSERT(!dosVesaIsHighColorMode(mi));
 		mi.bitsPerPixel = 16;
 		mi.memoryModel = kDosVesaPackedPixel;
-		TS_ASSERT(!dosVesaIsHighColourMode(mi));
-		mi.memoryModel = kDosVesaDirectColour;
+		TS_ASSERT(!dosVesaIsHighColorMode(mi));
+		mi.memoryModel = kDosVesaDirectColor;
 		mi.attributes = kDosVesaModeGraphics;
-		TS_ASSERT(!dosVesaIsHighColourMode(mi));
+		TS_ASSERT(!dosVesaIsHighColorMode(mi));
 	}
 
 	void test_a_linear_framebuffer_needs_the_flag_and_an_address() {
@@ -105,7 +105,7 @@ public:
 		TS_ASSERT(!dosVesaHasLinearFramebuffer(mi));
 	}
 
-	void test_colour_fields_the_bios_describes() {
+	void test_color_fields_the_bios_describes() {
 		setFields(5, 11, 6, 5, 5, 0);
 		byte rs, rp, gs, gp, bs, bp;
 		TS_ASSERT(dosVesaDirectFields(_block, 16, rs, rp, gs, gp, bs, bp));
@@ -122,7 +122,7 @@ public:
 		TS_ASSERT_EQUALS(bp, 10);
 	}
 
-	void test_colour_fields_the_bios_leaves_out() {
+	void test_color_fields_the_bios_leaves_out() {
 		byte rs, rp, gs, gp, bs, bp;
 		TS_ASSERT(dosVesaDirectFields(_block, 16, rs, rp, gs, gp, bs, bp)); // RGB565
 		TS_ASSERT_EQUALS(rs, 5);
@@ -141,9 +141,9 @@ public:
 		TS_ASSERT_EQUALS(bp, 0);
 	}
 
-	void test_colour_fields_the_port_cannot_convert_to() {
+	void test_color_fields_the_port_cannot_convert_to() {
 		byte rs, rp, gs, gp, bs, bp;
-		setFields(4, 8, 4, 4, 4, 0);                      // 12-bit colour
+		setFields(4, 8, 4, 4, 4, 0);                      // 12-bit color
 		TS_ASSERT(!dosVesaDirectFields(_block, 16, rs, rp, gs, gp, bs, bp));
 		setFields(9, 18, 9, 9, 9, 0);                     // more than 8 bits a field
 		TS_ASSERT(!dosVesaDirectFields(_block, 16, rs, rp, gs, gp, bs, bp));
@@ -173,7 +173,7 @@ public:
 		TS_ASSERT_EQUALS(dosVesaPages(1024, 640, 480, 3), 3);    // 300 KB a page: 3 in 1 MB
 		TS_ASSERT_EQUALS(dosVesaPages(1024, 640, 480, 2), 2);    // no more than asked for
 		TS_ASSERT_EQUALS(dosVesaPages(512, 640, 480, 3), 1);     // only one fits in 512 KB
-		TS_ASSERT_EQUALS(dosVesaPages(1024, 1600, 600, 3), 1);   // 800x600 high colour: 937 KB a page
+		TS_ASSERT_EQUALS(dosVesaPages(1024, 1600, 600, 3), 1);   // 800x600 high color: 937 KB a page
 		TS_ASSERT_EQUALS(dosVesaPages(2048, 1600, 600, 3), 2);
 		TS_ASSERT_EQUALS(dosVesaPages(4096, 320, 200, 3), 3);
 	}
