@@ -49,7 +49,8 @@ The folder holds:
     SCUMMVM.EXE    the program
     CWSDPMI.EXE    the DPMI host, started when no other one is running
                    (CWSDPMI is free software; you have the right to its source:
-                   https://sandmann.dotster.com/cwsdpmi/, csdpmi7s.zip)
+                   https://sandmann.dotster.com/cwsdpmi/, csdpmi7s.zip;
+                   license: LICENSES\INDEX.TXT, LICENSES\CWSDPMI\CWSDPMI.DOC)
     PLUGINS        the game engines, one .DXE file each; only the engine of
                    the game being played is loaded into memory
     OPENMPT.DXE    tracker music (MOD, S3M, XM, IT), loaded only for the games
