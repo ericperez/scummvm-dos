@@ -48,8 +48,6 @@ static const unsigned kDataPort = 0x389;
 static const unsigned kAddressPort2 = 0x38A;
 static const unsigned kDataPort2 = 0x38B;
 
-static unsigned g_writeCount = 0;
-
 // True if the chip is an OPL3 (YMF262): found out while testing for the chip
 static bool g_isOpl3 = false;
 
@@ -57,13 +55,6 @@ static bool g_isOpl3 = false;
 static bool g_chipInUse = false;
 static bool g_exitHandlerSet = false;
 static int g_presentCached = -1;
-
-/** Number of register writes since the last call, for the OPL3 self-test. */
-unsigned takeWriteCount() {
-	unsigned n = g_writeCount;
-	g_writeCount = 0;
-	return n;
-}
 
 // The chip needs 3.3 us after a register number and 23 us after a value; each
 // status port read takes about 1 us on the ISA bus
@@ -84,7 +75,6 @@ static void writeRegister(unsigned reg, unsigned value) {
 		outportb(kDataPort, value);
 	}
 	settle(35);
-	g_writeCount++;
 }
 
 // By the timer chip, not port reads, so the wait is right under emulators too
@@ -137,7 +127,6 @@ bool isPresent() {
 
 	// An OPL2 leaves bits 1 and 2 of the status register set, an OPL3 clears them
 	g_isOpl3 = g_presentCached && (statusBefore & 0x06) == 0x00;
-	g_writeCount = 0;
 	return g_presentCached != 0;
 }
 
@@ -246,37 +235,6 @@ private:
 // For OSystem_DOS::quit(), which leaves through _exit() and so runs no atexit handlers
 void dosOplSilence() {
 	OPL::DOSHardware::silenceAtExit();
-}
-
-/**
- * Testing aid (SCUMMVM_DOS_OPL3TEST=1): ask for an OPL3 as a game would, and
- * write to both register sets. The result goes to the log.
- */
-void dosOpl3SelfTest() {
-	OPL::Config::DriverId drv = OPL::Config::detect(OPL::Config::kOpl3);
-	if (drv < 0) {
-		warning("DOSOPL3TEST: OPL3 request declined (no OPL3 chip)");
-		return;
-	}
-
-	OPL::OPL *opl = OPL::Config::create(drv, OPL::Config::kOpl3);
-	if (!opl || !opl->init()) {
-		warning("DOSOPL3TEST: could not start driver %d", (int)drv);
-		delete opl;
-		return;
-	}
-
-	OPL::DOSHardware::takeWriteCount();
-	opl->writeReg(0x105, 0x01);  // OPL3 mode on
-	opl->writeReg(0x1C0, 0x30);  // second set: voice 0 to both speakers
-	opl->writeReg(0x0C0, 0x30);  // first set
-	opl->write(0x38A, 0xC1);     // port level: second set, register 0xC1...
-	opl->write(0x38B, 0x30);     // ...written through the data port
-	unsigned writes = OPL::DOSHardware::takeWriteCount();
-	delete opl;
-
-	warning("DOSOPL3TEST: OK driver %d (%s), %u register writes, OPL3 chip",
-	        (int)drv, drv == 20 ? "hardware" : "emulator", writes);
 }
 
 #endif // USE_DOS_DRIVER

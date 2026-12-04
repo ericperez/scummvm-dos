@@ -374,7 +374,7 @@ bool DOSGraphicsManager::chooseGuiMode(int &width, int &height) {
 		_modeNotes.push_back(Common::String::format("DOSGFX: no %dx%d 256 colour mode that the card and the monitor can show; choosing one", explicitW, explicitH));
 	}
 
-	DosModeSize best;
+	DosModeSize best = { 0, 0 };
 	if (!dosChooseGuiMode(modes, count, maxW, maxH, haveNative, nativeW, nativeH, best)) {
 		_modeWarnings.push_back(Common::String::format("DOSGFX: no 256 colour mode suits (limit %dx%d); menus use VGA mode 13h", maxW, maxH));
 		return false;
@@ -1773,27 +1773,6 @@ void DOSGraphicsManager::listDirectModes() {
 
 	_directCount = VesaDisplay::listDirectModes(_direct, 32);
 
-	// Testing aid: SCUMMVM_DOS_DIRECT_MINW=<width> hides the narrower high colour modes
-	if (const char *minw = getenv("SCUMMVM_DOS_DIRECT_MINW")) {
-		int kept = 0;
-		for (int i = 0; i < _directCount; i++) {
-			if (_direct[i].width >= atoi(minw))
-				_direct[kept++] = _direct[i];
-		}
-		_directCount = kept;
-	}
-
-	// SCUMMVM_DOS_DIRECT_MAXW=<width> the same for modes wider than that: a card
-	// with little video memory has no high colour mode of 640x480
-	if (const char *maxw = getenv("SCUMMVM_DOS_DIRECT_MAXW")) {
-		int kept = 0;
-		for (int i = 0; i < _directCount; i++) {
-			if (_direct[i].width <= atoi(maxw))
-				_direct[kept++] = _direct[i];
-		}
-		_directCount = kept;
-	}
-
 	// Only the modes the monitor and the video memory can take
 	int monitorW, monitorH;
 	const bool haveMonitor = VesaDisplay::monitorSize(monitorW, monitorH);
@@ -1936,16 +1915,10 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 	if (_pendingW == 0 || _pendingH == 0 || _pendingW > kGuiMaxWidth || _pendingH > kGuiMaxHeight)
 		return OSystem::kTransactionSizeChangeFailed;
 
-	// SCUMMVM_DOS_DITHER=force shows every high colour game dithered in 256
-	// colours, to try that where the card does have the modes
-	const char *force = getenv("SCUMMVM_DOS_DITHER");
-	const bool forced = force && !strcmp(force, "force");
-
 	VesaDirectMode mode;
 	int scale = 1;
-	if (forced || !pickDirectMode(_pendingW, _pendingH, _pendingFormat, mode, scale)) {
-		if (!forced)
-			warning("DOSGFX: no high colour mode holds %ux%u", _pendingW, _pendingH);
+	if (!pickDirectMode(_pendingW, _pendingH, _pendingFormat, mode, scale)) {
+		warning("DOSGFX: no high colour mode holds %ux%u", _pendingW, _pendingH);
 		return endDitherTransaction();
 	}
 	if (!setPhysicalDirect(mode))
@@ -1978,14 +1951,12 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 
 // A high colour game on a 256 colour screen, dithered, when no high colour mode holds it
 //
-//   dos_16bit_fallback (or SCUMMVM_DOS_DITHER)  false/0 turns it off; "force" uses it always (testing)
+//   dos_16bit_fallback  false turns it off
 
 bool DOSGraphicsManager::ditherAllowed() const {
 	bool allowed = true;
 	if (ConfMan.hasKey("dos_16bit_fallback"))
 		allowed = ConfMan.getBool("dos_16bit_fallback");
-	if (const char *env = getenv("SCUMMVM_DOS_DITHER"))
-		allowed = strcmp(env, "force") == 0 || atoi(env) != 0;
 	return allowed;
 }
 
@@ -2309,69 +2280,6 @@ void DOSGraphicsManager::verifyFrame16() {
 		warning("DOSGFX verify: %u frames checked, %u differed (%dx%d, %d%s%s)", _verifyFrames, _verifyBad,
 		        _physW, _physH, _physFormat.bytesPerPixel * 8, _vesa.isLinear() ? ", VESA linear" : ", VESA banked",
 		        _overlayVisible ? ", overlay" : "");
-}
-
-void DOSGraphicsManager::selfTest16() {
-	warning("DOSGFX selftest: start");
-	static const int sizes[][2] = { { 320, 200 }, { 640, 480 } };
-
-	Common::List<Graphics::PixelFormat> formats = getSupportedFormats();
-	for (const auto &fmt : formats) {
-		if (fmt.bytesPerPixel != 2)
-			continue;
-
-		for (unsigned s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
-			const int w = sizes[s][0], h = sizes[s][1];
-
-			beginGFXTransaction();
-			initSize(w, h, &fmt);
-			OSystem::TransactionError err = endGFXTransaction();
-			if (err != OSystem::kTransactionSuccess) {
-				warning("DOSGFX selftest: %dx%d, red at bit %d: refused (%d)", w, h, fmt.rShift, (int)err);
-				continue;
-			}
-			warning("DOSGFX selftest: %dx%d, red at bit %d: accepted, screen format %d bytes, scale %d, offset %d,%d",
-			        w, h, fmt.rShift, (int)getScreenFormat().bytesPerPixel, _scale, _offX, _offY);
-
-			// Red grows to the right, green downwards, blue is half; a white frame
-			Graphics::Surface pat;
-			pat.create(w, h, fmt);
-			for (int y = 0; y < h; y++) {
-				uint16 *row = (uint16 *)pat.getBasePtr(0, y);
-				for (int x = 0; x < w; x++) {
-					uint8 r = x * 255 / (w - 1), g = y * 255 / (h - 1), b = 128;
-					if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2)
-						r = g = b = 255;
-					row[x] = (uint16)fmt.RGBToColor(r, g, b);
-				}
-			}
-			copyRectToScreen(pat.getPixels(), pat.pitch, 0, 0, w, h);
-			pat.free();
-
-			// An 8x8 cursor of the game's format: white, with a magenta corner that is see-through
-			const uint32 key = fmt.RGBToColor(255, 0, 255);
-			uint16 cur[64];
-			for (int i = 0; i < 64; i++)
-				cur[i] = (uint16)fmt.RGBToColor(255, 255, 255);
-			for (int i = 0; i < 4; i++)
-				cur[i] = (uint16)key;
-			setMouseCursor(cur, 8, 8, 0, 0, key, &fmt, nullptr, 0, 0);
-			showMouse(true);
-			warpMouse(w / 2, h / 2);
-
-			updateScreen();
-			saveTestScreenshot();
-		}
-	}
-
-	// And back to 256 colours, as when a high colour game ends
-	beginGFXTransaction();
-	initSize(320, 200);
-	OSystem::TransactionError err = endGFXTransaction();
-	warning("DOSGFX selftest: back to 256 colours: %s, physical %dx%d, %d byte(s) a pixel", err == OSystem::kTransactionSuccess ? "ok" : "FAILED",
-	        _physW, _physH, _physBpp);
-	updateScreen();
-	warning("DOSGFX selftest: done");
 }
 
 #endif // USE_RGB_COLOR

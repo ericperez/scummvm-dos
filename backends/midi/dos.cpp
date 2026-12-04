@@ -25,7 +25,6 @@
  * ScummVM sends them.
  *
  * Port (hex): mpu_port, else BLASTER's P field, else 330.
- * SCUMMVM_DOS_MIDILOG=1 logs the first messages sent.
  */
 
 #define FORBIDDEN_SYMBOL_ALLOW_ALL
@@ -144,8 +143,7 @@ bool probe() {
 class MidiDriver_DOS : public MidiDriver_MPU401 {
 public:
 	explicit MidiDriver_DOS(bool mt32) : _open(false), _mt32(mt32), _bytes(0), _noteOns(0),
-		_sysexCount(0), _timeouts(0), _logged(0) {
-		_log = getenv("SCUMMVM_DOS_MIDILOG") != nullptr;
+		_sysexCount(0), _timeouts(0) {
 	}
 
 	int open() override {
@@ -188,7 +186,6 @@ public:
 				put(data2);
 			if ((status & 0xF0) == 0x90 && data2)
 				_noteOns++;
-			logMessage(status, data1, data2);
 		} else if (status >= 0xF8) {
 			put(status); // real-time: a single byte
 		}
@@ -206,13 +203,6 @@ public:
 		put(0xF7);
 
 		_sysexCount++;
-		if (_log && _logged < 40) {
-			_logged++;
-			Common::String hex;
-			for (uint16 i = 0; i < length && i < 12; i++)
-				hex += Common::String::format("%02X ", msg[i]);
-			warning("DOS MIDI: sysex %u bytes: %s%s", length, hex.c_str(), length > 12 ? "..." : "");
-		}
 	}
 
 private:
@@ -232,20 +222,10 @@ private:
 		}
 		outportb(g_port, value);
 		_bytes++;
-		if (_log && (_bytes % 512) == 0)
-			warning("DOS MIDI: progress %u bytes, %u note-ons, %u sysex, %u timeouts",
-			        (unsigned)_bytes, (unsigned)_noteOns, (unsigned)_sysexCount, (unsigned)_timeouts);
 
 		// Replies and active sensing from a smart interface are never needed
 		if (!(inportb(statusPort()) & kDataNotReady))
 			(void)inportb(g_port);
-	}
-
-	void logMessage(byte status, byte data1, byte data2) {
-		if (_log && _logged < 40) {
-			_logged++;
-			warning("DOS MIDI: %02X %02X %02X", status, data1, data2);
-		}
 	}
 
 	bool _open;
@@ -254,8 +234,6 @@ private:
 	uint32 _noteOns;
 	uint32 _sysexCount;
 	uint32 _timeouts;
-	uint32 _logged;
-	bool _log;
 };
 
 // Plugin interface

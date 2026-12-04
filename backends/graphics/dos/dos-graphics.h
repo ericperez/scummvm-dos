@@ -168,10 +168,6 @@ public:
 	/** Carry out the actions of getKeymap(); registered as an event observer by the backend. */
 	bool notifyEvent(const Common::Event &event) override;
 
-	#ifdef USE_RGB_COLOR
-	/** Testing aid (SCUMMVM_DOS_SELFTEST16=1): a screenshot in each high colour format */
-	void selfTest16();
-	#endif
 
 private:
 	enum { kMaxDirty = 16 };

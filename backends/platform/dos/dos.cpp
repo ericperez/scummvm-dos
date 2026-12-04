@@ -283,14 +283,6 @@ void OSystem_DOS::initBackend() {
 	if (const char *quit = getenv("SCUMMVM_DOS_QUITAT"))
 		_quitAtMs = (uint32)atoi(quit) * 1000;
 
-	#ifdef USE_RGB_COLOR
-	// Testing aid: exercise the high colour screen without a game, then stop
-	if (getenv("SCUMMVM_DOS_SELFTEST16")) {
-		_dosGfx->selfTest16();
-		quit();
-	}
-	#endif
-
 	// Audio CDs through MSCDEX, and the tracks as files when the game has them
 	_audiocdManager = dosCreateAudioCDManager();
 
@@ -382,13 +374,10 @@ void OSystem_DOS::scriptedClicks() {
 	}
 }
 
-void dosOpl3SelfTest();
 
 void OSystem_DOS::update() {
 	if (!_selfTestsDone) {
 		_selfTestsDone = true;
-		if (getenv("SCUMMVM_DOS_OPL3TEST"))
-			dosOpl3SelfTest(); // ScummVM's configuration is loaded by now
 		if (getenv("SCUMMVM_DOS_KBDTEST"))
 			dosKeyboardSelfTest();
 		if (const char *cdMode = getenv("SCUMMVM_DOS_CDTEST"))
