@@ -65,6 +65,7 @@
 #include "backends/mixer/dos/dos-mixer.h"
 #include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/dos/dos-openmpt.h"
+#include "backends/platform/dos/dos-testing.h"
 #ifdef USE_SDL_NET
 	#include "backends/platform/dos/dos-net.h"
 #endif
@@ -272,15 +273,15 @@ void OSystem_DOS::initBackend() {
 		else
 			warning("DOS: joystick_num is set but no joystick answered on the game port");
 		// Testing aid: what the keymapper makes of the joystick's events goes to the log
-		if (getenv("SCUMMVM_DOS_JOYTEST"))
+		if (dosTestingAids().joyTest)
 			_eventManager->getEventDispatcher()->registerObserver(new DosJoyTestObserver(), 1, true);
 	}
-	if (const char *clicks = getenv("SCUMMVM_DOS_CLICKS"))
+	if (const char *clicks = dosTestingAids().clicks)
 		parseScriptedClicks(clicks);
 
-	if (const char *rtl = getenv("SCUMMVM_DOS_RTL"))
+	if (const char *rtl = dosTestingAids().rtl)
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
-	if (const char *quit = getenv("SCUMMVM_DOS_QUITAT"))
+	if (const char *quit = dosTestingAids().quitAt)
 		_quitAtMs = (uint32)atoi(quit) * 1000;
 
 	// Audio CDs through MSCDEX, and the tracks as files when the game has them
@@ -378,21 +379,21 @@ void OSystem_DOS::scriptedClicks() {
 void OSystem_DOS::update() {
 	if (!_selfTestsDone) {
 		_selfTestsDone = true;
-		if (getenv("SCUMMVM_DOS_KBDTEST"))
+		if (dosTestingAids().kbdTest)
 			dosKeyboardSelfTest();
-		if (const char *cdMode = getenv("SCUMMVM_DOS_CDTEST"))
+		if (const char *cdMode = dosTestingAids().cdTest)
 			dosCdSelfTest(cdMode);
-		if (getenv("SCUMMVM_DOS_FEATURES"))
+		if (dosTestingAids().features)
 			dosLogFeatures();
-		if (getenv("SCUMMVM_DOS_DRIVETEST"))
+		if (dosTestingAids().driveTest)
 			dosDriveSelfTest();
 		#ifdef DYNAMIC_MODULES
-		if (const char *engines = getenv("SCUMMVM_DOS_PLUGINTEST"))
+		if (const char *engines = dosTestingAids().pluginTest)
 			dosPluginSelfTest(engines);
 		#endif
 
 		// Testing aid: quit at the first event, after any self-tests
-		if (getenv("SCUMMVM_DOS_TESTEXIT")) {
+		if (dosTestingAids().testExit) {
 			Common::Event quit;
 			quit.type = Common::EVENT_QUIT;
 			getEventManager()->pushEvent(quit);

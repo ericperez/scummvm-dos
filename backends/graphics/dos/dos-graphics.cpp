@@ -36,6 +36,7 @@
 
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/keymap.h"
+#include "backends/platform/dos/dos-testing.h"
 
 #include "common/config-manager.h"
 #include "common/endian.h"
@@ -129,13 +130,13 @@ DOSGraphicsManager::DOSGraphicsManager() :
 	_overlay.create(_physW, _physH, getOverlayFormat());
 	memset(_overlay.getPixels(), 0, _overlay.pitch * _overlay.h);
 
-	const char *shots = getenv("SCUMMVM_DOS_SHOTS");
+	const char *shots = dosTestingAids().shots;
 	if (shots && atoi(shots) > 0) {
 		_shotInterval = (uint64)atoi(shots) * UCLOCKS_PER_SEC;
 		_shotNext = (uint64)uclock() + _shotInterval;
 	}
 
-	_verify = getenv("SCUMMVM_DOS_VERIFY") != nullptr;
+	_verify = dosTestingAids().verify != nullptr;
 	if (_verify) {
 		#ifdef USE_RGB_COLOR
 		// room for two bytes a pixel
@@ -193,7 +194,7 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	} else {
 		// SCUMMVM_DOS_BANKED=1 forces the slower banked access, for a card
 		// whose linear framebuffer does not work (and for testing)
-		bool allowLinear = getenv("SCUMMVM_DOS_BANKED") == nullptr;
+		bool allowLinear = dosTestingAids().banked == nullptr;
 		_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
 		if (!_vesa.setMode(width, height, allowLinear)) {
 			warning("DOSGFX: no 256 colour VESA mode of %dx%d", width, height);
@@ -258,7 +259,7 @@ void DOSGraphicsManager::ensureVideoMode() {
 	if (_modeSet)
 		return;
 
-	const char *wanted = getenv("SCUMMVM_DOS_MODE");
+	const char *wanted = dosTestingAids().mode;
 	if (wanted && atoi(wanted) == 640 && setPhysicalMode(640, 480))
 		return;
 
@@ -625,7 +626,7 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 
 	// SCUMMVM_DOS_MODE=640 uses the 640x480 mode even for small games, which
 	// are then centred in it: for trying that mode without a v7 or v8 game
-	const char *forced = getenv("SCUMMVM_DOS_MODE");
+	const char *forced = dosTestingAids().mode;
 	if (forced && atoi(forced) == 640)
 		small = false;
 
@@ -1860,7 +1861,7 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 		return true;
 
 	// SCUMMVM_DOS_BANKED=1 forces the slower banked access, as for 256 colours
-	bool allowLinear = getenv("SCUMMVM_DOS_BANKED") == nullptr;
+	bool allowLinear = dosTestingAids().banked == nullptr;
 	_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
 	if (!_vesa.setDirectMode(m.width, m.height, m.bpp, m.redPos, allowLinear)) {
 		warning("DOSGFX: could not set the %dx%d %d-bit mode", m.width, m.height, m.bpp);

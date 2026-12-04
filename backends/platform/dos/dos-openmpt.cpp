@@ -34,6 +34,7 @@
 #include <time.h>
 
 #include "backends/plugins/dos/dos-provider.h"
+#include "backends/platform/dos/dos-testing.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
@@ -48,7 +49,7 @@ bool g_loadFailed = false;
 unsigned g_heapBeforeLoad = 0;
 
 bool logging() {
-	return getenv("SCUMMVM_DOS_PLUGLOG") != nullptr;
+	return dosTestingAids().plugLog != nullptr;
 }
 
 void unload() {

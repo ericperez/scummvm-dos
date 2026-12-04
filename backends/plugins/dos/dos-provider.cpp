@@ -33,6 +33,7 @@
 #include "backends/platform/dos/dos-openmpt.h"
 #include "backends/plugins/dos/dos-provider.h"
 #include "backends/plugins/dynamic-plugin.h"
+#include "backends/platform/dos/dos-testing.h"
 #include "common/config-manager.h"
 #include "common/fs.h"
 #include "common/textconsole.h"
@@ -64,7 +65,7 @@ int g_logState = -1;
 
 bool pluginLogging() {
 	if (g_logState < 0)
-		g_logState = getenv("SCUMMVM_DOS_PLUGLOG") ? 1 : 0;
+		g_logState = dosTestingAids().plugLog ? 1 : 0;
 	return g_logState == 1;
 }
 

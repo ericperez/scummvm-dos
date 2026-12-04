@@ -47,6 +47,7 @@
 #include "backends/platform/sdl/dos/dos.h"
 #include "backends/platform/sdl/sdl-sys.h"
 #include "backends/saves/default/default-saves.h"
+#include "backends/platform/dos/dos-testing.h"
 #include "common/config-manager.h"
 #include "common/events.h"
 #include "common/fs.h"
@@ -187,23 +188,23 @@ void OSystem_SDL_DOS::initBackend() {
 	flushEarlyLog();
 
 	// SCUMMVM_DOS_SHOTS=n: a screenshot every n seconds, as in the own backend
-	if (const char *shots = getenv("SCUMMVM_DOS_SHOTS")) {
+	if (const char *shots = dosTestingAids().shots) {
 		_shotEveryMs = (uint32)atoi(shots) * 1000;
 		_shotAtMs = _shotEveryMs;
 	}
 	// SCUMMVM_DOS_RTL=n: return to the launcher after n seconds, as in the own backend
-	if (const char *rtl = getenv("SCUMMVM_DOS_RTL"))
+	if (const char *rtl = dosTestingAids().rtl)
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
-	if (const char *quit = getenv("SCUMMVM_DOS_QUITAT"))
+	if (const char *quit = dosTestingAids().quitAt)
 		_quitAtMs = (uint32)atoi(quit) * 1000;
 
-	if (getenv("SCUMMVM_DOS_PALTEST")) {
+	if (dosTestingAids().palTest) {
 		if (SdlGraphicsManager *gfx = dynamic_cast<SdlGraphicsManager *>(_graphicsManager))
 			dosPaletteSelfTest(gfx);
 	}
-	if (getenv("SCUMMVM_DOS_FEATURES"))
+	if (dosTestingAids().features)
 		dosLogFeatures();
-	if (getenv("SCUMMVM_DOS_DRIVETEST"))
+	if (dosTestingAids().driveTest)
 		dosDriveSelfTest();
 }
 

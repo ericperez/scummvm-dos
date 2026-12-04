@@ -5,7 +5,8 @@ ifdef DOS_SDL
 MODULE_OBJS := \
 	dos-files.o \
 	dos-mousecheck.o \
-	dos-opl.o
+	dos-opl.o \
+	dos-testing.o
 
 # A last -lm, so the float functions all come from libm, not libstdc++'s stubs (multiple definition of tanf)
 LIBS += -lm
@@ -14,7 +15,8 @@ MODULE_OBJS := \
 	dos.o \
 	dos-files.o \
 	dos-mousecheck.o \
-	dos-opl.o
+	dos-opl.o \
+	dos-testing.o
 endif
 
 # Plug-ins: the export table made by dos.mk, linked ahead of the libraries so what it names is taken from them;

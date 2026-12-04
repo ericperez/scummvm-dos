@@ -37,6 +37,7 @@
 #include "backends/events/dos/dos-keyboard.h"
 #include "backends/events/dos/dos-keymap.h"
 #include "backends/events/dos/dos-scancodes.h"
+#include "backends/platform/dos/dos-testing.h"
 
 static bool g_mouseAvailable = false;
 
@@ -263,7 +264,7 @@ static bool joyRead(int &x, int &y, int &buttons) {
 }
 
 bool dosJoystickInit() {
-	g_joyTest = getenv("SCUMMVM_DOS_JOYTEST") != nullptr;
+	g_joyTest = dosTestingAids().joyTest != nullptr;
 
 	// The stick must be centred now. Take a few readings: all must complete, and
 	// agree with each other to within a quarter.

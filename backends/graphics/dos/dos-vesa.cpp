@@ -31,6 +31,7 @@
 
 #include "backends/graphics/dos/dos-vesa.h"
 #include "backends/graphics/dos/dos-vesainfo.h"
+#include "backends/platform/dos/dos-testing.h"
 #include "common/config-manager.h"
 
 // VBE calls pass data in DOS memory: DJGPP's transfer buffer, at __tb
@@ -229,7 +230,7 @@ bool VesaDisplay::monitorSize(int &width, int &height, const char **note) {
 		if (ConfMan.hasKey("dos_gui_edid"))
 			askMonitor = askMonitor && ConfMan.getBool("dos_gui_edid");
 
-		const char *fake = getenv("SCUMMVM_DOS_EDID_SIZE");
+		const char *fake = dosTestingAids().edidSize;
 		if (fake && dosParseSize(fake, g_monitorW, g_monitorH)) {
 			g_monitorKnown = true;
 			snprintf(g_monitorNote, sizeof(g_monitorNote), "pretending the monitor reports %dx%d", g_monitorW, g_monitorH);
