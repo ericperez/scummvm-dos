@@ -27,7 +27,7 @@
 #include <time.h>
 
 #include "backends/plugins/dos/dos-plugin-test.h"
-#include "backends/plugins/dos/dos-provider.h"
+#include "backends/platform/dos/dos-testing.h"
 #include "base/plugins.h"
 #include "common/fs.h"
 #include "common/textconsole.h"

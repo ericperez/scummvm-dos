@@ -33,7 +33,6 @@
 #include <string.h>
 #include <time.h>
 
-#include "backends/plugins/dos/dos-provider.h"
 #include "backends/platform/dos/dos-testing.h"
 #include "common/textconsole.h"
 #include "common/util.h"

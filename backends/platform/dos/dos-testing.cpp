@@ -28,6 +28,23 @@
 
 #include "backends/platform/dos/dos-testing.h"
 
+// DJGPP's mallinfo(), declared only in libc/malldbg.h: the same layout, under a name of its own
+extern "C" {
+	struct DosMallinfo {
+		int arena;
+		int ordblks;
+		int smblks;
+		int hblks;
+		int hblkhd;
+		int usmblks;
+		int fsmblks;
+		int uordblks; ///< heap space in use
+		int fordblks;
+		int keepcost;
+	};
+	struct DosMallinfo mallinfo(void);
+}
+
 namespace {
 
 DOSTestingAids g_testingAids;
@@ -58,6 +75,11 @@ const DOSTestingAids &dosTestingAids() {
 		g_testingAids.verify = getenv("SCUMMVM_DOS_VERIFY");
 	}
 	return g_testingAids;
+}
+
+unsigned dosHeapInUse() {
+	struct DosMallinfo info = mallinfo();
+	return (unsigned)info.uordblks;
 }
 
 #endif

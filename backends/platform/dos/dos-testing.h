@@ -53,4 +53,9 @@ struct DOSTestingAids {
  */
 const DOSTestingAids &dosTestingAids();
 
+/**
+ * @return the heap in use, in bytes
+ */
+unsigned dosHeapInUse();
+
 #endif

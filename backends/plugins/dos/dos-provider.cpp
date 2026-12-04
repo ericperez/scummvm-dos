@@ -41,23 +41,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// DJGPP's mallinfo(), declared only in libc/malldbg.h: the same layout, under a name of its own
-extern "C" {
-	struct DosMallinfo {
-		int arena;    ///< total space being managed
-		int ordblks;
-		int smblks;
-		int hblks;
-		int hblkhd;
-		int usmblks;
-		int fsmblks;
-		int uordblks; ///< heap space in use
-		int fordblks; ///< space in the free lists
-		int keepcost;
-	};
-	struct DosMallinfo mallinfo(void);
-}
-
 namespace {
 
 // SCUMMVM_DOS_PLUGLOG=1: say in the log what each plug-in takes to load, and what it gives back
@@ -69,11 +52,6 @@ bool pluginLogging() {
 	return g_logState == 1;
 }
 
-unsigned heapInUse() {
-	struct DosMallinfo info = mallinfo();
-	return (unsigned)info.uordblks;
-}
-
 unsigned millisSince(uclock_t begin) {
 	return (unsigned)((uclock() - begin) * 1000 / UCLOCKS_PER_SEC);
 }
@@ -81,7 +59,6 @@ unsigned millisSince(uclock_t begin) {
 class DOSPlugin : public DynamicPlugin {
 protected:
 	void *_dlHandle;
-	unsigned _heapBefore;
 
 	VoidFunc findSymbol(const char *symbol) override {
 		// The name without DJGPP's leading underscore first, then with it
@@ -101,13 +78,13 @@ protected:
 	}
 
 public:
-	DOSPlugin(const Common::Path &filename) : DynamicPlugin(filename), _dlHandle(nullptr), _heapBefore(0) {}
+	DOSPlugin(const Common::Path &filename) : DynamicPlugin(filename), _dlHandle(nullptr) {}
 
 	bool loadPlugin() override {
 		assert(!_dlHandle);
 		const Common::String path = _filename.toString(Common::Path::kNativeSeparator);
 		const uclock_t begin = uclock();
-		_heapBefore = heapInUse();
+		const unsigned heapBefore = dosHeapInUse();
 
 		_dlHandle = dlopen(path.c_str(), RTLD_LAZY);
 		if (!_dlHandle) {
@@ -125,13 +102,13 @@ public:
 
 		if (pluginLogging())
 			warning("DOSPLUGIN: loaded %s in %u ms, %u KB of memory", _filename.baseName().c_str(), millisSince(begin),
-			        (heapInUse() - _heapBefore) / 1024);
+			        (dosHeapInUse() - heapBefore) / 1024);
 		return true;
 	}
 
 	void unloadPlugin() override {
 		const uclock_t begin = uclock();
-		const unsigned heapLoaded = heapInUse();
+		const unsigned heapLoaded = dosHeapInUse();
 
 		DynamicPlugin::unloadPlugin();
 		if (_dlHandle) {
@@ -141,7 +118,7 @@ public:
 
 			if (pluginLogging())
 				warning("DOSPLUGIN: unloaded %s in %u ms, %d KB of memory given back", _filename.baseName().c_str(),
-				        millisSince(begin), (int)((int)heapLoaded - (int)heapInUse()) / 1024);
+				        millisSince(begin), (int)((int)heapLoaded - (int)dosHeapInUse()) / 1024);
 		}
 
 		// An engine with tracker music leaves with its plug-in
@@ -150,10 +127,6 @@ public:
 };
 
 } // End of anonymous namespace
-
-unsigned dosHeapInUse() {
-	return heapInUse();
-}
 
 Plugin *DOSPluginProvider::createPlugin(const Common::FSNode &node) const {
 	if (pluginLogging())
