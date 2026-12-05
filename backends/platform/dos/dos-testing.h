@@ -38,6 +38,7 @@ struct DOSTestingAids {
 	const char *kbdTest;    ///< SCUMMVM_DOS_KBDTEST
 	const char *mode;       ///< SCUMMVM_DOS_MODE
 	const char *modeMax;    ///< SCUMMVM_DOS_MODE_MAX
+	const char *mode13;     ///< SCUMMVM_DOS_MODE13
 	const char *palTest;    ///< SCUMMVM_DOS_PALTEST
 	const char *pluginTest; ///< SCUMMVM_DOS_PLUGINTEST
 	const char *quitAt;     ///< SCUMMVM_DOS_QUITAT

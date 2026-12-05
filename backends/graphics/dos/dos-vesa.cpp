@@ -338,6 +338,11 @@ bool VesaDisplay::setMode(int width, int height, bool allowLinear) {
 }
 
 void VesaDisplay::release() {
+	// The next mode set may not clear the card's extended start address bits:
+	// mode 13h would show the wrong memory
+	if (_active && _showPage != 0)
+		setDisplayStart(0, false);
+
 	if (_selector >= 0) {
 		__dpmi_free_ldt_descriptor(_selector);
 		_selector = -1;

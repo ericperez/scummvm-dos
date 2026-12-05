@@ -110,6 +110,11 @@ last bytes of a file.
   up to 1024x768 that the monitor (EDID) and the video memory allow (`dos_gui_mode`, `dos_gui_max`, `dos_gui_edid`,
   `dos_gui_depth`). A game gets a mode of its own size, else the smallest that holds it doubled, else the smallest that
   holds it, centered. 640x480 and smaller are only held to the video memory.
+* **Leaving a VESA mode**: the first page is shown again, and mode 13h is set through VBE function 02h: a GeForce under
+  Windows 98 kept the VESA mode's line pitch through the plain BIOS call. Mode 13h from text mode is still the BIOS
+  call. The VGA
+  registers after setting 13h are logged (debug level 1), and a wrong mode, line offset or start is warned;
+  `SCUMMVM_DOS_MODE13=bios|vbe|text` picks the way, to try it on a card.
 * **High color** (15/16-bit): the card's direct color modes, RGB565 ahead of 555 (`dos_16bit`). When no high color mode
   holds the game, it is dithered into 256 colors (`dos-dither.h`: a fixed 6x7x6 palette and a 4x4 Bayer pattern tied to
   the screen position; `dos_16bit_fallback`). The overlay uses a fixed 3-3-2 palette in 256 color modes.

@@ -185,12 +185,10 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 
 	_flipping = false;
 	if (width == kVgaWidth && height == kVgaHeight) {
+		const bool fromVesa = _useVesa;
 		_vesa.release();
 		_useVesa = false;
-
-		__dpmi_regs r;
-		r.x.ax = 0x0013; // BIOS: set video mode 13h, 320x200 256 colors
-		__dpmi_int(0x10, &r);
+		setVgaMode13(fromVesa);
 	} else {
 		// SCUMMVM_DOS_BANKED=1 forces the slower banked access, for a card
 		// whose linear framebuffer does not work (and for testing)
@@ -252,6 +250,67 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	markAllDirty();
 	_cursorDirty = true;
 	return true;
+}
+
+// Mode 13h. Leaving a VESA mode, the VBE BIOS sets it (a GeForce under Windows 98 kept part of the VESA mode's
+// state through the plain BIOS call); otherwise the plain BIOS call.
+// SCUMMVM_DOS_MODE13=bios, vbe or text (mode 3 first) picks the way, for trying it on a card
+void DOSGraphicsManager::setVgaMode13(bool fromVesa) {
+	Common::String method(fromVesa ? "vbe" : "bios");
+	if (dosTestingAids().mode13)
+		method = dosTestingAids().mode13;
+
+	__dpmi_regs r;
+	if (method == "text") {
+		memset(&r, 0, sizeof(r));
+		r.x.ax = 0x0003; // BIOS: set video mode 3, 80x25 text
+		__dpmi_int(0x10, &r);
+	}
+
+	bool viaVbe = false;
+	if (method == "vbe") {
+		memset(&r, 0, sizeof(r));
+		r.x.ax = 0x4F02;
+		r.x.bx = 0x0013;
+		__dpmi_int(0x10, &r);
+		viaVbe = r.x.ax == 0x004F;
+	}
+	if (!viaVbe) {
+		memset(&r, 0, sizeof(r));
+		r.x.ax = 0x0013; // BIOS: set video mode 13h, 320x200 256 colors
+		__dpmi_int(0x10, &r);
+	}
+
+	// What the card holds now: the miscellaneous output, sequencer 1-4, graphics controller 5-6 and CRTC 00h-3Fh
+	memset(&r, 0, sizeof(r));
+	r.h.ah = 0x0F; // BIOS: get video mode
+	__dpmi_int(0x10, &r);
+	const int biosMode = r.h.al & 0x7F;
+
+	Common::String registers = Common::String::format("misc %02X seq", inportb(0x3CC));
+	for (int index = 1; index <= 4; index++) {
+		outportb(0x3C4, index);
+		registers += Common::String::format(" %02X", inportb(0x3C5));
+	}
+	registers += " gc";
+	for (int index = 5; index <= 6; index++) {
+		outportb(0x3CE, index);
+		registers += Common::String::format(" %02X", inportb(0x3CF));
+	}
+	registers += " crtc";
+	byte crtc[0x40];
+	for (int index = 0; index < 0x40; index++) {
+		outportb(0x3D4, index);
+		crtc[index] = inportb(0x3D5);
+		registers += Common::String::format(" %02X", crtc[index]);
+	}
+
+	_modeNotes.push_back(Common::String::format("DOSGFX: mode 13h set by %s%s, BIOS mode %02Xh, %s", viaVbe ? "VBE" : "the BIOS",
+	                     method == "text" ? " after mode 3" : "", biosMode, registers.c_str()));
+	const int startAddress = (crtc[0x0C] << 8) | crtc[0x0D];
+	if (biosMode != 0x13 || crtc[0x13] != 0x28 || startAddress != 0)
+		_modeWarnings.push_back(Common::String::format("DOSGFX: after setting mode 13h the BIOS reports mode %02Xh, line offset %02Xh, start %04Xh",
+		                        biosMode, crtc[0x13], startAddress));
 }
 
 // If no mode is set yet, set the GUI's (SCUMMVM_DOS_MODE=640 starts in 640x480, for testing)
@@ -457,6 +516,7 @@ void DOSGraphicsManager::restoreTextMode() {
 	_flipping = false;
 
 	__dpmi_regs r;
+	memset(&r, 0, sizeof(r));
 	r.x.ax = 0x0003; // BIOS: set video mode 3, 80x25 text
 	__dpmi_int(0x10, &r);
 	_modeSet = false;

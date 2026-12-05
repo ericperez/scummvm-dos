@@ -63,7 +63,7 @@ public:
 	 */
 	bool setMode(int width, int height, bool allowLinear = true);
 
-	/** Drop the video memory mapping. Does not change the video mode. */
+	/** Show the first page again and drop the video memory mapping. Does not change the video mode. */
 	void release();
 
 	/**

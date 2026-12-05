@@ -186,6 +186,9 @@ private:
 	void presentFlipped();
 	bool setPhysicalMode(int width, int height);
 
+	/** Set VGA mode 13h; fromVesa: the screen is in a VESA mode now. */
+	void setVgaMode13(bool fromVesa);
+
 	/** True while no game is running: the launcher and its dialogs. */
 	static bool isLauncherContext();
 
