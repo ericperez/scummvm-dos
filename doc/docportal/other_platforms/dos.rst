@@ -175,7 +175,7 @@ For more information about Settings, see the Settings section of the documentati
 Graphics
 **********
 
-ScummVM always runs full screen.
+ScummVM always runs full screen. In the DOS prompt of Windows 9x, ScummVM runs in full-screen mode only: running it in a window (Alt+Enter) may or may not work properly.
 
 The Launcher uses the largest high color mode the graphics card offers, up to 1024x768 or the monitor's own resolution, if the monitor reports it. If the card has no suitable mode, the Launcher runs at 640x480. The Launcher resolution can be changed with the ``dos_gui_mode`` and ``dos_gui_max`` configuration keys; see `Configuration keys`_ below.
 

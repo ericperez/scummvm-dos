@@ -205,6 +205,8 @@ cdrom=0                  the CD drive: a number, or a letter such as D:
 Known limitations
 -----------------
 
+- In the DOS prompt of Windows 9x, ScummVM runs in full-screen mode only:
+  running it in a window (Alt+Enter) may or may not work properly.
 - No cloud saves (no HTTPS on DOS). The local web server works only in builds
   made with networking (see Network).
 - Hpl1, Thimbleweed Park and The Watchmaker need OpenGL, and Macs2 needs a

@@ -113,7 +113,7 @@ last bytes of a file.
   a 320x200 game in 13h too.
 * **Leaving a VESA mode**: the first page is shown again, and mode 13h is set through VBE function 02h: a GeForce under
   Windows 98 kept the VESA mode's line pitch through the plain BIOS call. Mode 13h from text mode is still the BIOS
-  call. The VGA
+  call. Windows 9x is supported in full-screen mode only; windowed mode may or may not work as expected. The VGA
   registers after setting 13h are logged (debug level 1), and a wrong mode, line offset or start is warned;
   `SCUMMVM_DOS_MODE13=bios|vbe|text` picks the way, to try it on a card.
 * **High color** (15/16-bit): the card's direct color modes, RGB565 ahead of 555 (`dos_16bit`). When no high color mode
