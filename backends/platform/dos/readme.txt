@@ -59,6 +59,8 @@ The folder holds:
     *.ZIP          the Launcher's themes
     SCUMMVM.ICO    the ScummVM icon
     SCUMMVM.PIF    Windows 9x settings for SCUMMVM.EXE: full-screen, the icon
+    DOSBOX.CONF    settings for DOSBox-X; start it in this folder with
+                   dosbox-x -conf DOSBOX.CONF
     DOC, LICENSES  ScummVM's documents and the licenses
 
 

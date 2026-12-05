@@ -78,6 +78,8 @@ Running ScummVM in DOSBox-X
 
 ScummVM for DOS also runs in DOSBox-X, a DOS emulator. DOSBox-X has its own mouse driver and Sound Blaster emulation, and sets the ``BLASTER`` variable itself, so nothing else needs to be loaded.
 
+The ScummVM folder holds ``DOSBOX.CONF``, settings for DOSBox-X that run ScummVM from that folder: start DOSBox-X in the folder with ``dosbox-x -conf DOSBOX.CONF``.
+
 The configuration file below has the settings the DOS port is tested with in DOSBox-X. Save it as a text file, for example ``scummvm.conf``, and change the folder in the ``mount`` line to the folder on your computer that holds the ``SCUMMVM`` folder; on Windows, use a path such as ``C:\dosgames``. Then start DOSBox-X with it:
 
 .. code-block:: bash
