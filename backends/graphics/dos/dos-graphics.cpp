@@ -1604,12 +1604,13 @@ void DOSGraphicsManager::showOverlay(bool inGUI) {
 	_dacKnown = false;
 
 	// The menus and the debugger console of a 320x200 game are drawn at 640x480,
-	// not stretched over 320x200
+	// not stretched over 320x200; dos_gui_mode=320x200 keeps them in mode 13h
 	bool lowRes = _physW == kVgaWidth && _physH == kVgaHeight && !isLauncherContext();
 	#ifdef USE_RGB_COLOR
 	lowRes = lowRes && _physBpp == 1 && !_dither;
 	#endif
-	if (lowRes && !_overlayRaised) {
+	int guiW, guiH;
+	if (lowRes && !_overlayRaised && chooseGuiMode(guiW, guiH)) {
 		if (setPhysicalMode(kMaxWidth, kMaxHeight)) {
 			_overlayRaised = true;
 			_screenChangeID++; // the GUI lays itself out for the new size

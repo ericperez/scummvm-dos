@@ -109,7 +109,8 @@ last bytes of a file.
 * **Modes**: VGA 13h, and VBE 2.0 modes with a linear framebuffer or banked. The launcher uses the largest high color mode
   up to 1024x768 that the monitor (EDID) and the video memory allow (`dos_gui_mode`, `dos_gui_max`, `dos_gui_edid`,
   `dos_gui_depth`). A game gets a mode of its own size, else the smallest that holds it doubled, else the smallest that
-  holds it, centered. 640x480 and smaller are only held to the video memory.
+  holds it, centered. 640x480 and smaller are only held to the video memory. `dos_gui_mode=320x200` keeps the menus of
+  a 320x200 game in 13h too.
 * **Leaving a VESA mode**: the first page is shown again, and mode 13h is set through VBE function 02h: a GeForce under
   Windows 98 kept the VESA mode's line pitch through the plain BIOS call. Mode 13h from text mode is still the BIOS
   call. The VGA

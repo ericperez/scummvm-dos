@@ -181,7 +181,8 @@ DOS settings
 These go in SCUMMVM.INI, in the [scummvm] section:
 
 dos_gui_mode=auto        the Launcher resolution: auto, a size such as
-                         800x600, or 320x200
+                         800x600, or 320x200 (which also keeps the menus
+                         of 320x200 games at 320x200)
 dos_gui_max=1024x768     the largest resolution auto chooses
 dos_gui_edid=true        ask the monitor for its resolution
 dos_gui_depth=auto       DOS build: 8 keeps the Launcher in 256 colors
