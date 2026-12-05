@@ -7,7 +7,7 @@ This page contains all the information you need to get ScummVM up and running on
 ScummVM for DOS can be built two ways:
 
 - The DOS build (the default) drives the VGA/VESA graphics card, the keyboard, the mouse, the game port and the Sound Blaster itself.
-- The SDL3 build uses the DOS drivers of the SDL3 library for graphics, input and digital sound instead. SDL3's DOS support is still at an early stage, so this build is optional.
+- The SDL3 build uses the DOS drivers of the SDL3 library for graphics, input and digital sound instead. SDL3's DOS support is still at an early stage, so this build is optional; once it is more mature, it will likely become the default.
 
 Both builds share everything else: FM and MIDI music, CD audio, 8.3 file names, saved games, the local web server (in builds made with it, see `Network`_), and the engines. Where the two differ, this page says so.
 
@@ -175,7 +175,7 @@ For more information about Settings, see the Settings section of the documentati
 Graphics
 **********
 
-ScummVM always runs full screen. In the DOS prompt of Windows 9x, ScummVM runs in full-screen mode only: running it in a window (Alt+Enter) may or may not work properly.
+ScummVM always runs full-screen. In the DOS prompt of Windows 9x, ScummVM runs in full-screen mode only: running it in a window (Alt+Enter) may or may not work properly.
 
 The Launcher uses the largest high color mode the graphics card offers, up to 1024x768 or the monitor's own resolution, if the monitor reports it. If the card has no suitable mode, the Launcher runs at 640x480. The Launcher resolution can be changed with the ``dos_gui_mode`` and ``dos_gui_max`` configuration keys; see `Configuration keys`_ below.
 
@@ -237,11 +237,9 @@ Create a ``WATTCP.CFG`` file in the ScummVM folder with the network settings, fo
 
 .. code-block:: ini
 
-    my_ip = 192.168.1.50
-    netmask = 255.255.255.0
-    gateway = 192.168.1.1
+    my_ip = dhcp
 
-To get the address from a DHCP server instead, use ``my_ip = dhcp``.
+This gets the address from a DHCP server. For a fixed address, set ``my_ip``, ``netmask`` and ``gateway`` instead.
 
 The network starts the first time the server is run from the LAN tab, not when ScummVM starts. If no packet driver is loaded, the LAN tab is not shown.
 
