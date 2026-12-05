@@ -57,6 +57,8 @@ The folder holds:
                    that use it
     DATA           engine data files and translations
     *.ZIP          the Launcher's themes
+    SCUMMVM.ICO    the ScummVM icon
+    SCUMMVM.PIF    Windows 9x settings for SCUMMVM.EXE: full-screen, the icon
     DOC, LICENSES  ScummVM's documents and the licenses
 
 
