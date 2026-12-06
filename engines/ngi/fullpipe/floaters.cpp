@@ -28,6 +28,7 @@
 #include "ngi/scene.h"
 #include "ngi/fullpipe/constants.h"
 #include "ngi/fullpipe/objectnames.h"
+#include "ngi/fullpipe/mobile/catalog.h"
 
 namespace NGI {
 
@@ -83,9 +84,14 @@ void FlyPack::addFly(Scene *sc, int x, int y, int priority, int flags) {
 	if (android)
 		ani->_copyId = ++_flyCounter;
 
-	ani->_statics = ani->getStatic(ST_FLY_FLY);
-	ani->_movement = nullptr;
-	ani->setPos(x, y);
+	if (android) {
+		ani->setStatic(ST_FLY_FLY);
+		ani->setCenterF((float)x, (float)y);
+	} else {
+		ani->_statics = ani->getStatic(ST_FLY_FLY);
+		ani->_movement = nullptr;
+		ani->setPos(x, y);
+	}
 	ani->_flags |= 4;
 	ani->_z = priority;
 
@@ -100,7 +106,10 @@ void FlyPack::addFly(Scene *sc, int x, int y, int priority, int flags) {
 	else
 		nummoves = ani->_movement->_phases.size();
 
-	ani->_movement->setCurFrame(g_ngi->_rnd.getRandomNumber(nummoves - 1));
+	if (android)
+		ani->setCurFrame(g_ngi->_rnd.getRandomNumber(nummoves - 1), true, false); // CAniObject::SetCurFrame (F0C76)
+	else
+		ani->_movement->setCurFrame(g_ngi->_rnd.getRandomNumber(nummoves - 1));
 
 	_flies.push_back(GutlFly());
 	GutlFly &arr2 = _flies.back();
@@ -111,6 +120,9 @@ void FlyPack::addFly(Scene *sc, int x, int y, int priority, int flags) {
 	arr2.targetX = x;
 	arr2.x = x;
 	arr2.flags = flags;
+
+	if (android)
+		g_ngi->_catalogManager->unlockItem("ANI_FLY");
 }
 
 void FlyPack::onUpdate(uint32 elapsed) {
@@ -154,7 +166,7 @@ void FlyPack::onUpdate(uint32 elapsed) {
 
 				a2.x += newX;
 				a2.y += newY;
-				a2.ani->setPos(newX + a2.ani->_x, newY + a2.ani->_y);
+				a2.ani->setPos(newX + a2.ani->pivotX(), newY + a2.ani->pivotY());
 
 				if (a2.x == a2.targetX && a2.y == a2.targetY) {
 					a2.speed = 0.0;

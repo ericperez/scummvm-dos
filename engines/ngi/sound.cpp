@@ -171,6 +171,20 @@ void SoundManager::stopAll() {
 		sound->stop();
 }
 
+// CSoundManager::Attenuate (12513C)
+void SoundManager::attenuate() {
+	for (Sound *sound : _sounds) {
+		if (sound->isPlaying())
+			sound->attenuate();
+	}
+}
+
+// CSoundManager::AttenuateByFlag (125116)
+void SoundManager::attenuateByFlag(int flags) {
+	for (Sound *sound : _sounds)
+		sound->attenuateByFlag(flags);
+}
+
 // CSoundManager::StopAllSoundsByFlag (124EEA)
 void SoundManager::stopAllSoundsByFlag(int flags) {
 	for (Sound *sound : _sounds) {
@@ -218,21 +232,21 @@ void Sound::setPanAndVolumeByStaticAni() {
 
 	int a, b;
 
-	if (ani->_x >= g_ngi->_sceneRect.left) {
+	if (ani->pivotX() >= g_ngi->_sceneRect.left) {
 		int par, pan;
 
-		if (ani->_x <= g_ngi->_sceneRect.right) {
+		if (ani->pivotX() <= g_ngi->_sceneRect.right) {
 			int dx;
 
-			if (ani->_y <= g_ngi->_sceneRect.bottom) {
-				if (ani->_y >= g_ngi->_sceneRect.top) {
+			if (ani->pivotY() <= g_ngi->_sceneRect.bottom) {
+				if (ani->pivotY() >= g_ngi->_sceneRect.top) {
 					attenuate(g_ngi->_sfxVolume, 0);
 
 					return;
 				}
-				dx = g_ngi->_sceneRect.top - ani->_y;
+				dx = g_ngi->_sceneRect.top - ani->pivotY();
 			} else {
-				dx = ani->_y - g_ngi->_sceneRect.bottom;
+				dx = ani->pivotY() - g_ngi->_sceneRect.bottom;
 			}
 
 			par = 0;
@@ -246,7 +260,7 @@ void Sound::setPanAndVolumeByStaticAni() {
 			a = g_ngi->_sfxVolume - (-3500);
 			b = 800 - dx;
 		} else {
-			int dx = ani->_x - g_ngi->_sceneRect.right;
+			int dx = ani->pivotX() - g_ngi->_sceneRect.right;
 
 			if (dx > 800) {
 				attenuate(-3500, 0);
@@ -266,7 +280,7 @@ void Sound::setPanAndVolumeByStaticAni() {
 		return;
 	}
 
-	int dx = g_ngi->_sceneRect.left - ani->_x;
+	int dx = g_ngi->_sceneRect.left - ani->pivotX();
 	if (dx <= 800) {
 		int32 s = (800 - dx) * (g_ngi->_sfxVolume - (-3500));
 		int32 p = -3500 + s / 800;
@@ -285,7 +299,42 @@ void Sound::attenuate(int vol, int pan) {
 	g_ngi->_mixer->setChannelBalance(*_handle, CLIP(pan / 78, -127, 127)); // -10000..10000
 }
 
-void Sound::play(int loop, int creator) {
+// The gain is (1 - exp(-4.605 * volume / 100)) in percent (PP_Source_SetVolume), the pan is
+// (pan - 50) / 100 as the x of the source (PP_Source_SetPan)
+void Sound::mixerValues(float volume, float pan, byte &channelVolume, int8 &balance) {
+	volume = CLIP(volume, 0.0f, 100.0f);
+	pan = CLIP(pan, 0.0f, 100.0f);
+
+	const float gain = (1.0f - expf(volume / 100.0f * -4.605f)) * 100.0f;
+	const int percent = (int)(gain + 0.5f);
+
+	channelVolume = (byte)((percent * Audio::Mixer::kMaxChannelVolume + 50) / 100);
+	balance = (int8)CLIP(((int)(pan + 0.5f) - 50) * 127 / 50, -127, 127);
+}
+
+// CSound::Attenuate (124D40)
+void Sound::attenuate(float volume, float pan) {
+	byte channelVolume;
+	int8 balance;
+
+	mixerValues(volume, pan, channelVolume, balance);
+	debugC(2, kDebugEvents, "Sound %d: volume %.1f pan %.1f -> channel %d balance %d", _id, volume, pan, channelVolume, balance);
+	g_ngi->_mixer->setChannelVolume(*_handle, channelVolume);
+	g_ngi->_mixer->setChannelBalance(*_handle, balance);
+}
+
+// CSound::Attenuate (1250DC): the music (flags 2) has its own volume
+void Sound::attenuate() {
+	attenuate((float)(_flags == kMusic ? g_ngi->getMusicSetting() : g_ngi->getSoundSetting()), 50.0f);
+}
+
+// CSound::AttenuateByFlag (125108)
+void Sound::attenuateByFlag(int flags) {
+	if (_flags == flags)
+		attenuate();
+}
+
+void Sound::play(int loop, int creator, float volume, float pan) {
 	Audio::SoundHandle *handle = getHandle();
 
 	Audio::RewindableAudioStream *stream = nullptr;
@@ -320,7 +369,18 @@ void Sound::play(int loop, int creator) {
 		g_ngi->_mixer->stopHandle(*handle);
 	}
 	const Audio::Mixer::SoundType type = streamedSound && _flags == kMusic ? Audio::Mixer::kMusicSoundType : Audio::Mixer::kSFXSoundType;
-	g_ngi->_mixer->playStream(type, handle, audioStream);
+	// the 2015 build sets the volume and the pan of the source before it starts
+	byte channelVolume = Audio::Mixer::kMaxChannelVolume;
+	int8 balance = 0;
+	if (streamedSound) {
+		if (volume < 0 || pan < 0) {
+			volume = (float)(_flags == kMusic ? g_ngi->getMusicSetting() : g_ngi->getSoundSetting());
+			pan = 50.0f;
+		}
+		mixerValues(volume, pan, channelVolume, balance);
+	}
+	debugC(2, kDebugEvents, "Sound %d starts: channel %d balance %d", _id, channelVolume, balance);
+	g_ngi->_mixer->playStream(type, handle, audioStream, -1, channelVolume, balance);
 	// CSound::Play (125338): +64 the loop flag, +68 the current scene
 	_looped = loop != 0;
 	_sceneId = g_ngi->getCurrentScene() ? g_ngi->getCurrentScene()->_sceneId : 0;
@@ -520,14 +580,43 @@ Sound *NGIEngine::findSound(int id) const {
 	return nullptr;
 }
 
-void NGIEngine::playSound(int id, int flag, int creator) {
+void NGIEngine::playSound(int id, int flag, int creator, float volume, float pan) {
 	Sound *sound = findSound(id);
 	if (!sound) {
 		warning("playSound: Can't find sound with ID %d", id);
 		return;
 	}
 
-	sound->play(flag, creator);
+	sound->play(flag, creator, volume, pan);
+}
+
+// CSettings::GetSound (19E11E) and GetMusic (19E114): 0..100, kept as the ScummVM volumes (0..255)
+int NGIEngine::getSoundSetting() {
+	return (ConfMan.getInt("sfx_volume") * 100 + 127) / 255;
+}
+
+int NGIEngine::getMusicSetting() {
+	return (ConfMan.getInt("music_volume") * 100 + 127) / 255;
+}
+
+// CSettings::SetSound (19E134) and SetMusic (19E128)
+void NGIEngine::setSoundSetting(int volume) {
+	ConfMan.setInt("sfx_volume", (CLIP(volume, 0, 100) * 255 + 50) / 100);
+}
+
+void NGIEngine::setMusicSetting(int volume) {
+	ConfMan.setInt("music_volume", (CLIP(volume, 0, 100) * 255 + 50) / 100);
+}
+
+void NGIEngine::syncSoundSettings() {
+	Engine::syncSoundSettings();
+
+	if (_gameVersion >= 201509) {
+		// the gain of every sound carries the volume (CSound::Attenuate), the mixer takes it at full
+		_mixer->setVolumeForSoundType(Audio::Mixer::kSFXSoundType, Audio::Mixer::kMaxMixerVolume);
+		_mixer->setVolumeForSoundType(Audio::Mixer::kMusicSoundType, Audio::Mixer::kMaxMixerVolume);
+		_soundManager.attenuate();
+	}
 }
 
 void NGIEngine::playTrack(GameVar *sceneVar, const char *name, bool delayed) {

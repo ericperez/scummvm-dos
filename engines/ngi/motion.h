@@ -39,6 +39,7 @@ bool doSomeAnimation2(int objId, int objKey);
 class MotionController : public CObject {
 public:
 	int _field_4;
+	Scene *_scene = nullptr; // CMotionController +4, set by the Android scene controllers
 	bool _isEnabled;
 
 public:
@@ -137,6 +138,9 @@ struct LmctlAni {
 	int *staticIds;
 };
 
+/** the 201509 graphs and ladders use the one CSingleton<CAniHandler>, the Windows ones their own */
+AniHandler &sharedAniHandler(AniHandler &own);
+
 class MctlLadder : public MotionController {
 public:
 	int _x;
@@ -147,7 +151,10 @@ public:
 	int _entryOffsetX;
 	int _entryOffsetY;
 	Common::Array<LmctlAni *> _ladmovements;
-	AniHandler _aniHandler;
+	AniHandler _ownAniHandler;
+	AniHandler &_aniHandler = sharedAniHandler(_ownAniHandler);
+
+	void freeMovements();
 
 public:
 	MctlLadder();
@@ -292,7 +299,8 @@ private:
 	int _linkItemOffset;
 	Common::Array<NavDatum> _items;
 	GrPathDesc *(*_selFunc)(AniObject *ani, Common::Array<PathDesc *> *items, signed int counter);
-	AniHandler _aniHandler;
+	AniHandler _ownAniHandler;
+	AniHandler &_aniHandler = sharedAniHandler(_ownAniHandler);
 
 public:
 	MovGraph();
@@ -366,8 +374,9 @@ struct GmctlPathItem {
 
 struct GmctlMqStruct {
 	int objectIndex;
-	Common::Point sourcePos;
-	Common::Point destPos;
+	/** floats in the original (CGmctlMqStruct +4 .. +16) */
+	Vector2 sourcePos;
+	Vector2 destPos;
 	int sourceZ;
 	int destZ;
 	int sourceDir;
@@ -397,7 +406,7 @@ public:
 	using MovGraph::startMove;
 	MessageQueue *startMove(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
 	MessageQueue *makeQueue(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
-	void resetObjMove(AniObject *ani, int movementId, Common::Point center, int frame);
+	void resetObjMove(AniObject *ani, int movementId, Vector2 center, int frame);
 
 	int getObjIndex(int objectId);
 	int getDirByStatics(int index, int staticsId, bool mirror = false);
@@ -418,6 +427,8 @@ public:
 	double iterate(LinkOrNode *linkInfoSource, LinkOrNode *linkInfoDest, MovGraphLinkList *listObj);
 
 	MessageQueue *makeLineQueue(GmctlMqStruct *movinfo);
+	/** CMctlGraph::MakeLineQueue (1AB174), run by makeLineQueue from 201509 on */
+	MessageQueue *makeLineQueueAndroid(GmctlMqStruct *info);
 };
 
 class MctlConnectionPoint : public CObject {

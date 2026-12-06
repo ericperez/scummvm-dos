@@ -24,6 +24,8 @@
 
 #include "common/ptr.h"
 
+#include "ngi/vector2.h"
+
 namespace Graphics {
 	struct Surface;
 	class ManagedSurface;
@@ -176,6 +178,9 @@ class BigPicture : public Texture {
 	void render(int x, int y, int style, int angle) override;
 };
 
+class HitregionObject;
+class MoveToInfo;
+
 class GameObject : public CObject {
   public:
 	int16 _copyId;
@@ -183,9 +188,9 @@ class GameObject : public CObject {
 	int16 _flags;
 	int16 _id;
 	Common::String _title;
-	int _x;
-	int _y;
-	int _z;
+	float _x;
+	float _y;
+	float _z;
 	int _field_20;
 
 	// Android CVisibleObject drawing state (CTexture::Render parameters), see RenderParams
@@ -198,14 +203,20 @@ class GameObject : public CObject {
 	float _windowBottom = 1.0f;
 	int _hitAlpha = 128; // XML hitAlpha: the alpha above which a pixel counts as hit
 	int _filter = 0; // XML filter (0 nearest, 2 linear), no meaning for the software renderer
+	HitregionObject *_hitregion = nullptr; // +108 of CVisibleObject, the XML HITREGION child
+	Common::Array<MoveToInfo *> _moveTo; // +68 of CVisibleObject, the running MOVETO commands
 
   public:
 	GameObject();
 	GameObject(GameObject *src);
+	~GameObject() override;
 
 	virtual Common::String toXML();
 	bool load(MfcArchive &file) override;
 	virtual void setPos(int x, int y); // CVisibleObject::SetPos (vtable slot 80)
+	/** the position as the Windows code reads it (an AniObject answers with its pivot) */
+	virtual int pivotX() const { return static_cast<int>(_x); }
+	virtual int pivotY() const { return static_cast<int>(_y); }
 	void assignCopyId(Common::Array<AniObject *> *lst);
 	void assignCopyId(Common::Array<PictureObject *> *lst);
 	void setFlags(int16 flags) { _flags = flags; }
@@ -213,19 +224,35 @@ class GameObject : public CObject {
 	Common::String getName() { return _title; }
 	/** The Android drawing parameters of this object. */
 	RenderParams getRenderParams(bool mirror = false) const;
-	/** CVisibleObject::GetPosition / SetPos: the texture's top left (_x, _y are a pivot) */
+	/** the texture's top left, +40/+44 of CVisibleObject (_x, _y are a pivot) */
 	Common::Point getPosition() const;
-	void setPosition(Common::Point topLeft);
+	virtual void setTopLeft(Common::Point topLeft);
+	/** CVisibleObject::SetPos (11F648): the virtual SetPos (slot 20), the z stays */
+	virtual void setPosition(Common::Point pos);
+	virtual void setPositionF(float x, float y);
+	/** CVisibleObject::MoveTo (127BC0) owns the info, Update (127AFE) runs it, StopMoveTo (126D0E) */
+	void moveTo(MoveToInfo *info);
+	void updateMoveTo(uint elapsed);
+	void stopMoveTo();
 	/** CVisibleObject::GetSize: the size of the drawn part of the texture, scale not applied */
 	Common::Point getSize() const;
 	/** CVisibleObject::GetCenter / SetCenter: the center of the texture window */
 	Common::Point getCenter() const;
 	void setCenter(Common::Point center);
+	/** CVisibleObject::GetCenter (126D3C), SetCenter (126DBC) in floats (>= 201509) */
+	Vector2 getCenterF() const;
+	void setCenterF(float x, float y);
+	/** writes +40, +44 as they are */
+	virtual void setTopLeftF(float x, float y);
 	/** CVisibleObject::IsOnScreenEntirely (127682) / IsOnScreen (12755E) */
 	bool isOnScreenEntirely(const Scene *scene) const;
 	bool isOnScreen(const Scene *scene) const;
 	/** the quad of the texture as drawn (CVisibleObject::GetRect without the rotation) */
 	Common::Rect getBounds() const;
+	/** CVisibleObject::Hit (1277B6) of an object without a hit region */
+	bool hitTextureRect(float x, float y) const;
+	/** CVisibleObject::Hit (1277B6): the hit region, else the rectangle of the texture */
+	virtual bool visibleHit(float x, float y);
 
 	bool getPicAniInfo(PicAniInfo &info);
 	bool setPicAniInfo(const PicAniInfo &info);
@@ -253,6 +280,7 @@ public:
 	Common::Rect _hitRegion; // XML region in picture coordinates.
 	bool isPointInside(int x, int y);
 	bool hit(int x, int y);
+	bool visibleHit(float x, float y) override;
 	void setOXY2();
 
 	Texture *_picture;
@@ -276,8 +304,8 @@ public:
 	Common::Array<PictureObject *> _pictureObjects;
 
 	Common::String _bgname;
-	int _x;
-	int _y;
+	float _x;
+	float _y;
 	int16 _messageQueueId;
 	Palette _palette;
 	/** list items are owned */
@@ -291,6 +319,8 @@ public:
 
 	bool load(MfcArchive &file) override;
 	void addPicture(PictureObject *pct);
+	// CScene::AddPicture / AddAni keep the object in the render order list (Scene)
+	virtual void renderableAdded(GameObject *object) {}
 
 	BigPicture *getBigPicture(int x, int y) { return _bigPictureArray[y * _bigPictureXDim + x]; }
 };

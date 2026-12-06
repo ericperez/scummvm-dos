@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/serializer.h"
 #include "common/tokenizer.h"
 
 #include "ngi/ngi.h"
@@ -703,20 +704,23 @@ Common::Point InventoryItem::getPos() const {
 }
 
 // CInventoryItem::SetCenter (1088CE)
-void InventoryItem::setCenter(Common::Point center) {
+void InventoryItem::setCenter(float x, float y) {
 	if (_picturePlate)
-		_picturePlate->setCenter(center);
+		_picturePlate->setCenterF(x, y);
 	else if (_picture)
-		_picture->setCenter(center);
+		_picture->setCenterF(x, y);
 }
 
 // CInventoryItem::GetCenter (1088F0)
-Common::Point InventoryItem::getCenter() const {
+Vector2 InventoryItem::getCenter() const {
 	if (_picturePlate)
-		return _picturePlate->getCenter();
+		return _picturePlate->getCenterF();
 	if (_picture)
-		return _picture->getCenter();
-	return Common::Point();
+		return _picture->getCenterF();
+	Vector2 zero;
+	zero.x = 0.0f;
+	zero.y = 0.0f;
+	return zero;
 }
 
 // CInventoryItem::GetSize (108A3E): the picture size includes the scale of the item
@@ -783,17 +787,17 @@ void InventoryItem::render(float scrollX, float scrollY, bool printCounter) {
 		drawn = _picture;
 	if (drawn) {
 		if (_picturePlate) {
-			const Common::Point center = _picturePlate->getCenter();
+			const Vector2 center = _picturePlate->getCenterF();
 			_picturePlate->_scaleX = _scaleX;
 			_picturePlate->_scaleY = _scaleY;
-			_picturePlate->setCenter(center);
+			_picturePlate->setCenterF(center.x, center.y);
 			const Common::Point pos = getPos();
 			_picturePlate->renderAtPos(pos.x - scrollX, pos.y - scrollY);
 		}
-		const Common::Point center = _picture->getCenter();
+		const Vector2 center = _picture->getCenterF();
 		drawn->_scaleX = _scaleX;
 		drawn->_scaleY = _scaleY;
-		drawn->setCenter(center);
+		drawn->setCenterF(center.x, center.y);
 		const Common::Point pos = getPos();
 		drawn->renderAtPos((pos.x + _offsetX) - scrollX, (pos.y + _offsetY) - scrollY);
 	}
@@ -1119,10 +1123,80 @@ void Inventory::setXmlData(const XmlNode &node) {
 // CInventory::CleanXml (10BC40): CScene::CleanXml (reread the document) is not ported
 void Inventory::cleanXml() {
 	warning("STUB/untested: CScene::CleanXml of the inventory (the pictures and the GUI are not read again)");
+	// the items of the document that is read again have no counter; stands in for it
 	for (uint i = 0; i < _items.size(); i++) {
-		// CGObject::CleanXml of an item: nothing in the original
+		_items[i]->_counter = 0;
+		_items[i]->_presentDelay = 0;
+		_items[i]->_state = 0;
 	}
 	_visibleItems.clear();
+	_assemblies.clear();
+	_assemblyShown = false;
+	_assemblyFlashTime = -1;
+}
+
+// CInventory::GetXmlData (108304), SetXmlData, CInventoryItem::GetXmlData: id, counter, delay
+void Inventory::syncGame(Common::Serializer &s) {
+	for (int pass = 0; pass < 2; pass++) {
+		const bool assemblies = pass == 1;
+		uint32 count = 0;
+		if (s.isSaving()) {
+			if (assemblies) {
+				count = _assemblies.size();
+			} else {
+				for (uint i = 0; i < _items.size(); i++) {
+					if (_items[i]->_counter != 0)
+						count++;
+				}
+			}
+		}
+		s.syncAsUint32LE(count);
+
+		uint next = 0;
+		for (uint32 i = 0; i < count; i++) {
+			InventoryItem *item = nullptr;
+			if (s.isSaving()) {
+				if (assemblies) {
+					item = _assemblies[i];
+				} else {
+					while (_items[next]->_counter == 0)
+						next++;
+					item = _items[next++];
+				}
+			}
+			Common::String id = item ? item->_id : "";
+			int32 counter = item ? item->_counter : 0;
+			int32 presentDelay = item ? item->_presentDelay : 0;
+			s.syncString(id);
+			s.syncAsSint32LE(counter);
+			s.syncAsSint32LE(presentDelay);
+			if (s.isSaving())
+				continue;
+
+			item = getItemByName(id);
+			if (!item)
+				continue;
+			item->_counter = counter;
+			item->_presentDelay = presentDelay;
+			item->_state = 0;
+			if (!assemblies) {
+				if (item->_counter > 0)
+					addVisibleItem(item);
+			} else {
+				_assemblyShown = true;
+				_assemblies.push_back(item);
+				_assemblyFlashTime = 0;
+				_assemblyFlashOn = true;
+			}
+		}
+	}
+
+	if (s.isLoading()) {
+		for (uint i = 0; i < _visibleItems.size(); i++) {
+			if (_visibleItems[i]->_autoCombine)
+				_visibleItems[i]->checkCombines(true, true);
+		}
+	}
 }
 
 // CGObject::SaveXml(bool) (FE8D8): saves the XML state to GetSavePath (inventory.sav)
@@ -1157,13 +1231,7 @@ bool Inventory::update(int elapsed) {
 	}
 	for (uint i = _firstVisible; i < _items.size(); i++)
 		_items[i]->onUpdate(elapsed);
-	// CScene::Update: the controller after the objects and the queues
-	if (_controller)
-		_controller->onUpdate(elapsed);
-	const bool changed = updateObjects(elapsed);
-	if (_controller)
-		_controller->onUpdateTop(elapsed);
-	return changed;
+	return Scene::update(elapsed);
 }
 
 // CInventory::RenderBottom (108EA4)
@@ -1389,7 +1457,7 @@ void Inventory::recalcItemPos() {
 		_visibleItems[i]->getSize(width, height);
 		const float centerX = (_areaX + width * 0.5f) + (float)(i - _firstVisible) * (width + _interval);
 		_visibleItems[i]->getSize(width, height);
-		_visibleItems[i]->setCenter(Common::Point(centerX, _areaY + height * 0.5f));
+		_visibleItems[i]->setCenter(centerX, _areaY + height * 0.5f);
 	}
 }
 

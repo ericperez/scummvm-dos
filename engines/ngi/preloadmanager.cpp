@@ -22,6 +22,7 @@
 #include "common/debug.h"
 
 #include "ngi/ngi.h"
+#include "ngi/input.h"
 #include "ngi/preloadmanager.h"
 #include "ngi/scene.h"
 #include "ngi/scenecontroller.h"
@@ -190,7 +191,7 @@ void PreloadManager::popScene() {
 
 // CPreloadManager::StartGame (11ADDC)
 void PreloadManager::startGame() {
-	warning("STUB/untested: CCursorController::Load: the cursors are pictures of the inventory scene, they are loaded with it");
+	g_ngi->_inputController->load();
 	loadInventory();
 }
 
@@ -216,7 +217,7 @@ void PreloadManager::loadAll() {
 		if (scene->_controller)
 			scene->_controller->onResetRender();
 	}
-	warning("STUB/untested: CCursorController::Load: the cursors are pictures of the inventory scene, they are loaded with it");
+	g_ngi->_inputController->load();
 	loadInventory();
 }
 
@@ -238,7 +239,7 @@ void PreloadManager::unloadAll() {
 		if (scene->_controller)
 			scene->_controller->onLostDevice();
 	}
-	warning("STUB/untested: CCursorController::Unload: the cursors are pictures of the inventory scene, they are unloaded with it");
+	g_ngi->_inputController->unload();
 	unloadInventory();
 	unloadFonts();
 }
@@ -255,8 +256,17 @@ void PreloadManager::unloadInventory() {
 }
 
 // CPreloadManager::LoadFonts (11A590) and UnloadFonts (11A5AC)
+// CFontController::Load: every font of the language, kept; BitmapFont::load sends the progress
 void PreloadManager::loadFonts() {
-	warning("STUB/untested: CFontController::Load: the fonts are loaded when they are first used and kept");
+	const Common::Path directory = Common::Path("data/res_").appendInPlace(g_ngi->getResourceLocale()).join("Fonts");
+	Common::ArchiveMemberList members;
+	SearchMan.listMatchingMembers(members, directory.join("*.fnt"));
+	Common::StringArray names;
+	for (const Common::ArchiveMemberPtr &member : members)
+		names.push_back(member->getFileName());
+	Common::sort(names.begin(), names.end());
+	for (const Common::String &name : names)
+		g_ngi->getFont(name);
 }
 
 void PreloadManager::unloadFonts() {

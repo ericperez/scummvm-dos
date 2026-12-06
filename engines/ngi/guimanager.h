@@ -37,6 +37,17 @@ class GameProject;
 class ObjectIdList;
 class PictureObject;
 
+/** BUTTON_INIT of CGuiButton::CGuiButton: the pictures and sounds of a button made by code */
+struct GuiButtonInit {
+	int _texture = 0;
+	int _selected = 0; // tex_selected
+	int _pressed = 0; // tex_pressed
+	int _disabled = 0; // tex_disable
+	int _selectSound = 0;
+	int _pressSound = 0;
+	int _inactiveSound = 0;
+};
+
 class GuiElement {
 public:
 	GuiElement(Scene &scene, const Common::StringMap &attrs, const ObjectIdList &ids);
@@ -68,10 +79,13 @@ public:
 	void show() { _visible = true; }
 	void hide() { _visible = _selected = false; }
 	void setPos(Common::Point pos) { _pos = pos; }
+	/** CGuiElement::RemoveThis: leaves the GUI manager of its scene and is deleted */
+	void removeThis();
 
 	Common::String _id;
 	Common::Point _pos, _size;
 	int _z, _cursor;
+	int _hitAlpha = 128; // +40: the alpha from which a pixel counts as hit (hitAlpha)
 	bool _active, _visible, _selected = false, _pressed = false;
 
 protected:
@@ -102,6 +116,89 @@ private:
 	float _center;
 	bool _horizontal;
 	bool _lowBegin;
+};
+
+// CGuiButton: the pictures of the states and the sounds of a button
+class GuiButton : public GuiElement {
+public:
+	GuiButton(Scene &scene, const Common::StringMap &attrs, const ObjectIdList &ids);
+	GuiButton(Scene &scene, const GuiButtonInit &init);
+	void load(GameProject &project) override;
+	void unload() override;
+	uint loadTexture() override;
+	uint unloadTexture() override;
+	void activate() override;
+	void render(Graphics::ManagedSurface &target) const override;
+	bool hit(Common::Point pos) const override;
+	bool onMouseMove(Common::Point pos) override;
+	bool onMouseLKeyDown(Common::Point pos) override;
+	bool onMouseLKeyUp(Common::Point pos) override;
+
+protected:
+	enum State { kDisabled, kPressed, kSelected, kNumStates };
+	int _pictureIds[kNumStates];
+	PictureObject *_pictures[kNumStates] = {};
+	Common::Point _offsets[kNumStates];
+	bool _useOffsets;
+	int _pressSound;
+	int _inactiveSound;
+	int _selectSound;
+};
+
+
+// CGuiSlider (0x58 bytes): a knob on the line (startX, startY) to (endX, endY), float position
+class GuiSlider : public GuiElement {
+public:
+	GuiSlider(Scene &scene, const Common::StringMap &attrs, const ObjectIdList &ids);
+	uint loadTexture() override;
+	uint unloadTexture() override;
+	void render(Graphics::ManagedSurface &target) const override;
+	bool hit(Common::Point pos) const override;
+	bool onMouseMove(Common::Point pos) override;
+	bool onMouseLKeyDown(Common::Point pos) override;
+	bool onMouseLKeyUp(Common::Point pos) override;
+
+	/** CGuiSlider::SetY (FF940): the knob and both ends of the line are at this y */
+	void setY(float y);
+	/** The place on the line, 0 at the start and 1 at the end (SetPos 100A38, GetPos 100A78) */
+	void setPos(float pos);
+	float getPos() const;
+	float getLogPos() const;
+	float getExpPos() const;
+	/** (a ^ pos - 1) / (a - 1) and its inverse (GetPowPos 100B98, SetPowPos 100BC6) */
+	float getPowPos(float a) const;
+	float setPowPos(float a, float value);
+
+private:
+	void move(float x, float y);
+	bool hitScene(float x, float y) const;
+
+	float _x; // +20
+	float _y; // +24
+	int _selectSound; // +56
+	int _pressSound; // +60
+	float _pressOffsetX = 0; // +64
+	float _pressOffsetY = 0; // +68
+	float _startX; // +72
+	float _startY; // +76
+	float _endX; // +80
+	float _endY; // +84
+};
+
+// CGuiCheckbox (0x88 bytes): a button that is checked or not
+class GuiCheckbox : public GuiButton {
+public:
+	GuiCheckbox(Scene &scene, const Common::StringMap &attrs, const ObjectIdList &ids);
+	void render(Graphics::ManagedSurface &target) const override;
+	bool onMouseLKeyUp(Common::Point pos) override;
+
+	void setChecked(bool checked) { _checked = checked; }
+	bool getChecked() const { return _checked; }
+
+private:
+	bool _checked; // +128
+	int _checkSound; // +132
+	int _uncheckSound; // +136
 };
 
 class BitmapFont;
@@ -139,6 +236,8 @@ public:
 	explicit GuiManager(Scene &scene) : _scene(scene) {}
 	~GuiManager();
 	void createElement(const Common::String &type, const Common::StringMap &attrs, const ObjectIdList &ids);
+	/** CGuiButton::CGuiButton(BUTTON_INIT): the caller sets the id and adds it */
+	GuiElement *createButton(const GuiButtonInit &init);
 	// Takes ownership until removeElement() or destruction.
 	void addGuiElement(GuiElement *element);
 	void removeElement(GuiElement *element);

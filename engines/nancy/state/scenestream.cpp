@@ -49,7 +49,7 @@ void StreamFlags::read(Common::SeekableReadStream &stream) {
 	lifetime = stream.readByte();
 	capturesInput = stream.readByte();
 	runsFirst = stream.readByte();
-	stream.skip(1);	// Unknown
+	restartsParent = stream.readByte();
 	zOffset = stream.readSint32LE();
 }
 
@@ -635,9 +635,20 @@ void SceneStreamManager::restartParentOf(const Common::String &name) {
 		}
 	}
 
-	if (restartsParent && !parentName.empty()) {
-		changeScene(parentName, getSceneName(parentName), (uint16)MAX(getSceneFrame(parentName), 0));
+	if (!restartsParent || parentName.empty()) {
+		return;
 	}
+
+	// The scenes of Nancy17 and Nancy18 go by number
+	if (g_nancy->getGameType() < kGameTypeNancy19) {
+		SceneStream *parent = find(parentName);
+		SceneChangeDescription scene = parent ? parent->getSceneInfo() : NancySceneState.getSceneInfo();
+		scene.continueSceneSound = kContinueSceneSound;
+		changeScene(parentName, scene);
+		return;
+	}
+
+	changeScene(parentName, getSceneName(parentName), (uint16)MAX(getSceneFrame(parentName), 0));
 }
 
 void SceneStreamManager::changeScene(const Common::String &name, const SceneChangeDescription &sceneDescription) {
@@ -724,11 +735,12 @@ int SceneStreamManager::getSceneFrame(const Common::String &name) const {
 	return -1;
 }
 
-// Nancy17 takes an item out of the inventory while its scene is up, in a stream
-// named after it. The item's scene doesn't put it back: the stream ending does.
+// Nancy17 to Nancy25 take an item out of the inventory while its scene is up, in
+// a stream named after it. The item's scene doesn't put it back: the stream
+// ending does.
 static void returnViewedItem(const Common::String &streamName) {
 	const INVD *items = GetEngineData(INVD);
-	if (!items || g_nancy->getGameType() >= kGameTypeNancy19) {
+	if (!items || g_nancy->getGameType() >= kGameTypeNancy26) {
 		return;
 	}
 
@@ -815,10 +827,11 @@ bool SceneStreamManager::handleInput(NancyInput &input, bool beforeMainStream) {
 			continue;
 		}
 
-		// From Resorting to Danger on, a stream drawn in front of the main one
-		// gets the mouse before it too, like the phone
+		// From Nancy19 on, a stream drawn in front of the main one gets the mouse
+		// before it too, like the phone, or the close-up of the plate that
+		// Nancy19 scene 2065 opens
 		bool isInFront = isBeforeMainStream;
-		if (g_nancy->getGameType() >= kGameTypeNancyDossier2 && stream->getZOffset() > 0) {
+		if (g_nancy->getGameType() >= kGameTypeNancy19 && stream->getZOffset() > 0) {
 			isInFront = true;
 		}
 
@@ -1004,8 +1017,19 @@ void SceneStreamManager::restore() {
 			continue;
 		}
 
-		// Loading the scene has already started some of them
-		if (find(saved.name) || saved.sceneName.empty()) {
+		// Loading the scene has already started some of them, like the stream of the
+		// environment. The streams that it started before the save still end with it.
+		SceneStream *running = find(saved.name);
+		if (running) {
+			for (const SceneStream::Child &child : saved.children) {
+				bool restartsParent = false;
+				removeChild(running->_children, child.name, restartsParent);
+				running->_children.push_back(child);
+			}
+			continue;
+		}
+
+		if (saved.sceneName.empty()) {
 			continue;
 		}
 

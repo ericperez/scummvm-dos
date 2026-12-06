@@ -41,6 +41,10 @@ namespace Audio {
 class SoundHandle;
 }
 
+namespace Common {
+class Serializer;
+}
+
 namespace NGI {
 
 enum {
@@ -60,6 +64,7 @@ enum {
 	kDebugFast,
 	kDebugSkipIntro,
 	kDebugNoRandom,
+	kDebugSplash,
 };
 
 enum NGIActions {
@@ -105,9 +110,15 @@ class ObjHelperHint;
 class ExitManager;
 class Tremble;
 class Map;
+class Settings;
+class SaveExtension;
+class PhysMaterials;
+class PhysRegistrator;
 class ArcadeInterface;
+class MessageQueueBuilder;
 class BitmapFont;
 class TextContainer;
+class CatalogManager;
 class ChapterManager;
 class StateManager;
 class Notebook;
@@ -119,6 +130,8 @@ class MessageQueue;
 class AniHandler;
 class NGIArchive;
 class PictureObject;
+class SceneTag;
+class SplashScreen;
 struct PreloadItem;
 class Scene;
 class Sound;
@@ -165,6 +178,10 @@ protected:
 
 	Common::Error run() override;
 	Common::Error initGame();
+	/** The start of the XML project, in the order of CGame::Create (see run) */
+	bool splashWanted() const;
+	Common::Error initScreen(int width, int height);
+	void setupXmlKeymaps();
 	bool handleGuiEvent(const Common::Event &event);
 
 public:
@@ -191,6 +208,8 @@ public:
 	const char *getResourceLocale() const;
 	/** CSingleton<CArcadeInterface>::GetInst: created when first needed */
 	ArcadeInterface &arcadeInterface();
+	/** CSingleton<CMessageQueueBuilder>::GetInst (191AC8): created when first needed */
+	MessageQueueBuilder &messageQueueBuilder();
 	/** CTextContainer::GetText: the string of the game language (empty when there is none) */
 	Common::String getText(const Common::String &id);
 	/** CFontController::GetFont: the font file of res_<locale>/Fonts, loaded once; null on failure */
@@ -271,7 +290,13 @@ public:
 	void stopAllSounds(int flags = -1);
 	void toggleMute();
 	Sound *findSound(int id) const;
-	void playSound(int id, int flag, int creator = 0);
+	void playSound(int id, int flag, int creator = 0, float volume = -1, float pan = -1);
+	// CSettings::GetSound/GetMusic/SetSound/SetMusic: 0..100 (CGame +20, +24 in the original)
+	int getSoundSetting();
+	int getMusicSetting();
+	void setSoundSetting(int volume);
+	void setMusicSetting(int volume);
+	void syncSoundSettings() override;
 	void playTrack(GameVar *sceneVar, const char *name, bool delayed);
 	int getSceneTrack();
 	void updateTrackDelay();
@@ -327,13 +352,24 @@ public:
 	/** CSingleton<CMap>: the state of the map of the game (Android) */
 	Common::ScopedPtr<Map> _map;
 	Common::ScopedPtr<ArcadeInterface> _arcadeInterface;
+	Common::ScopedPtr<MessageQueueBuilder> _messageQueueBuilder;
 	Common::ScopedPtr<ChapterManager> _chapterManager;
 	/** CSingleton<CStateManager>: objstates.xml (201509 and later), null in older builds */
 	Common::ScopedPtr<StateManager> _stateManager;
 	/** CSingleton<CAchievementsManager>: the achievements and their banners (achievements.xml) */
 	Common::ScopedPtr<AchievementsManager> _achievementsManager;
+	/** CSingleton<CCatalogManager>: the characters of catalog.xml (Android) */
+	Common::ScopedPtr<CatalogManager> _catalogManager;
 	/** CNotebookController, owned by its scene (SC_NOTEBOOK) */
 	Notebook *_notebook = nullptr;
+	/** CGame +112, made when first asked for (Android) */
+	Common::ScopedPtr<Settings> _settings;
+	Settings &settings();
+	/** CSingleton<CPhysMaterials>, <CPhysRegistrator>: made when first asked for */
+	Common::ScopedPtr<PhysMaterials> _physMaterials;
+	Common::ScopedPtr<PhysRegistrator> _physRegistrator;
+	PhysMaterials &physMaterials();
+	PhysRegistrator &physRegistrator();
 	Common::ScopedPtr<AniHandler> _aniHandler;
 
 	Common::Array<Common::Point> _arcadeKeys;
@@ -374,6 +410,13 @@ public:
 	Inventory *_inventory = nullptr;
 	/** CGame +120: the scene of the wait screen (SC_LDR), owned by the scene list under the id 1 */
 	Scene *_waitScreen = nullptr;
+	/** CGame +124: the splash scene (CGame::CreateSplashScreen) while the game starts, 0 afterwards */
+	Common::ScopedPtr<SplashScreen> _splashScreen;
+	/** CGame::IncrementLoadingPercent (FC288): MSG_INC_LOAD_PERCENT to the splash, if any */
+	void incrementLoadingPercent(int count);
+	/** The settings and the start of the XML project (CSplashScreenController::StartGame) */
+	void initXmlSettings();
+	Common::Error startXmlGame(const SceneTag *start);
 	int _currSelectedInventoryItemId;
 
 	int32 _updateTicks;
@@ -411,8 +454,7 @@ public:
 	Common::String getState(const Common::String &name);
 
 	void sceneAutoScrolling();
-	// XML projects: the shared per-scene logic (initScene, message handler)
-	bool initSceneLogic(Scene *scene, int entranceId);
+	// XML projects: the per-frame update of the scene logic
 	void updateSceneLogic(uint32 elapsed);
 	bool doSetScene(const Entrance &entrance);
 	Scene *findScene(int sceneId);
@@ -518,13 +560,24 @@ public:
 public:
 
 	bool _isSaveAllowed;
+	bool _sceneSetting = false; // CGame +28: DoSetScene is running
 
 	Common::Error loadGameState(int slot) override;
 	Common::Error saveGameState(int slot, const Common::String &description, bool isAutosave = false) override;
 	Common::String getSaveStateName(int slot) const override;
 
-	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override { return !usesXMLProject(); }
-	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override { return _isSaveAllowed; }
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override { return !usesXMLProject() || _gameVersion >= 201509; }
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+
+	// the extension block of a savegame of an XML project (fullpipe/mobile/savesections.cpp)
+	void writeSaveSections(SaveExtension &extension);
+	void syncSaveSection(uint32 tag, Common::Serializer &serializer);
+	// CSettings::Load (19F210); false when the save has no scene to enter
+	bool readSaveSections(const SaveExtension *extension, GameVar *objectStates);
+	/** CBaseSettings::Save (ED264): the autosave of the ScummVM when the saving is on */
+	void saveSettings();
+	/** the engine asked to quit or to return to the launcher: the autosave of the period (not at 0) */
+	void autosaveOnQuit();
 	bool hasFeature(EngineFeature f) const override;
 
 };

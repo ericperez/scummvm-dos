@@ -29,6 +29,10 @@
 #include "ngi/utils.h"
 #include "ngi/xmlnode.h"
 
+namespace Common {
+class Serializer;
+}
+
 namespace NGI {
 
 class Scene;
@@ -158,8 +162,8 @@ public:
 
 	void setPos(int x, int y);
 	Common::Point getPos() const;
-	void setCenter(Common::Point center);
-	Common::Point getCenter() const;
+	void setCenter(float x, float y);
+	Vector2 getCenter() const;
 	/** CInventoryItem::GetSize: the size of the picture without the scale of the item */
 	void getSize(float &width, float &height) const;
 	bool hit(float x, float y) const;
@@ -225,6 +229,8 @@ public:
 	void init();
 	/** CInventory::SetXmlData: the saved state of the items ("counter", "presentDelay") */
 	void setXmlData(const XmlNode &node);
+	/** CInventory::GetXmlData (108304) and SetXmlData for the savegames: the items, the assemblies */
+	void syncGame(Common::Serializer &s);
 	/** CInventory::CleanXml */
 	void cleanXml();
 	/** CInventory::SaveXml (CGObject::SaveXml: the object saves itself to GetSavePath) */
@@ -249,7 +255,7 @@ public:
 	bool onMouseRKeyUp(uint32 id, float x, float y) override;
 	bool onMouseMove(uint32 id, float x, float y) override;
 	/** CInventory::GetCursorType (the position is the one of the screen) */
-	int getCursorType(float x, float y);
+	int getCursorType(float x, float y) override;
 	/** CInventory::Hit */
 	bool hit(float x, float y);
 

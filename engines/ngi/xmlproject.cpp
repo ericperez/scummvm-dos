@@ -25,18 +25,19 @@
 #include "common/debug-channels.h"
 #include "common/file.h"
 #include "common/formats/xmlparser.h"
+#include "common/fs.h"
 #include "common/tokenizer.h"
 
 #include "ngi/ngi.h"
-#include "ngi/fullpipe/fpcontroller.h"
-#include "ngi/fullpipe/map.h"
+#include "ngi/fullpipe/mobile/fpcontroller.h"
+#include "ngi/fullpipe/mobile/map.h"
 #include "ngi/fullpipe/objectnames.h"
 #include "ngi/gameloader.h"
 #include "ngi/inventory.h"
 #include "ngi/behavior.h"
 #include "ngi/physics.h"
 #include "ngi/sceneobjects.h"
-#include "ngi/fullpipe/tremble.h"
+#include "ngi/fullpipe/mobile/tremble.h"
 #include "ngi/zcontroller.h"
 #include "ngi/fullpipe/constants.h"
 #include "ngi/detection.h"
@@ -48,19 +49,21 @@
 #include "ngi/xmlnode.h"
 #include "ngi/scene.h"
 #include "ngi/statics.h"
-#include "ngi/fullpipe/chaptermanager.h"
-#include "ngi/fullpipe/exitmanager.h"
-#include "ngi/fullpipe/notebook.h"
-#include "ngi/fullpipe/statemanager.h"
-#include "ngi/fullpipe/taskmanager.h"
-#include "ngi/fullpipe/achievements.h"
-#include "ngi/fullpipe/objhelper.h"
-#include "ngi/fullpipe/tutorialmanager.h"
-#include "ngi/fullpipe/waitscreen.h"
+#include "ngi/fullpipe/mobile/catalog.h"
+#include "ngi/fullpipe/mobile/chaptermanager.h"
+#include "ngi/fullpipe/mobile/exitmanager.h"
+#include "ngi/fullpipe/mobile/notebook.h"
+#include "ngi/fullpipe/mobile/statemanager.h"
+#include "ngi/fullpipe/mobile/taskmanager.h"
+#include "ngi/fullpipe/mobile/achievements.h"
+#include "ngi/fullpipe/mobile/objhelper.h"
+#include "ngi/fullpipe/mobile/tutorialmanager.h"
+#include "ngi/fullpipe/mobile/splashscreen.h"
+#include "ngi/fullpipe/mobile/waitscreen.h"
 #include "ngi/preloadmanager.h"
-#include "ngi/fullpipe/hintmanager.h"
-#include "ngi/fullpipe/help.h"
-#include "ngi/fullpipe/noactionlogger.h"
+#include "ngi/fullpipe/mobile/hintmanager.h"
+#include "ngi/fullpipe/mobile/help.h"
+#include "ngi/fullpipe/mobile/noactionlogger.h"
 
 namespace NGI {
 
@@ -190,10 +193,10 @@ private:
 		if (!parent)
 			return false;
 		if (node->name == "PASSAGE" && parent->name == "PASSAGES") {
-			uint32 source;
-			uint32 button;
-			uint32 destination;
-			uint32 hint;
+			uint32 source = 0;
+			uint32 button = 0;
+			uint32 destination = 0;
+			uint32 hint = 0;
 			if (_ids.findId(node->values.getValOrDefault("srcScene"), source) && _ids.findId(node->values.getValOrDefault("srcHint"), button) &&
 					_ids.findId(node->values.getValOrDefault("destScene"), destination) && _ids.findId(node->values.getValOrDefault("destHint"), hint)) {
 				PreloadItem item;
@@ -421,6 +424,17 @@ private:
 		if (!parent->ignore && (parent->name != "PROJECT" ||
 				(node->name != "DIALOGCONTROLLER" && node->name != "CURSORCONTROLLER")))
 			return false;
+		if (node->name == "CURSOR" && parent->name == "CURSORCONTROLLER") {
+			// CCursor::CCursor (F5150)
+			GameProject::PointerSpec spec;
+			spec.type = atoi(node->values.getValOrDefault("type", "0").c_str());
+			spec.offsetX = atof(node->values.getValOrDefault("ofsX", "0").c_str());
+			spec.offsetY = atof(node->values.getValOrDefault("ofsY", "0").c_str());
+			spec.scene = node->values.getValOrDefault("scene");
+			spec.picture = node->values.getValOrDefault("id");
+			spec.move = node->values.getValOrDefault("move");
+			_project._pointers.push_back(spec);
+		}
 		node->layout = _XMLkeys;
 		node->ignore = true;
 		return true;
@@ -521,6 +535,10 @@ private:
 	/** inventory.xml: the INVENTORY node is kept as a tree for CInventory::Init */
 	Inventory *_inventory;
 	Common::Array<XmlNode *> _inventoryNodes;
+	/** PHYSICS, PHYSOBJ, PHYSGROUND: the subtree is kept as XmlNode for their Init */
+	Common::ScopedPtr<XmlNode> _physRoot;
+	Common::Array<XmlNode *> _physNodes;
+	int _physDepth = 0;
 	uint _objectOrder = 0;
 	bool _hasInitialStatics = false;
 	int16 _initialStaticsId = 0;
@@ -763,8 +781,6 @@ private:
 				KEY_END()
 			KEY_END()
 			XML_KEY(PHYSICS)
-				XML_KEY(MATERIALS)
-				KEY_END()
 			KEY_END()
 			XML_KEY(ADDANI)
 				XML_PROP(static, false)
@@ -1084,23 +1100,53 @@ private:
 		return true;
 	}
 
-	// CPhysicalObject::Init / CPhysGround::Init: no Box2D world or geometries (physics.h)
+	// CScene::Init PHYSOBJ / PHYSGROUND of the scene itself: made by CScene::CreateObjects, which adds
+	// them to the physics listener; the original has none yet at this point and fails
 	bool parserCallback_PHYSOBJ(ParserNode *node) {
-		return addPhysicalObject(new PhysicalObject(&_scene), node, "PHYSOBJ");
+		return startPhysics(node);
 	}
 
 	bool parserCallback_PHYSGROUND(ParserNode *node) {
-		return addPhysicalObject(new PhysGround(&_scene), node, "PHYSGROUND");
+		return startPhysics(node);
 	}
 
-	bool addPhysicalObject(PhysicalObject *object, ParserNode *node, const char *name) {
-		Common::ScopedPtr<PhysicalObject> owned(object);
-		if (!parseObject(*owned, *node))
-			return false;
-		_scene._physicalObjects.push_back(owned.release());
-		warning("STUB: XML <%s>", name);
-		node->ignore = true;
+	// CScene::Init PHYSICS: the Box2D world of the scene and its objects, made when the node is closed
+	bool parserCallback_PHYSICS(ParserNode *node) {
+		if (!_scene._physListener)
+			_scene._physListener.reset(new PhysListener(&_scene));
+		return startPhysics(node);
+	}
+
+	bool startPhysics(ParserNode *node) {
+		if (node->name != "PHYSICS" && !_scene._physListener)
+			return parserError("<" + node->name + "> without <PHYSICS> before it");
+		_physRoot.reset(new XmlNode());
+		XmlNode *root = _physRoot->append(node->name);
+		copyAttributes(*root, *node);
+		_physNodes.clear();
+		_physNodes.push_back(root);
+		_physDepth = node->depth;
 		return true;
+	}
+
+	bool addPhysicsNode(ParserNode *node) {
+		if (!_physRoot || node->depth <= _physDepth || static_cast<uint>(node->depth - _physDepth) > _physNodes.size())
+			return false;
+		XmlNode *child = _physNodes[node->depth - _physDepth - 1]->append(node->name);
+		copyAttributes(*child, *node);
+		_physNodes.resize(node->depth - _physDepth);
+		_physNodes.push_back(child);
+		return true;
+	}
+
+	void finishPhysics(const XmlNode &root) {
+		if (root.name() == "PHYSICS") {
+			// CPhysListener::Init: the materials and the settings, then CScene::CreateObjects
+			_scene._physListener->init(root);
+			_scene._physListener->createObjects(root);
+		} else {
+			_scene._physListener->createObject(root);
+		}
 	}
 
 	bool parserCallback_ROAMING_PARAMS(ParserNode *node) {
@@ -1130,14 +1176,6 @@ private:
 	bool parserCallback_MOTIONCONTROLLER(ParserNode *node) {
 		_scene._motion8Controller.reset(new Motion8Controller(&_scene, nullptr));
 		warning("STUB: XML <MOTIONCONTROLLER>");
-		node->ignore = true;
-		return true;
-	}
-
-	// CScene::Init PHYSICS: the Box2D world of the scene (physics.h, stub); its MATERIALS are skipped
-	bool parserCallback_PHYSICS(ParserNode *node) {
-		_scene._physListener.reset(new PhysListener(&_scene));
-		warning("STUB: XML <PHYSICS>");
 		node->ignore = true;
 		return true;
 	}
@@ -1181,12 +1219,6 @@ private:
 
 	bool parserCallback_GRID(ParserNode *node) {
 		warning("STUB: XML <GRID>");
-		node->ignore = true;
-		return true;
-	}
-
-	bool parserCallback_MATERIALS(ParserNode *node) {
-		warning("STUB: XML <MATERIALS>");
 		node->ignore = true;
 		return true;
 	}
@@ -1358,6 +1390,7 @@ private:
 		if (!readId(node->values["id"], queue->_queueId))
 			return parserError("Unknown queue ID " + node->values["id"]);
 		queue->_title = node->values.getValOrDefault("title");
+		queue->_sceneKey = (uint16)queue->_queueId; // the ids go up to 65535
 		_scene._messageQueues.push_back(queue.release());
 		return true;
 	}
@@ -1429,7 +1462,6 @@ private:
 		const char *idProperty = nullptr;
 		if (kind == "SHOW" || kind == "1") {
 			cmd->_cmd = kCmdShow;
-			cmd->_wait = 0;
 			if (!readId(node->values.getValOrDefault("ani"), cmd->_parentId))
 				return parserError("Unknown animation in SHOW");
 			cmd->_messageNum = -1;
@@ -1462,12 +1494,16 @@ private:
 				return parserError("Unknown object in MOVE_TO_STATIC");
 			if (!node->values.getValOrDefault("static").empty())
 				idProperty = "static";
-		} else if (kind == "USER" || kind == "12" || kind == "SET_STATIC" || kind == "25" || kind == "SET_ACTIVE_INTERACTION") {
+		} else if (kind == "SET_STATIC" || kind == "25") {
+			// CMessageQueue::ExecuteCmdStatic (10E514)
+			cmd->_cmd = kCmdSetStatic;
+			if (!readId(node->values.getValOrDefault("ani"), cmd->_parentId))
+				return parserError("Unknown animation in SET_STATIC");
+			cmd->_auxParam = node->values.contains("mirror") ? (int)boolProperty(*node, "mirror") : -1;
+			idProperty = "stat";
+		} else if (kind == "USER" || kind == "12" || kind == "SET_ACTIVE_INTERACTION") {
 			cmd->_cmd = kCmdUser;
 			cmd->_messageName = node->values.getValOrDefault("type", kind);
-			// only SET_SCROLL waits (CFPController::UpdateCmdScroll); GO_MCTL (UpdateCmdMctl) is not ported
-			if (cmd->_messageName != "SET_SCROLL")
-				cmd->_wait = 0;
 		} else if (kind == "START_MOVEMENT" || kind == "3") {
 			cmd->_cmd = kCmdStartMovement;
 			cmd->_mirror = boolProperty(*node, "mirror");
@@ -1477,7 +1513,6 @@ private:
 			idProperty = "mov";
 		} else if (kind == "HIDE" || kind == "2") {
 			cmd->_cmd = kCmdHide;
-			cmd->_wait = 0;
 			if (!readId(node->values.getValOrDefault("vis"), cmd->_parentId))
 				return parserError("Unknown object in HIDE");
 		} else if (kind == "QUEUE" || kind == "24") {
@@ -1497,6 +1532,8 @@ private:
 			uint32 id;
 			if (_project._objectIds.findId(cmd->_messageName, id))
 				cmd->_messageNum = id;
+		} else if (kind == "MOVETO" || kind == "13") {
+			cmd->_cmd = kCmdMoveTo;
 		} else if (kind == "PAUSE" || kind == "22") {
 			cmd->_cmd = kCmdPause;
 			cmd->_messageNum = MAX(0, atoi(node->values.getValOrDefault("delay").c_str()));
@@ -1538,6 +1575,7 @@ private:
 		if (boolProperty(*node, "mirror"))
 			animation->_flags |= 8;
 		animation->_sceneId = _scene._sceneId;
+		animation->_oldAni = node->name == "OLDANI";
 		return true;
 	}
 
@@ -1641,6 +1679,11 @@ private:
 	}
 
 	bool closedKeyCallback(ParserNode *node) override {
+		if (_physRoot && node->depth == _physDepth && (node->name == "PHYSICS" || node->name == "PHYSOBJ" || node->name == "PHYSGROUND")) {
+			finishPhysics(_physRoot->first());
+			_physRoot.reset();
+			_physNodes.clear();
+		}
 		if (node->name == "MCTL_GRAPH") {
 			// Links can precede their nodes. Only GRAPH_NODE defines the coordinates.
 			uint i = 0;
@@ -1658,6 +1701,12 @@ private:
 			_scene._aniObjects.back()->_movements.back()->updateCurrDynamicPhase();
 		if (node->name == "OLDANI" && !_scene._aniObjects.back()->_statics)
 			return parserError("Missing initial statics for animation");
+		if ((node->name == "OLDANI" || node->name == "ANI") && g_ngi->_gameVersion >= 201509 && _scene._aniObjects.back()->_statics) {
+			// CAniObject::Init (F29FC): the XML x, y is the pivot, SetStatic adds the offset of the statics
+			AniObject &animation = *_scene._aniObjects.back();
+			const GameObject &stored = animation;
+			animation.setPos(stored._x, stored._y);
+		}
 		return true;
 	}
 
@@ -1678,6 +1727,10 @@ private:
 		const ParserNode *parent = getParentNode(node);
 		if (!parent)
 			return false;
+		if (addPhysicsNode(node)) {
+			node->layout = _XMLkeys;
+			return true;
+		}
 		addInventoryNode(node);
 		if (parent->name == "PICTURE" && node->name == "HITREGION" && node->values.getValOrDefault("type") == "rect") {
 			int16 id;
@@ -1687,6 +1740,14 @@ private:
 			const Dims size = picture->getFullSize();
 			picture->_hitRegion = Common::Rect(intProperty(*node, "left"), intProperty(*node, "top"),
 				size.x + intProperty(*node, "right"), size.y + intProperty(*node, "bottom"));
+			node->layout = _XMLkeys;
+			return true;
+		}
+		if (parent->name == "OLDANI" && node->name == "HITREGION") {
+			// CVisibleObject::Init: CHitregionObject::Init
+			AniObject *animation = _scene._aniObjects.back();
+			animation->_hitregion = new HitregionObject(animation);
+			animation->_hitregion->init(node->values);
 			node->layout = _XMLkeys;
 			return true;
 		}
@@ -1774,6 +1835,12 @@ const char *NGIEngine::getResourceLocale() const {
 	}
 }
 
+bool loadSceneXmlFile(const GameProject &project, Scene &scene, const Common::String &path) {
+	Common::FSNode file(Common::Path(path, '/'));
+	XMLSceneParser parser(project, scene, g_ngi->getResourceLocale());
+	return parser.loadStream(file.createReadStream(), path) && parser.parse();
+}
+
 void SceneTag::loadSceneXML(const GameProject &project) {
 	Common::ScopedPtr<Scene> scene(new Scene());
 	scene->_sceneId = _sceneId;
@@ -1795,7 +1862,9 @@ void SceneTag::loadSceneXML(const GameProject &project) {
 
 	debugC(1, kDebugXML, "Loaded Full Pipe scene %s with %u pictures and %u animations",
 		_tag.c_str(), scene->_pictureObjects.size(), scene->_aniObjects.size());
+	scene->addRoamingPictures(); // CScene::Init: CScene::AddRoamingObjects
 	scene->updateLoadingTotal();
+	scene->repopulateRenderables(); // CScene::Init
 	delete _scene;
 	_scene = scene.release();
 	// exits.xml exists from the 2015 revision on (the original reads all scenes at once)
@@ -1810,6 +1879,7 @@ static bool createWaitScreen(GameProject &project) {
 	XMLSceneParser parser(project, *scene, g_ngi->getResourceLocale());
 	if (!parser.loadFile("data/res/sc_waitscreen.xml") || !parser.parse())
 		return false;
+	scene->repopulateRenderables(); // CWaitScreen::Init: CScene::Init
 	project._sceneTagList->emplace_back();
 	SceneTag &tag = project._sceneTagList->back();
 	tag._sceneId = 1;
@@ -1854,7 +1924,8 @@ static void setManSpeed(GameVar *gameVar, float speed) {
 	}
 }
 
-Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTag *&start, int &width, int &height) {
+// CGame::Create: the archives and the project file, what CGame::CreateContent reads of it later
+Common::Error GameLoader::openProject(const Common::Path &projectPath, const SceneTag *&start, int &width, int &height) {
 	// XML projects may ship in zip containers (APK and OBB), later entries win: added in reverse order
 	const auto &files = g_ngi->_gameDescription->desc.filesDescriptions;
 	const Common::FSNode gameDirectory(ConfMan.getPath("path"));
@@ -1892,6 +1963,28 @@ Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTa
 		return Common::Error(Common::kNoGameDataFoundError, "Could not find the Full Pipe start scene");
 	debugC(1, kDebugXML, "Loaded Full Pipe project, start scene %s (%hu)",
 		start->_tag.c_str(), static_cast<uint16>(start->_sceneId));
+	width = parser.width();
+	height = parser.height();
+	return Common::kNoError;
+}
+
+// CGame::CreateContent (FD88C): only its progress units (debug font, obj.h, 2 per scene) are sent;
+// the scenes load on demand, the inventory and the wait screen come with createControllers
+void GameLoader::createContent() {
+	g_ngi->incrementLoadingPercent(1);
+	g_ngi->incrementLoadingPercent(1);
+	for (uint i = 0; i < _gameProject->_sceneTagList->size(); i++)
+		g_ngi->incrementLoadingPercent(2);
+}
+
+// CSplashScreenController::CreateControllers (1A6B8C): the rest, in this loader's order; its 61
+// progress units (16 of 1, 9 of 5) go at the closest steps
+Common::Error GameLoader::createControllers(const SceneTag *start, SplashScreenController *splash) {
+	GameProject &project = *_gameProject;
+	for (int i = 0; splash && i < 16; i++)
+		splash->incPercent(1);
+	if (splash)
+		splash->incPercent(5);
 	if (start->_sceneId == SC_INTRO1) {
 		XMLWalkParser walkParser(project._walkData);
 		if (!walkParser.loadFile("data/data.xml") || !walkParser.parse())
@@ -1910,6 +2003,10 @@ Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTa
 			return Common::Error(Common::kNoGameDataFoundError, "Could not read the object states");
 		g_ngi->_stateManager->setStartStates();
 		g_ngi->_stateManager->setActivity();
+		if (splash) {
+			splash->incPercent(5); // CStateManager::Init
+			splash->incPercent(5); // SetStartStates, SetActivity
+		}
 	} else {
 		g_ngi->setState(sO_EggCracker, g_ngi->getStateValue(sO_EggCracker, sO_DidNotCrackEgg));
 	}
@@ -1923,8 +2020,19 @@ Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTa
 	}
 	if (g_ngi->_gameVersion < 201509)
 		g_ngi->lift_resetButtons(); // CStateManager::SetStartStates does it from 201509 on
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201509) {
+		// CGame::OnShow (FCE28): 3 units per scene, then 1, 1, 1, 1 and 5; the scenes load on demand here
+		for (uint i = 0; i < project._sceneTagList->size(); i++)
+			g_ngi->incrementLoadingPercent(3);
+		for (int i = 0; i < 4; i++)
+			g_ngi->incrementLoadingPercent(1);
+		g_ngi->incrementLoadingPercent(5);
+		if (splash) {
+			splash->incPercent(5); // CStateManager::InitData, CGame::OnShow
+			splash->incPercent(5); // CGame::LoadInteractions
+		}
 		setManSpeed(_gameVar, 4.0f); // CSplashScreenController::CreateControllers
+	}
 	if (project._createInventory && !createInventory(project))
 		return Common::Error(Common::kNoGameDataFoundError, "Could not read the inventory");
 	if (g_ngi->_gameVersion >= 201509 && project._createWaitScreen && !createWaitScreen(project))
@@ -1939,6 +2047,8 @@ Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTa
 		g_ngi->_objHelperManager->init("data/objhelpers.xml");
 		g_ngi->_objHelperHint.reset(new ObjHelperHint);
 		g_ngi->_objHelperHint->init("data/objhints.xml");
+		if (splash)
+			splash->incPercent(5); // hints, help, objhelpers, objhints, exits
 		g_ngi->_taskManager.reset(new TaskManager);
 		createSceneController(SC_NOTEBOOK); // CNotebookController
 		if (!g_ngi->_taskManager->init("data/tasks.xml", project._objectIds))
@@ -1946,11 +2056,20 @@ Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTa
 		g_ngi->_taskManager->onShow();
 		g_ngi->_tutorialManager.reset(new TutorialManager);
 		g_ngi->_tutorialManager->init("data/tutorials.xml");
+		g_ngi->_catalogManager.reset(new CatalogManager);
+		g_ngi->_catalogManager->init("data/catalog.xml");
+		if (splash)
+			splash->incPercent(5); // tasks, tutorials, chapter, catalog, map
 		// CAchievementsManager::Init (after CCatalogManager::Init): achievements.xml
 		g_ngi->_achievementsManager.reset(new AchievementsManager);
 		g_ngi->_achievementsManager->init("data/achievements.xml");
+		if (splash)
+			splash->incPercent(5); // achievements
 		createSceneController(SC_TUTORIAL); // CTutorialController
 		createSceneController(SC_MAINMENU); // CMainMenu
+		createSceneController(SC_CONFIRMATION); // CConfirmationDlg
+		createSceneController(SC_OPTIONS); // CScOptionsController
+		createSceneController(SC_TITLES); // CCreditsController
 		createSceneController(SC_MAP); // CMapWindow
 		g_ngi->_map.reset(new Map); // CMap, CMap::Reset
 		g_ngi->_map->reset();
@@ -1963,11 +2082,19 @@ Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTa
 		g_ngi->_help.reset(new Help);
 		g_ngi->_help->init("data/help.xml");
 		g_ngi->_noActionLogger.reset(new NoActionLogger);
-		warning("STUB: the task state is not saved yet (TaskManager::syncGame is not hooked into the savegames)");
+		g_ngi->_preloadManager->loadFonts(); // CPreloadManager::LoadFonts
+		if (splash)
+			splash->incPercent(5);
 	}
-	width = parser.width();
-	height = parser.height();
 	return Common::kNoError;
+}
+
+Common::Error GameLoader::loadXML(const Common::Path &projectPath, const SceneTag *&start, int &width, int &height) {
+	Common::Error result = openProject(projectPath, start, width, height);
+	if (result.getCode() != Common::kNoError)
+		return result;
+	createContent();
+	return createControllers(start, nullptr);
 }
 
 } // End of namespace NGI
