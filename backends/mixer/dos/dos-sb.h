@@ -76,6 +76,18 @@ public:
 		return _irqInstalled;
 	}
 
+	/**
+	 * Without the card's interrupts, have the timer tick silence what the card has played and the program has
+	 * not refilled (see setWriteEnd()). Does nothing when already on.
+	 */
+	bool startGuard();
+
+	/** Tell the timer handler where the program's fresh sound ends in the ring, before writing up to there. */
+	void setWriteEnd(unsigned frame);
+
+	/** Interrupts the handler has served so far (0 when it is not installed). */
+	unsigned getIrqCount() const;
+
 	/** Overwrite the whole ring with silence. */
 	void clearRing() {
 		fillSilence();
@@ -142,6 +154,7 @@ private:
 	void stopPlayback();
 	bool installIrq();
 	void removeIrq();
+	void stopGuard();
 	int readSb16Irq();
 	void setError(const Common::String &text);
 

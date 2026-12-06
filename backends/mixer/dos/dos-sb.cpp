@@ -146,6 +146,81 @@ static void __attribute__((noinline, used)) sbIrqHandlerEnd() {
 	asm volatile("nop");
 }
 
+// The timer side, for when the card's own interrupt does not arrive: 18 times a second, everything in the
+// ring that the card has played and the program has not refilled is made silent again.
+
+struct GuardState {
+	uint16_t dmaCount;           ///< current-count port of the DMA channel in use
+	uint16_t dmaClear;           ///< flip-flop reset port of that channel's controller
+	uint16_t dosSel;             ///< selector for all of conventional memory
+	uint8_t wide;                ///< 1: the channel counts in words (16-bit DMA)
+	uint8_t frameShift;          ///< log2 of the bytes in a frame
+	uint8_t fillByte;            ///< silence
+	uint32_t ringPhys;           ///< where the ring is
+	uint32_t ringBytes;
+	volatile uint32_t writeEnd;  ///< ring offset, in frames, where the program's fresh sound ends
+	uint32_t lastPos;            ///< ring offset, in bytes, of the card at the previous tick (ringBytes: none yet)
+	volatile uint32_t enabled;
+};
+
+static GuardState g_guard;
+static _go32_dpmi_seginfo g_oldTimer;
+static _go32_dpmi_seginfo g_newTimer;
+static bool g_guardInstalled = false;
+
+static inline __attribute__((always_inline)) void guardFill(uint32_t address, uint32_t bytes) {
+	asm volatile(
+	    "pushw %%es\n\t"
+	    "movw %w3, %%es\n\t"
+	    "cld\n\t"
+	    "rep stosb\n\t"
+	    "popw %%es"
+	    : "+D"(address), "+c"(bytes)
+	    : "a"((uint32_t)g_guard.fillByte), "r"((unsigned)g_guard.dosSel)
+	    : "memory", "cc");
+}
+
+static void __attribute__((noinline, used)) timerGuardHandler() {
+	if (!g_guard.enabled)
+		return;
+
+	unsigned count = 0, previous = 0xFFFFFFFF;
+	for (int attempt = 0; attempt < 6; attempt++) {
+		isrOut(g_guard.dmaClear, 0);
+		unsigned lo = isrIn(g_guard.dmaCount);
+		unsigned hi = isrIn(g_guard.dmaCount);
+		count = lo | (hi << 8);
+		if (count == previous)
+			break;
+		previous = count;
+	}
+
+	const uint32_t size = g_guard.ringBytes;
+	const uint32_t remaining = (count + 1) << g_guard.wide;
+	const uint32_t pos = remaining > size ? 0 : size - remaining;
+
+	const uint32_t writeEnd = g_guard.writeEnd << g_guard.frameShift;
+	const uint32_t lastPos = g_guard.lastPos;
+	g_guard.lastPos = pos;
+
+	// The card played on past the fresh sound: what it played of it lies ahead of it again
+	if (lastPos < size && dosDmaPassedEnd(size, lastPos, pos, writeEnd)) {
+		guardFill(g_guard.ringPhys, size);
+		return;
+	}
+
+	unsigned start, first, second;
+	dosDmaStaleRange(size, writeEnd, pos, start, first, second);
+	guardFill(g_guard.ringPhys + start, first);
+	if (second)
+		guardFill(g_guard.ringPhys, second);
+}
+
+// Marks the end of timerGuardHandler() so its size can be locked
+static void __attribute__((noinline, used)) timerGuardHandlerEnd() {
+	asm volatile("nop");
+}
+
 enum {
 	k8BitRingBytes = SoundBlaster::kRingFrames,         ///< 8-bit mono: one byte a frame
 	k16BitRingBytes = SoundBlaster::kRingFrames * 4,    ///< 16-bit stereo: four bytes a frame
@@ -474,6 +549,63 @@ void SoundBlaster::removeIrq() {
 	_go32_dpmi_free_iret_wrapper(&g_newIrq);
 }
 
+void SoundBlaster::setWriteEnd(unsigned frame) {
+	g_guard.writeEnd = frame;
+}
+
+bool SoundBlaster::startGuard() {
+	if (g_guardInstalled)
+		return true;
+	if (!_active || _activeChannel < 0)
+		return false;
+
+	const DmaPorts p = portsFor(_activeChannel);
+	g_guard.dmaCount = p.count;
+	g_guard.dmaClear = p.clear;
+	g_guard.dosSel = (uint16_t)_dos_ds;
+	g_guard.wide = _activeChannel >= 4 ? 1 : 0;
+	g_guard.frameShift = _bits16 ? 2 : 0;
+	g_guard.fillByte = _bits16 ? 0x00 : 0x80;
+	g_guard.ringPhys = _physAddr;
+	g_guard.ringBytes = _ringBytes;
+	g_guard.lastPos = _ringBytes;
+
+	if (_go32_dpmi_lock_code((void *)timerGuardHandler,
+	                         (unsigned long)timerGuardHandlerEnd - (unsigned long)timerGuardHandler + 16) != 0 ||
+	        _go32_dpmi_lock_data(&g_guard, sizeof(g_guard)) != 0) {
+		setError("could not lock the timer handler in memory");
+		return false;
+	}
+
+	if (_go32_dpmi_get_protected_mode_interrupt_vector(8, &g_oldTimer) != 0)
+		return false;
+
+	memset(&g_newTimer, 0, sizeof(g_newTimer));
+	g_newTimer.pm_offset = (unsigned long)timerGuardHandler;
+	g_newTimer.pm_selector = _go32_my_cs();
+
+	g_guard.enabled = 1;
+	// Chain: ours runs first, then the previous handler (the BIOS), which ends the interrupt
+	if (_go32_dpmi_chain_protected_mode_interrupt_vector(8, &g_newTimer) != 0) {
+		g_guard.enabled = 0;
+		return false;
+	}
+	g_guardInstalled = true;
+	return true;
+}
+
+void SoundBlaster::stopGuard() {
+	if (!g_guardInstalled)
+		return;
+	g_guardInstalled = false;
+	g_guard.enabled = 0;
+	_go32_dpmi_set_protected_mode_interrupt_vector(8, &g_oldTimer);
+}
+
+unsigned SoundBlaster::getIrqCount() const {
+	return _irqInstalled ? g_isr.irqCount : 0;
+}
+
 void SoundBlaster::stopPlayback() {
 	if (_activeChannel >= 0) {
 		const DmaPorts p = portsFor(_activeChannel);
@@ -597,6 +729,7 @@ void SoundBlaster::shutdown() {
 		stopPlayback();
 	_active = false;
 
+	stopGuard();
 	removeIrq();
 	if (_irqMasked) {
 		outportb(_irqPort, _origPicMask);

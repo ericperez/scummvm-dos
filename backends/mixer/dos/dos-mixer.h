@@ -60,6 +60,7 @@ private:
 	};
 
 	void updateHardware();
+	void checkIrq();
 	void updateNull();
 
 	/** Mix `frames` frames and convert them to unsigned 8-bit mono. */
@@ -81,6 +82,9 @@ private:
 	DosDmaClock _clock;        ///< The card's position in frames since the start, and whether it stopped
 	uint64 _writtenAbs;        ///< Frames we have given it (always ahead of _clock.played when all is well)
 	unsigned _underruns;       ///< Times the card ran past everything we had written
+	unsigned _irqSeen;         ///< The card's interrupt count at the last look
+	uint64 _irqSeenAt;         ///< and where the clock was then
+	bool _irqLost;             ///< The interrupts stopped: old sound may stay in the ring
 
 	int16 _mixBuf[kChunkFrames * 2];
 	uint8 _outBuf[kChunkFrames];

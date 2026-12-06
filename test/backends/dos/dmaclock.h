@@ -222,4 +222,48 @@ public:
 		TS_ASSERT_EQUALS(lastTick, 5000u);
 		TS_ASSERT_EQUALS(dosNullFramesDue(lastTick, 5000, 22050, kUclocksPerSec), 0u);
 	}
+
+	void test_the_stale_part_runs_from_the_fresh_sound_to_the_card() {
+		uint start, first, second;
+
+		// Fresh sound up to 6000, the card at 2000: it has played 6000 to the end and on to 2000
+		dosDmaStaleRange(8192, 6000, 2000, start, first, second);
+		TS_ASSERT_EQUALS(start, 6000u);
+		TS_ASSERT_EQUALS(first, 2192u);
+		TS_ASSERT_EQUALS(second, 2000u);
+
+		// The card behind the end of the fresh sound, in the same lap: a single piece
+		dosDmaStaleRange(8192, 1000, 3000, start, first, second);
+		TS_ASSERT_EQUALS(start, 1000u);
+		TS_ASSERT_EQUALS(first, 2000u);
+		TS_ASSERT_EQUALS(second, 0u);
+	}
+
+	void test_with_the_card_at_the_end_of_the_fresh_sound_all_of_the_ring_is_stale() {
+		uint start, first, second;
+
+		dosDmaStaleRange(8192, 4096, 4096, start, first, second);
+		TS_ASSERT_EQUALS(start, 4096u);
+		TS_ASSERT_EQUALS(first + second, 8192u);
+
+		// The end of the fresh sound is the end of the ring: the ring's start counts
+		dosDmaStaleRange(8192, 8192, 100, start, first, second);
+		TS_ASSERT_EQUALS(start, 0u);
+		TS_ASSERT_EQUALS(first, 100u);
+		TS_ASSERT_EQUALS(second, 0u);
+	}
+
+	void test_the_card_passing_the_end_of_the_fresh_sound_is_seen() {
+		// Fresh sound up to 3000: the card moving from 2000 to 2500 has not reached it, to 3500 has
+		TS_ASSERT(!dosDmaPassedEnd(8192, 2000, 2500, 3000));
+		TS_ASSERT(dosDmaPassedEnd(8192, 2000, 3500, 3000));
+
+		// Across the wrap of the ring
+		TS_ASSERT(dosDmaPassedEnd(8192, 8000, 100, 50));
+		TS_ASSERT(!dosDmaPassedEnd(8192, 8000, 100, 200));
+
+		// Not moving: only when it sits at the end
+		TS_ASSERT(!dosDmaPassedEnd(8192, 2000, 2000, 3000));
+		TS_ASSERT(dosDmaPassedEnd(8192, 3000, 3000, 3000));
+	}
 };

@@ -34,7 +34,8 @@
 DOSMixerManager::DOSMixerManager() :
 	MixerManager(),
 	_hardware(false), _rate(22050), _writePos(0), _lastTick(0),
-	_clock(), _writtenAbs(0), _underruns(0) {
+	_clock(), _writtenAbs(0), _underruns(0),
+	_irqSeen(0), _irqSeenAt(0), _irqLost(false) {
 	memset(_mixBuf, 0, sizeof(_mixBuf));
 	memset(_outBuf, 0x80, sizeof(_outBuf));
 }
@@ -74,6 +75,9 @@ void DOSMixerManager::init() {
 		dosDmaClockStart(_clock, SoundBlaster::kRingFrames, _rate, UCLOCKS_PER_SEC, _sb.getPlayPosition(), (uint64)uclock());
 		_writtenAbs = kResyncMargin;
 		_writePos = (_clock.lastPos + kResyncMargin) % SoundBlaster::kRingFrames;
+		_sb.setWriteEnd(_writePos);
+		if (!_sb.isIrqDriven())
+			_sb.startGuard();
 	} else {
 		_rate = 22050;
 		_lastTick = (uint64)uclock();
@@ -149,6 +153,30 @@ void DOSMixerManager::fallBackToNull(const char *why) {
 	_lastTick = (uint64)uclock();
 }
 
+// The handler keeps old sound from repeating, but only while the card's interrupts arrive
+void DOSMixerManager::checkIrq() {
+	if (!_sb.isIrqDriven())
+		return;
+
+	const unsigned count = _sb.getIrqCount();
+	if (count != _irqSeen) {
+		_irqSeen = count;
+		_irqSeenAt = _clock.played;
+		_irqLost = false;
+		return;
+	}
+
+	// A block is kRingFrames / kBlocks frames: three should have raised three interrupts
+	if (_clock.played - _irqSeenAt < 3 * (SoundBlaster::kRingFrames / SoundBlaster::kBlocks))
+		return;
+
+	if (!_irqLost)
+		warning("DOS audio: the Sound Blaster's interrupts stopped arriving; silencing what it has played on the timer instead");
+	_irqLost = true;
+	_sb.startGuard();
+	_irqSeenAt = _clock.played;
+}
+
 void DOSMixerManager::updateHardware() {
 	const unsigned size = SoundBlaster::kRingFrames;
 
@@ -161,6 +189,8 @@ void DOSMixerManager::updateHardware() {
 		return;
 	}
 
+	checkIrq();
+
 	// The card ran past everything written (the program was busy): restart just ahead of it
 	if (_writtenAbs < _clock.played) {
 		_underruns++;
@@ -168,12 +198,13 @@ void DOSMixerManager::updateHardware() {
 			warning("DOS audio: the program fell behind the sound card by about %u ms; resynchronizing",
 			        (unsigned)((_clock.played - _writtenAbs) * 1000 / _rate));
 
-		// Without the interrupt handler old sound is still in the ring
-		if (!_sb.isIrqDriven())
+		// Without the interrupt handler working, old sound is still in the ring
+		if (!_sb.isIrqDriven() || _irqLost)
 			_sb.clearRing();
 
 		_writtenAbs = _clock.played + kResyncMargin;
 		_writePos = (pos + kResyncMargin) % size;
+		_sb.setWriteEnd(_writePos);
 	}
 
 	unsigned ahead = (unsigned)(_writtenAbs - _clock.played);
@@ -190,6 +221,7 @@ void DOSMixerManager::updateHardware() {
 		if (chunk > size - _writePos) // do not wrap inside one write
 			chunk = size - _writePos;
 
+		_sb.setWriteEnd((_writePos + chunk) % size);
 		if (_sb.isStereo16()) {
 			produce16(chunk);
 			_sb.writeFrames(_writePos, _mixBuf, chunk);

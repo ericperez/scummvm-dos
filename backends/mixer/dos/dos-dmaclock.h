@@ -58,6 +58,37 @@ inline uint dosDmaRingDistance(uint from, uint to, uint size) {
 }
 
 /**
+ * What in the ring the card has played and the program has not refilled: from where the program's fresh sound
+ * ends round to where the card is. That is old sound the card would play again. It comes as up to two pieces
+ * (the ring wraps): `first` bytes from `start`, then `second` bytes from the start of the ring.
+ *
+ * @param size      the size of the ring, in bytes (a power of two)
+ * @param writeEnd  where the fresh sound ends, in bytes
+ * @param playPos   where the card is, in bytes
+ */
+inline void dosDmaStaleRange(uint size, uint writeEnd, uint playPos, uint &start, uint &first, uint &second) {
+	start = writeEnd & (size - 1);
+	uint length = (playPos - start) & (size - 1);
+	if (!length)
+		length = size; // the card is exactly at the end of the fresh sound: nothing is ahead of it
+	first = size - start < length ? size - start : length;
+	second = length - first;
+}
+
+/**
+ * Whether the card, moving from `lastPos` to `playPos`, went past where the fresh sound ends. All that was
+ * fresh has then been played, and the whole ring is old sound.
+ *
+ * @param size      the size of the ring (a power of two)
+ * @param lastPos   where the card was at the previous look
+ * @param playPos   where the card is now
+ * @param writeEnd  where the fresh sound ends
+ */
+inline bool dosDmaPassedEnd(uint size, uint lastPos, uint playPos, uint writeEnd) {
+	return ((writeEnd - lastPos) & (size - 1)) <= ((playPos - lastPos) & (size - 1));
+}
+
+/**
  * The card's position in frames since it started, followed from its place in the ring at each poll.
  * The ring wraps several times a second, so the clock says how many whole laps went by unseen
  * while the program was busy.
