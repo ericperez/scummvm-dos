@@ -252,11 +252,11 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 
 // Mode 13h. Leaving a VESA mode, the VBE BIOS sets it (a GeForce under Windows 98 kept part of the VESA mode's
 // state through the plain BIOS call); otherwise the plain BIOS call.
-// SCUMMVM_DOS_MODE13=bios, vbe or text (mode 3 first) picks the way, for trying it on a card
+// dos_mode13=bios, vbe or text (mode 3 first) picks the way, for trying it on a card
 void DOSGraphicsManager::setVgaMode13(bool fromVesa) {
 	Common::String method(fromVesa ? "vbe" : "bios");
-	if (dosTestingAids().mode13)
-		method = dosTestingAids().mode13;
+	if (ConfMan.hasKey("dos_mode13") && ConfMan.get("dos_mode13") != "auto")
+		method = ConfMan.get("dos_mode13");
 
 	__dpmi_regs r;
 	if (method == "text") {
@@ -311,13 +311,12 @@ void DOSGraphicsManager::setVgaMode13(bool fromVesa) {
 		                        biosMode, crtc[0x13], startAddress));
 }
 
-// If no mode is set yet, set the GUI's (SCUMMVM_DOS_MODE=640 starts in 640x480, for testing)
+// If no mode is set yet, set the GUI's (dos_game_mode=640x480 starts in 640x480)
 void DOSGraphicsManager::ensureVideoMode() {
 	if (_modeSet)
 		return;
 
-	const char *wanted = dosTestingAids().mode;
-	if (wanted && atoi(wanted) == 640 && setPhysicalMode(640, 480))
+	if (ConfMan.get("dos_game_mode") == "640x480" && setPhysicalMode(640, 480))
 		return;
 
 	if (isLauncherContext())
@@ -682,10 +681,10 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 	// SCUMM v7 and v8 games) needs a VESA mode
 	bool small = _pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kVgaHeight;
 
-	// SCUMMVM_DOS_MODE=640 uses the 640x480 mode even for small games, which
-	// are then centerd in it: for trying that mode without a v7 or v8 game
-	const char *forced = dosTestingAids().mode;
-	if (forced && atoi(forced) == 640)
+	// dos_game_mode=640x480 uses the 640x480 mode even for small games, which
+	// are then centerd in it: for a card whose mode 13h does not work, and for
+	// trying that mode without a v7 or v8 game
+	if (ConfMan.get("dos_game_mode") == "640x480")
 		small = false;
 
 	// Larger still (SCUMM's Hercules mode is 720x350): the smallest VESA mode the card has that holds it

@@ -115,7 +115,8 @@ last bytes of a file.
   Windows 98 kept the VESA mode's line pitch through the plain BIOS call. Mode 13h from text mode is still the BIOS
   call. Windows 9x is supported in full-screen mode only; windowed mode may or may not work as expected. The VGA
   registers after setting 13h are logged (debug level 1), and a wrong mode, line offset or start is warned;
-  `SCUMMVM_DOS_MODE13=bios|vbe|text` picks the way, to try it on a card.
+  `dos_mode13=bios|vbe|text` picks the way, to try it on a card. `dos_game_mode=640x480` shows a 320x200 game centered
+  in 640x480 instead, for a card whose 13h does not work.
 * **High color** (15/16-bit): the card's direct color modes, RGB565 ahead of 555 (`dos_16bit`). When no high color mode
   holds the game, it is dithered into 256 colors (`dos-dither.h`: a fixed 6x7x6 palette and a 4x4 Bayer pattern tied to
   the screen position; `dos_16bit_fallback`). The overlay uses a fixed 3-3-2 palette in 256 color modes.
