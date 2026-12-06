@@ -241,7 +241,7 @@ Create a ``WATTCP.CFG`` file in the ScummVM folder with the network settings, fo
 
 This gets the address from a DHCP server. For a fixed address, set ``my_ip``, ``netmask`` and ``gateway`` instead.
 
-The network starts the first time the server is run from the LAN tab, not when ScummVM starts. If no packet driver is loaded, the LAN tab is not shown.
+The network starts the first time the server is run from the LAN tab, not when ScummVM starts. If no packet driver is loaded, the server does not start.
 
 Configuration keys
 ********************

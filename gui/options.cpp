@@ -68,9 +68,6 @@
 
 #ifdef USE_SDL_NET
 #include "backends/networking/sdl_net/localwebserver.h"
-#ifdef USE_DOS_DRIVER
-#include "backends/platform/dos/dos-net.h"
-#endif
 #endif
 
 #include "graphics/paletteman.h"
@@ -2421,10 +2418,6 @@ void GlobalOptionsDialog::build() {
 #endif // USE_CLOUD
 
 #ifdef USE_SDL_NET
-#ifdef USE_DOS_DRIVER
-	// With no TCP/IP stack (no packet driver loaded) there is nothing to run a server on
-	if (dosNetworkAvailable()) {
-#endif
 	//
 	// 9) The LAN tab (local "cloud" webserver)
 	//
@@ -2433,9 +2426,6 @@ void GlobalOptionsDialog::build() {
 	else
 		tab->addTab(_c("LAN", "lowres"), "GlobalOptions_Network");
 	addNetworkControls(tab, "GlobalOptions_Network.", g_gui.useLowResGUI());
-#ifdef USE_DOS_DRIVER
-	}
-#endif
 #endif // USE_SDL_NET
 
 	//

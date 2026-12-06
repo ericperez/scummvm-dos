@@ -180,8 +180,8 @@ Artistic License) is left out of the Watt-32 build. The `net` test uses its own 
 
 Watt-32 (`deps/build-extra-libs.sh`) gives TCP/IP over a packet driver. `backends/platform/dos/sdl-net/SDL_net.h` and
 `dos-net.cpp` are the part of SDL_net the server uses, over Watt-32 sockets (no SDL needed); `configure` takes
-`--with-sdlnet-prefix` as Watt-32's folder. At start-up the program only looks for a packet driver (with none, one warning
-and no LAN tab); the stack starts the first time the server is run, from `WATTCP.CFG` in the current folder (an address,
+`--with-sdlnet-prefix` as Watt-32's folder. At start-up the program only looks for a packet driver (with none, one warning,
+and running the server fails); the stack starts the first time the server is run, from `WATTCP.CFG` in the current folder (an address,
 or `my_ip = dhcp`; Watt-32 waits about 30 s when DHCP gets no answer, see `BOOTP_TO`). `deps/tests/nettest.c` tries a
 card and its configuration without ScummVM.
 

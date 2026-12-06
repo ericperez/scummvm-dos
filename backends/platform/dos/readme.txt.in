@@ -169,7 +169,7 @@ and put a WATTCP.CFG file in the SCUMMVM folder:
 
     my_ip = dhcp
 
-Without a packet driver the LAN tab is not shown in the launcher.
+Without a packet driver the server does not start.
 
 
 Files
