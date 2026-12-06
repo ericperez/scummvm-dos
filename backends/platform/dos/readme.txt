@@ -197,6 +197,9 @@ dos_16bit=true           DOS build: false turns high color modes off
 dos_16bit_fallback=true  DOS build: false turns the dithered 256 color
                          fallback off
 dos_pageflip=true        DOS build: false draws straight to the screen
+dos_game_mode=auto       DOS build: 640x480 shows 320x200 games in 640x480
+dos_mode13=auto          DOS build: how mode 13h is set: bios, vbe or text
+dos_mode_max=            SDL3 build: the largest video mode, such as 800x600
 output_rate=22050        DOS build: 11025 halves the work of mixing
 sb_bits=                 DOS build: empty is automatic; 8 plays 8-bit mono,
                          16 asks for SB16 16-bit stereo
