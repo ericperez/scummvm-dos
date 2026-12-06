@@ -45,7 +45,6 @@ struct DOSTestingAids {
 	const char *rtl;        ///< SCUMMVM_DOS_RTL
 	const char *shots;      ///< SCUMMVM_DOS_SHOTS
 	const char *testExit;   ///< SCUMMVM_DOS_TESTEXIT
-	const char *verify;     ///< SCUMMVM_DOS_VERIFY
 };
 
 /**

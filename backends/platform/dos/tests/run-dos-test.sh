@@ -395,7 +395,7 @@ case "$NAME" in
     ;;
 
   pageflip|pageflipbanked|pageflip16)
-    # The self-check (SCUMMVM_DOS_VERIFY) moves the cursor every frame and compares video memory with the picture
+    # The self-check (--debugflags=ggraphics) moves the cursor every frame and compares video memory with the picture
     # it should show, which is what catches a stale part of the hidden page
     write_conf "$CONF" 64
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
@@ -409,9 +409,8 @@ case "$NAME" in
     fi
     printf '[scummvm]\r\ndos_gui_mode=%s\r\ndos_gui_depth=%s\r\n' "$GUIMODE" "$GUIDEPTH" > "$RUN/SCUMMVM.INI"
     run_dosbox "$CONF" 120 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_VERIFY=1" \
       -c "set SCUMMVM_DOS_QUITAT=25" ${BANK:+-c "set SCUMMVM_DOS_BANKED=1"} \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 --debugflags=ggraphics > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "2 display pages" || fail "the display did not use two pages"

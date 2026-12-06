@@ -40,7 +40,7 @@
  * is shown through a fixed 3-3-2 palette. The cursor is drawn in software, and
  * only what changed is sent to video memory.
  *
- * SCUMMVM_DOS_VERIFY=1 checks video memory against a full redraw after every update.
+ * --debugflags=ggraphics checks video memory against a full redraw after every update.
  */
 namespace Common {
 class Keymap;
@@ -370,7 +370,7 @@ private:
 	Common::Rect _lastCursorRect;
 	bool _cursorDirty;
 
-	// Self-check (SCUMMVM_DOS_VERIFY)
+	// Self-check (--debugflags=ggraphics)
 
 	bool _verify;
 	byte *_verifyBuf;

@@ -39,6 +39,7 @@
 #include "backends/platform/dos/dos-testing.h"
 
 #include "common/config-manager.h"
+#include "common/debug.h"
 #include "common/endian.h"
 #include "common/file.h"
 #include "common/fs.h"
@@ -136,7 +137,7 @@ DOSGraphicsManager::DOSGraphicsManager() :
 		_shotNext = (uint64)uclock() + _shotInterval;
 	}
 
-	_verify = dosTestingAids().verify != nullptr;
+	_verify = debugChannelSet(-1, kDebugLevelGGraphics);
 	if (_verify) {
 		#ifdef USE_RGB_COLOR
 		// room for two bytes a pixel

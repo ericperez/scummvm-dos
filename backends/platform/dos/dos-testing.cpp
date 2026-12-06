@@ -72,7 +72,6 @@ const DOSTestingAids &dosTestingAids() {
 		g_testingAids.rtl = getenv("SCUMMVM_DOS_RTL");
 		g_testingAids.shots = getenv("SCUMMVM_DOS_SHOTS");
 		g_testingAids.testExit = getenv("SCUMMVM_DOS_TESTEXIT");
-		g_testingAids.verify = getenv("SCUMMVM_DOS_VERIFY");
 	}
 	return g_testingAids;
 }
