@@ -302,24 +302,24 @@ case "$NAME" in
     ;;
 
   plugsmoke)
-    # The engine's plug-in loads, the engine runs and draws, and the program leaves from inside it
+    # The engine's plug-in loads, the engine runs and draws (Testbed's Screenshots test), and the program leaves from
+    # inside it (a non-interactive Testbed session ends by itself)
     write_conf "$CONF" 64
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_SHOTS=5" -c "set SCUMMVM_DOS_QUITAT=40" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -d2 -p D:\ testbed > OUT.TXT' -c "exit"
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d2 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -qi "DOSPLUGIN: loaded TESTBED.DXE" || fail "the Testbed plug-in was not loaded"
     echo "$LOG" | grep -qi "DOSPLUGIN: unloaded TESTBED.DXE" || fail "the Testbed plug-in was not unloaded"
-    SHOTS=$(ls "$RUN" | grep -ci '^shot.*png$')
-    [ "$SHOTS" -ge 3 ] || fail "only $SHOTS screenshots: the engine did not run"
+    SHOTS=$(ls "$RUN" | grep -ci '^scum[0-9]*\.png$')
+    [ "$SHOTS" -ge 2 ] || fail "only $SHOTS screenshots: the engine did not run"
     echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
     echo "$LOG" | grep -q "no mouse driver" && fail "a no-mouse-driver warning, although DOSBox-X has a mouse driver"
-    # Testbed's first frames are mostly black: some screenshot must show something
-    NONBLACK=$(python3 "$TESTS_DIR/png-info.py" "$RUN"/SHOT*.PNG | awk '{ if ($4 > most) most = $4 } END { print most + 0 }')
+    NONBLACK=$(python3 "$TESTS_DIR/png-info.py" "$RUN"/SCUM*.PNG | awk '{ if ($4 > most) most = $4 } END { print most + 0 }')
     [ "$NONBLACK" -gt 1000 ] || fail "every screenshot is black"
     ok "Testbed ran through its plug-in, $SHOTS screenshots"
     ;;
@@ -337,7 +337,6 @@ case "$NAME" in
     { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_QUITAT=45" \
       -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
     exited_cleanly
     RESULT=
@@ -375,7 +374,6 @@ case "$NAME" in
     rm -f "$RUN"/[Ss][Cc][Uu][Mm][Mm][Vv][Mm].[Ll][Oo][Gg] "$RUN/OUT.TXT"
 
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_QUITAT=45" \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d2 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
@@ -591,10 +589,13 @@ case "$NAME" in
     # screenshot) must still show color 200 as it was: SDL3 gives a surface a new, all-white palette each time
     # one is made for it, so a palette made for each update turned every color outside the update white
     write_conf "$CONF" 64
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
-    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_PALTEST=1" -c "set SCUMMVM_DOS_QUITAT=8" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+    run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c "set SCUMMVM_DOS_PALTEST=1" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "PALTEST: FAILED" && fail "$(echo "$LOG" | grep -m1 'PALTEST: FAILED' | sed 's/.*PALTEST: FAILED: //')"
@@ -609,10 +610,12 @@ case "$NAME" in
     # ends cleanly
     write_conf "$CONF" 64
     printf '[dos]\nint33=false\n' >> "$CONF"
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
-    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_QUITAT=8" \
-      -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+    run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
     exited_cleanly
     WARNINGS=$(program_log | grep -c "WARNING: DOS: no mouse driver is loaded")
     [ "$WARNINGS" = 1 ] || fail "$WARNINGS no-mouse-driver warnings in the log, not 1"
@@ -630,7 +633,6 @@ case "$NAME" in
     { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_QUITAT=45" \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     RESULT=$(testbed_result Screenshots)
@@ -664,7 +666,6 @@ case "$NAME" in
     printf 'TEN' > "$RUN/TESTBED.S10"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_QUITAT=45" \
       -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
     exited_cleanly
     RESULT=$(testbed_result LongSaveNames)
