@@ -282,6 +282,10 @@ Common::Error TestbedEngine::run() {
 			return Common::kNoError;
 		}
 
+		if (!ConfParams.isSessionInteractive()) {
+			return Common::kNoError;
+		}
+
 		TestbedExitDialog tbDialog(_testsuiteList);
 		tbDialog.init();
 		tbDialog.run();
