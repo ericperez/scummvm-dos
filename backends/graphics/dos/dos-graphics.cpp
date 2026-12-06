@@ -191,11 +191,8 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 		_useVesa = false;
 		setVgaMode13(fromVesa);
 	} else {
-		// SCUMMVM_DOS_BANKED=1 forces the slower banked access, for a card
-		// whose linear framebuffer does not work (and for testing)
-		bool allowLinear = dosTestingAids().banked == nullptr;
 		_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
-		if (!_vesa.setMode(width, height, allowLinear)) {
+		if (!_vesa.setMode(width, height)) {
 			warning("DOSGFX: no 256 color VESA mode of %dx%d", width, height);
 			return false;
 		}
@@ -1922,10 +1919,8 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 	if (_modeSet && _physBpp == 2 && _physW == m.width && _physH == m.height && _physFormat == format)
 		return true;
 
-	// SCUMMVM_DOS_BANKED=1 forces the slower banked access, as for 256 colors
-	bool allowLinear = dosTestingAids().banked == nullptr;
 	_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
-	if (!_vesa.setDirectMode(m.width, m.height, m.bpp, m.redPos, allowLinear)) {
+	if (!_vesa.setDirectMode(m.width, m.height, m.bpp, m.redPos)) {
 		warning("DOSGFX: could not set the %dx%d %d-bit mode", m.width, m.height, m.bpp);
 		return false;
 	}

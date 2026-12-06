@@ -58,10 +58,9 @@ public:
 	/**
 	 * Switch to an 8-bit mode of exactly this size.
 	 *
-	 * @param allowLinear Set to false to force the banked way (for testing).
 	 * @return true if the mode was found and set.
 	 */
-	bool setMode(int width, int height, bool allowLinear = true);
+	bool setMode(int width, int height);
 
 	/** Show the first page again and drop the video memory mapping. Does not change the video mode. */
 	void release();

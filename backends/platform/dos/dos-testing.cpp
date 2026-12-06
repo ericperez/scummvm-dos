@@ -55,7 +55,6 @@ bool g_testingAidsRead = false;
 const DOSTestingAids &dosTestingAids() {
 	if (!g_testingAidsRead) {
 		g_testingAidsRead = true;
-		g_testingAids.banked = getenv("SCUMMVM_DOS_BANKED");
 		g_testingAids.cdTest = getenv("SCUMMVM_DOS_CDTEST");
 		g_testingAids.clicks = getenv("SCUMMVM_DOS_CLICKS");
 		g_testingAids.driveTest = getenv("SCUMMVM_DOS_DRIVETEST");

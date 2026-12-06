@@ -7,7 +7,7 @@
 #   nocd            without a CD drive the program says so and carries on
 #   net             the local web server answers a browser (emulated network card)
 #   pageflip        page flipping at 640x480x8: the display matches the picture every frame
-#   pageflipbanked  the same with banked access
+#   pageflipbanked  the same with banked access (DOSBox-X's vesa_nolfb machine)
 #   pageflip16      the same in 800x600 high color
 #   plugadd         --add finds a folder holding an empty TESTBED file, through the detection plug-in
 #   plugsmoke       the Testbed engine runs through its plug-in and is left cleanly
@@ -396,11 +396,12 @@ case "$NAME" in
 
   pageflip|pageflipbanked|pageflip16)
     # The self-check (--debugflags=ggraphics) moves the cursor every frame and compares video memory with the picture
-    # it should show, which is what catches a stale part of the hidden page
-    write_conf "$CONF" 64
+    # it should show, which is what catches a stale part of the hidden page. DOSBox-X's vesa_nolfb machine has no
+    # linear framebuffer, so pageflipbanked takes the banked way
+    MACHINE=
+    [ "$NAME" = pageflipbanked ] && MACHINE=machine=vesa_nolfb
+    write_conf "$CONF" 64 "$MACHINE"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
-    BANK=
-    [ "$NAME" = pageflipbanked ] && BANK=1
     GUIMODE=640x480
     GUIDEPTH=8
     if [ "$NAME" = pageflip16 ]; then
@@ -409,11 +410,14 @@ case "$NAME" in
     fi
     printf '[scummvm]\r\ndos_gui_mode=%s\r\ndos_gui_depth=%s\r\n' "$GUIMODE" "$GUIDEPTH" > "$RUN/SCUMMVM.INI"
     run_dosbox "$CONF" 120 -c "mount c $RUN" -c "c:" \
-      -c "set SCUMMVM_DOS_QUITAT=25" ${BANK:+-c "set SCUMMVM_DOS_BANKED=1"} \
+      -c "set SCUMMVM_DOS_QUITAT=25" \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d1 --debugflags=ggraphics > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)
     echo "$LOG" | grep -q "2 display pages" || fail "the display did not use two pages"
+    if [ "$NAME" = pageflipbanked ]; then
+      echo "$LOG" | grep -q "VESA mode .*banked access" || fail "the VESA mode was not set with banked access"
+    fi
     echo "$LOG" | grep -q "DOSGFX verify: [0-9]* frames checked" || fail "the self-check did not run"
     echo "$LOG" | grep -q "DOSGFX verify: frame" && fail "a frame on the display differs from the picture"
     echo "$LOG" | grep -qi "did not switch display pages" && fail "the card refused to switch pages"

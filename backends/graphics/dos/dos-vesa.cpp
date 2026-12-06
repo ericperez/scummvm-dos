@@ -280,14 +280,14 @@ bool VesaDisplay::findMode(int width, int height, bool wantLinear, uint16_t &mod
 	return false;
 }
 
-bool VesaDisplay::setMode(int width, int height, bool allowLinear) {
+bool VesaDisplay::setMode(int width, int height) {
 	release();
 
 	uint16_t mode = 0;
 	VesaModeInfo mi;
 	bool linear = false;
 
-	if (allowLinear && findMode(width, height, true, mode, mi)) {
+	if (findMode(width, height, true, mode, mi)) {
 		// Map the video memory into our address space before switching: a
 		// card or DPMI host that cannot do it just takes the banked way
 		__dpmi_meminfo mem;

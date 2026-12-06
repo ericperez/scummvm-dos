@@ -28,7 +28,6 @@
  * value, or null when it is not set.
  */
 struct DOSTestingAids {
-	const char *banked;     ///< SCUMMVM_DOS_BANKED
 	const char *cdTest;     ///< SCUMMVM_DOS_CDTEST
 	const char *clicks;     ///< SCUMMVM_DOS_CLICKS
 	const char *driveTest;  ///< SCUMMVM_DOS_DRIVETEST
