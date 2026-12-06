@@ -282,6 +282,11 @@ Common::Error TestbedEngine::run() {
 			return Common::kNoError;
 		}
 
+		// Nobody is there to answer the exit dialog: the results are in the log
+		if (!ConfParams.isSessionInteractive()) {
+			return Common::kNoError;
+		}
+
 		TestbedExitDialog tbDialog(_testsuiteList);
 		tbDialog.init();
 		tbDialog.run();
