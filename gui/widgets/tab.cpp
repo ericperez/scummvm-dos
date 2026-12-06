@@ -284,10 +284,8 @@ void TabWidget::handleMouseMoved(int x, int y, int button) {
 }
 
 bool TabWidget::handleKeyDown(Common::KeyState state) {
-	if (state.hasFlags(Common::KBD_SHIFT) && state.keycode == Common::KEYCODE_TAB)
-		adjustTabs(kTabBackwards);
-	else if (state.keycode == Common::KEYCODE_TAB)
-		adjustTabs(kTabForwards);
+	if (state.keycode == Common::KEYCODE_TAB)
+		adjustTabs((state.flags & Common::KBD_SHIFT) ? kTabBackwards : kTabForwards);
 
 	return Widget::handleKeyDown(state);
 }
