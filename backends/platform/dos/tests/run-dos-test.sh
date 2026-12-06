@@ -502,18 +502,18 @@ case "$NAME" in
     ;;
 
   scalesdl)
-    # The SDL3 build: scale_factor=3 for every game, and SCUMMVM_DOS_MODE_MAX hides the video modes above 800x600, as
+    # The SDL3 build: scale_factor=3 for every game, and dos_mode_max hides the video modes above 800x600, as
     # a card with less video memory would. SDL's DOS driver has no renderer to shrink a picture, so a screen larger
     # than the video mode would be cut off: the 800x600 launcher stays at 1x (not 2400x1800) and the 320x200 Testbed
     # game is lowered from 3x (960x600) to 2x (640x400)
     write_conf "$CONF" 64
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
-    printf '[scummvm]\r\nscaler=normal\r\nscale_factor=3\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n' \
+    printf '[scummvm]\r\nscaler=normal\r\nscale_factor=3\r\ndos_mode_max=800x600\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n' \
       > "$RUN/SCUMMVM.INI"
     build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
     run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
-      -c "set SCUMMVM_DOS_MODE_MAX=800x600" -c "set SCUMMVM_DOS_RTL=15" -c "set SCUMMVM_DOS_QUITAT=30" \
+      -c "set SCUMMVM_DOS_RTL=15" -c "set SCUMMVM_DOS_QUITAT=30" \
       -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
     exited_cleanly
     LOG=$(program_log)

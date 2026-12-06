@@ -189,7 +189,7 @@ card and its configuration without ScummVM.
 
 `DOS_BACKEND=sdl` builds `--backend=sdl` on SDL3's DOS driver (a snapshot of SDL's main branch; 3.4 has no DOS driver).
 It gives up the backend's VBE 2.0 path, the dithered fallback, the page flipping and mode choice of `dos-graphics.cpp`
-(SDL keeps its own mode list; the port only hides modes larger than the monitor or the video memory), KEYB layouts and
+(SDL keeps its own mode list; the port only hides modes larger than the monitor, the video memory or `dos_mode_max`), KEYB layouts and
 the mouse wheel. It gains the scalers, aspect ratio correction and V-Sync. SDL's DOS threads are cooperative: each event
 poll gives the sound thread several turns (`DOSAudioPumpEventSource`, `backends/events/dossdl/`) and the device buffer is
 2048 frames, so sound can lag the picture by up to a quarter of a second (`SDL_AUDIO_DEVICE_SAMPLE_FRAMES` trades margin

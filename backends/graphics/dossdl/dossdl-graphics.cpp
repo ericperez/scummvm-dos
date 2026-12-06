@@ -37,7 +37,6 @@
 #include "backends/platform/dos/dos-backend.h"
 #include "backends/graphics/dos/dos-modes.h"
 #include "backends/graphics/dos/dos-vesa.h"
-#include "backends/platform/dos/dos-testing.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/str.h"
@@ -288,11 +287,9 @@ bool DOSSdlGraphicsManager::screenModeFits(const SDL_DisplayMode *mode) {
 }
 
 int DOSSdlGraphicsManager::rankScreenMode(const SDL_DisplayMode *mode) {
-	// Testing aid: SCUMMVM_DOS_MODE_MAX=<width>x<height> hides the larger modes, as a card with less video
-	// memory would
+	// dos_mode_max=<width>x<height> hides the larger modes, as a card with less video memory would
 	int maxWidth = 0, maxHeight = 0;
-	const char *max = dosTestingAids().modeMax;
-	if (max && dosParseSize(max, maxWidth, maxHeight) && (mode->w > maxWidth || mode->h > maxHeight))
+	if (dosParseSize(ConfMan.get("dos_mode_max").c_str(), maxWidth, maxHeight) && (mode->w > maxWidth || mode->h > maxHeight))
 		return -1;
 	if (!screenModeFits(mode))
 		return -1;

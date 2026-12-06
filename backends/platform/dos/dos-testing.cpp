@@ -62,7 +62,6 @@ const DOSTestingAids &dosTestingAids() {
 		g_testingAids.features = getenv("SCUMMVM_DOS_FEATURES");
 		g_testingAids.joyTest = getenv("SCUMMVM_DOS_JOYTEST");
 		g_testingAids.kbdTest = getenv("SCUMMVM_DOS_KBDTEST");
-		g_testingAids.modeMax = getenv("SCUMMVM_DOS_MODE_MAX");
 		g_testingAids.palTest = getenv("SCUMMVM_DOS_PALTEST");
 		g_testingAids.pluginTest = getenv("SCUMMVM_DOS_PLUGINTEST");
 		g_testingAids.quitAt = getenv("SCUMMVM_DOS_QUITAT");
