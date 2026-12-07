@@ -168,6 +168,11 @@ TestExitStatus MiscTests::testMutexes() {
 }
 
 TestExitStatus MiscTests::testOpenUrl() {
+	if (!g_system->hasFeature(OSystem::kFeatureOpenUrl)) {
+		Testsuite::logPrintf("Info! Skipping test : openUrl(), not supported by this backend\n");
+		return kTestSkipped;
+	}
+
 	Common::String info = "Testing openUrl() method.\n"
 		"In this test we'll try to open scummvm.org in your default browser.";
 
