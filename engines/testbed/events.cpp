@@ -393,7 +393,7 @@ TestExitStatus EventTests::doubleClickTime() {
 	uint32 dclickTime = g_system->getDoubleClickTime();
 
 	if (dclickTime == 0) {
-		if (Testsuite::handleInteractiveInput("Double-click time returned 0, meaning it isn't configurable on this operating system.\nIs that correct ?", "Yes", "No", kOptionLeft)) {
+		if (Testsuite::handleInteractiveInput("Double-click time returned 0, meaning it isn't configurable on this operating system.\nIs that correct ?", "Yes", "No", kOptionRight)) {
 			Testsuite::logDetailedPrintf("Unsupported double-click time check failed");
 			return kTestFailed;
 		}
