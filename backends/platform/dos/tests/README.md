@@ -90,6 +90,11 @@ Each test works in `build-dos-tests/run-<name>`, in a clean copy of the distribu
 | `featuressdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`), whose features are those and the scalers, aspect ratio correction, V-Sync and the cursor kinds of SDL's surface renderer: `AspectRatioCorrection CursorPalette CursorAlpha CursorMask VSync Scalers` | `SCUMMVM_DOS_FEATURES`, `SCUMMVM_DOS_QUITAT` |
 | `shot` | without a long file name driver (`lfn=false`; the `testbed` build, or `TESTBED_BUILD`): the two screenshots Testbed's non-interactive `Screenshots` test takes as Alt+S takes them (`g_system->saveScreenshot()`) are PNG files of the screen named `SCUM0000.PNG`, `SCUM0001.PNG`, not one long name cut to `SCUMMVM-.PNG` (after which no free name is found); the program ends with status 0 | Testbed (`testbed.log`) |
 | `shotsdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
+| `shake` | `setShakePos()`: the screen Testbed's non-interactive `ShakeOffsets` test shakes 16 rows down is shown lower, with black above it (its screenshot starts at least 16 more black rows down than one of the still screen) | Testbed (`testbed.log`) |
+| `testbed` | Testbed's non-interactive tests of the backend pass: file system (`ReadingFile` in folders and files named in any case, `WritingFile`, `CreateDir`), `Datetime`, `Timers`, `Mutexes`, and the savegame tests (`OpeningSaveFile`, `RemovingSaveFile`, `RenamingSaveFile`, `ListingSaveFile`, `VerifyErrorMessages`, `LongSaveNames`) | Testbed (`testbed.log`) |
+| `testbedsdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
+| `config` | the configuration survives restarts: started twice from the launcher and left, the program keeps a setting (`music_volume=77`) and a game target of `SCUMMVM.INI` in the current folder, writes that file each time and no other | `SCUMMVM_DOS_QUITAT` |
+| `configsdl` | the same on the SDL3 build (`build-dos-sdl-testbed`, or `SDL_BUILD`) | the same |
 
 `SCUMMVM_DOS_TESTEXIT=1` makes the program leave as soon as the self-tests have run.
 A non-interactive Testbed session (`interactive-mode=false`, `testbed_target`) ends by itself once its tests have run;

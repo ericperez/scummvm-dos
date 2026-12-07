@@ -61,8 +61,9 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|namessdl|joysdl|featuressdl|drivessdl) DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl)
+    DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
   # The local web server is only in a build made with DOS_NO_NETWORK=0 (build-dos-testbed-net)
   net) DOS_BUILD=${NET_BUILD:-$SRC/build-dos-testbed-net} ;;
@@ -79,6 +80,8 @@ prepare() {
   mkdir -p "$WORK"
   if [ -d "$RUN" ]; then
     find "$RUN" -type f -delete 2>/dev/null
+    # and the folders a run made (Testbed's CreateDir is skipped when testbed.dir is left)
+    find "$RUN" -mindepth 1 -depth -type d -empty -delete 2>/dev/null
   fi
   mkdir -p "$RUN"
   cp -R "$DOS_BUILD/dist/." "$RUN/"
@@ -780,6 +783,88 @@ case "$NAME" in
     tr -d '\r' < "$RUN/OUT.TXT" | grep -qi "diskette\|press any key" && fail "DOS asked for a diskette"
     ok "$(echo "$LINE" | sed 's/.*DRIVETEST: //')"
     ;;
+  shake)
+    # A screen shaken down by setShakePos() is shown lower, with black above it (Testbed's ShakeOffsets test, run
+    # after its Screenshots test): its screenshot has at least 16 more black rows at the top than the first one
+    write_conf "$CONF" 64
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
+    exited_cleanly
+    RESULT=$(testbed_result ShakeOffsets)
+    [ -n "$RESULT" ] || fail "Testbed's ShakeOffsets test did not run"
+    [ "$RESULT" = Passed ] || fail "Testbed's ShakeOffsets test: $RESULT"
+    SHOTS=$(program_log | sed -n "s/.*Saved screenshot '\(SCUM[0-9]*\.PNG\)'.*/\1/p" | tr -d '\r')
+    FIRST=$(echo "$SHOTS" | head -1)
+    SHAKEN=$(echo "$SHOTS" | tail -1)
+    [ -n "$FIRST" ] && [ "$FIRST" != "$SHAKEN" ] || fail "no screenshot of the shaken screen"
+    STILL=$(python3 "$TESTS_DIR/png-info.py" "$RUN/$FIRST") || fail "$FIRST is not a PNG file: $STILL"
+    MOVED=$(python3 "$TESTS_DIR/png-info.py" "$RUN/$SHAKEN") || fail "$SHAKEN is not a PNG file: $MOVED"
+    set -- $STILL
+    STILL_ROWS=$5
+    set -- $MOVED
+    MOVED_ROWS=$5
+    [ "$4" -gt 1000 ] || fail "the shaken screen is black"
+    [ "$MOVED_ROWS" -ge $((STILL_ROWS + 16)) ] || fail "the shaken screen starts $MOVED_ROWS rows down, the still one $STILL_ROWS"
+    [ "$MOVED_ROWS" -lt $(($3 / 2)) ] || fail "the shaken screen is $MOVED_ROWS rows down, more than half the screen"
+    ok "the shaken screen starts $MOVED_ROWS rows down, the still one $STILL_ROWS"
+    ;;
+
+  testbed|testbedsdl)
+    # Testbed's non-interactive tests of the file system, timekeeping, timers, mutexes and savegames all pass. The
+    # ReadingFile test reads "It works!" from a file in each of TEST1 to TEST5, by names in any case
+    write_conf "$CONF" 64
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    for folder in TEST1 TEST2 TEST3 TEST4; do
+      mkdir -p "$RUN/GAME/$folder"
+      printf 'It works!\r\n' > "$RUN/GAME/$folder/FILE.TXT"
+    done
+    mkdir -p "$RUN/GAME/TEST5"
+    printf 'It works!\r\n' > "$RUN/GAME/TEST5/FILE"
+    { printf '[scummvm]\r\n\r\n'; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 240 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE testbed > OUT.TXT' -c "exit"
+    exited_cleanly
+    PASSED=0
+    for test in ReadingFile WritingFile CreateDir Datetime Timers Mutexes OpeningSaveFile RemovingSaveFile \
+        RenamingSaveFile ListingSaveFile VerifyErrorMessages LongSaveNames; do
+      RESULT=$(testbed_result "$test")
+      [ -n "$RESULT" ] || fail "Testbed's $test test did not run"
+      [ "$RESULT" = Passed ] || fail "Testbed's $test test: $RESULT"
+      PASSED=$((PASSED + 1))
+    done
+    program_log | grep -qi "ERROR:" && fail "the log has an error"
+    ok "$PASSED Testbed tests passed"
+    ;;
+
+  config|configsdl)
+    # The configuration survives restarts: started twice from the launcher and left, the program keeps a setting and
+    # a game of the file it was given, writes the file it read (SCUMMVM.INI in the current folder) and nothing else
+    write_conf "$CONF" 64
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    { printf '[scummvm]\r\nmusic_volume=77\r\n\r\n'; testbed_target keepme; } > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    for run in 1 2; do
+      rm -f "$RUN/OUT.TXT"
+      run_dosbox "$CONF" 90 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" -c "set SCUMMVM_DOS_QUITAT=3" \
+        -c 'DOSRUN.EXE SCUMMVM.EXE > OUT.TXT' -c "exit"
+      exited_cleanly
+      INI=$(tr -d '\r' < "$RUN/SCUMMVM.INI")
+      echo "$INI" | grep -q "^versioninfo=" || fail "run $run did not write SCUMMVM.INI"
+      echo "$INI" | grep -q "^music_volume=77$" || fail "run $run lost the setting music_volume=77"
+      echo "$INI" | grep -q "^\[keepme\]$" || fail "run $run lost the game keepme"
+    done
+    OTHER=$(find "$RUN" -iname '*.ini' ! -iname 'scummvm.ini')
+    [ -z "$OTHER" ] || fail "a configuration file elsewhere: $OTHER"
+    ok "the setting and the game kept over two runs, in SCUMMVM.INI"
+    ;;
+
   *)
     echo "unknown DOS test '$NAME'"
     exit 2

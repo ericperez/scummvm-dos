@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read the screenshots the DOS tests take: for each PNG file given, check its signature, decode it and print
-"<file> <width> <height> <pixels that are not black>". Exits with status 1 if a file is not a PNG it can decode.
+"<file> <width> <height> <pixels that are not black> <black rows at the top>". Exits with status 1 if a file
+is not a PNG it can decode.
 Handles what ScummVM's Image::writePNG writes: 8 bits a sample, palette, RGB or RGBA, not interlaced.
 
 Usage: png-info.py <file> ...
@@ -50,6 +51,7 @@ def decode(path):
         raise ValueError('image data of %d bytes, not %d' % (len(raw), height * (stride + 1)))
 
     nonblack = 0
+    blackRows = 0
     prev = bytearray(stride)
     for row in range(height):
         kind = raw[row * (stride + 1)]
@@ -66,6 +68,7 @@ def decode(path):
                 line[index] = (line[index] + ((left + up) >> 1)) & 255
             elif kind == 4:
                 line[index] = (line[index] + paeth(left, up, upLeft)) & 255
+        rowNonblack = nonblack
         for column in range(width):
             if color == 3:
                 if palette is None:
@@ -75,16 +78,18 @@ def decode(path):
                 rgb = line[column * bpp:column * bpp + 3]
             if any(rgb):
                 nonblack += 1
+        if nonblack == rowNonblack and blackRows == row:
+            blackRows += 1
         prev = line
-    return width, height, nonblack
+    return width, height, nonblack, blackRows
 
 
 def main():
     failed = False
     for path in sys.argv[1:]:
         try:
-            width, height, nonblack = decode(path)
-            print('%s %d %d %d' % (path, width, height, nonblack))
+            width, height, nonblack, blackRows = decode(path)
+            print('%s %d %d %d %d' % (path, width, height, nonblack, blackRows))
         except (OSError, ValueError, zlib.error, struct.error) as error:
             print('%s: %s' % (path, error))
             failed = True
