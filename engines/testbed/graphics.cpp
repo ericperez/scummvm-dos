@@ -1197,6 +1197,7 @@ TestExitStatus GFXtests::scaledCursors() {
 
 	const int currGFXMode = g_system->getGraphicsMode();
 	const OSystem::GraphicsMode *gfxMode = g_system->getSupportedGraphicsModes();
+	bool subTestFailed = false;
 
 	while (gfxMode->name && maxLimit > 0) {
 		// for every graphics mode display cursors for cursorTargetScale 1, 2 and 3
@@ -1242,13 +1243,13 @@ TestExitStatus GFXtests::scaledCursors() {
 			Testsuite::logDetailedPrintf("Switching to graphics mode %s failed\n", gfxMode->name);
 			return kTestFailed;
 		}
-		gfxMode++;
-		maxLimit--;
-
 		info = "Did the expected cursor size and the actual cursor size matched?";
 		if (Testsuite::handleInteractiveInput(info, "Yes", "No", kOptionRight)) {
 			Testsuite::logPrintf("\tInfo! Failed sub-test : Scaled Cursors :: GFX Mode %s\n", gfxMode->name);
+			subTestFailed = true;
 		}
+		gfxMode++;
+		maxLimit--;
 
 		if (Engine::shouldQuit()) {
 			// Explicit exit requested
@@ -1277,7 +1278,7 @@ TestExitStatus GFXtests::scaledCursors() {
 
 	// Done with cursors, Make them invisible, any other test may enable and use it.
 	CursorMan.showMouse(false);
-	return kTestPassed;
+	return subTestFailed ? kTestFailed : kTestPassed;
 }
 
 TestExitStatus GFXtests::shakingEffect() {
