@@ -304,6 +304,13 @@ private:
 	byte *_cursor;
 	uint _cursorW, _cursorH;
 	int _hotX, _hotY;
+	// The cursor as setMouseCursor() was given it; _cursor is this at its scale (updateCursorScale())
+	byte *_cursorSource;
+	uint _cursorSourceW, _cursorSourceH;
+	int _cursorSourceHotX, _cursorSourceHotY;
+	frac_t _cursorScaleX, _cursorScaleY;   ///< relative to the game screen's scale; 0: never scaled
+	frac_t _cursorFactorX, _cursorFactorY; ///< the scale _cursor was made at
+	void updateCursorScale();
 	uint32 _keycolor;
 	bool _cursorVisible;
 	byte _cursorMap[256];

@@ -77,6 +77,8 @@ DOSGraphicsManager::DOSGraphicsManager() :
 	_cursorPaletteEnabled(false),
 	_overlayVisible(false), _overlayRaised(false),
 	_cursor(nullptr), _cursorW(0), _cursorH(0), _hotX(0), _hotY(0),
+	_cursorSource(nullptr), _cursorSourceW(0), _cursorSourceH(0), _cursorSourceHotX(0), _cursorSourceHotY(0),
+	_cursorScaleX(0), _cursorScaleY(0), _cursorFactorX(0), _cursorFactorY(0),
 	_keycolor(0), _cursorVisible(false), _cursorMapDirty(true),
 	_hostMouseX(kVgaWidth / 2), _hostMouseY(kVgaHeight / 2),
 	_dirtyCount(0), _dirtyAll(true), _cursorDirty(true),
@@ -161,6 +163,7 @@ DOSGraphicsManager::~DOSGraphicsManager() {
 	_screen.free();
 	_overlay.free();
 	delete[] _cursor;
+	delete[] _cursorSource;
 	delete[] _composite;
 	delete[] _verifyBuf;
 	delete[] _vramBuf;
@@ -1419,6 +1422,9 @@ void DOSGraphicsManager::updateScreen() {
 			_cursorVisible = true;
 	}
 
+	// The game screen's scale changes with the mode and when the overlay is shown
+	updateCursorScale();
+
 	// The cursor moved or changed: redraw where it was and where it is
 	Common::Rect cur = cursorRect();
 	if (_cursorDirty || !(cur == _lastCursorRect)) {
@@ -1791,6 +1797,8 @@ void DOSGraphicsManager::setMouseCursor(const void *buf, uint w, uint h, int hot
 	delete[] _cursor;
 	_cursor = nullptr;
 	_cursorW = _cursorH = 0;
+	delete[] _cursorSource;
+	_cursorSource = nullptr;
 
 	#ifdef USE_RGB_COLOR
 	// Palettized cursors, and 16-bit ones for a high color screen
@@ -1799,22 +1807,65 @@ void DOSGraphicsManager::setMouseCursor(const void *buf, uint w, uint h, int hot
 
 	_cursorBpp = format ? format->bytesPerPixel : 1;
 	_cursorFormat = format ? *format : Graphics::PixelFormat::createFormatCLUT8();
-	_cursor = new byte[w * h * _cursorBpp];
-	memcpy(_cursor, buf, w * h * _cursorBpp);
+	_cursorSource = new byte[w * h * _cursorBpp];
+	memcpy(_cursorSource, buf, w * h * _cursorBpp);
 	#else
 	// Only palettized cursors can be drawn on an 8-bit screen
 	if (!buf || !w || !h || (format && format->bytesPerPixel != 1))
 		return;
 
-	_cursor = new byte[w * h];
-	memcpy(_cursor, buf, w * h);
+	_cursorSource = new byte[w * h];
+	memcpy(_cursorSource, buf, w * h);
 	#endif
-	_cursorW = w;
-	_cursorH = h;
-	_hotX = hotspotX;
-	_hotY = hotspotY;
+	_cursorSourceW = w;
+	_cursorSourceH = h;
+	_cursorSourceHotX = hotspotX;
+	_cursorSourceHotY = hotspotY;
+	_cursorScaleX = scaleX;
+	_cursorScaleY = scaleY;
 	_keycolor = keycolor;
 	_cursorMapDirty = true;
+	updateCursorScale();
+}
+
+// As SurfaceSdlGraphicsManager: a cursor scale of 0 keeps the cursor at its own size, any other is
+// relative to the game screen's scale (2 for a small high color game shown doubled, not under the overlay)
+void DOSGraphicsManager::updateCursorScale() {
+	if (!_cursorSource)
+		return;
+
+	int screenScale = 1;
+	uint bytesPerPixel = 1;
+	#ifdef USE_RGB_COLOR
+	if (!_overlayVisible)
+		screenScale = _scale;
+	bytesPerPixel = _cursorBpp;
+	#endif
+	const frac_t factorX = _cursorScaleX == 0 ? (frac_t)FRAC_ONE : screenScale * _cursorScaleX;
+	const frac_t factorY = _cursorScaleY == 0 ? (frac_t)FRAC_ONE : screenScale * _cursorScaleY;
+	if (_cursor && factorX == _cursorFactorX && factorY == _cursorFactorY)
+		return;
+
+	const uint scaledW = MAX<uint>(1, fracToInt(_cursorSourceW * factorX));
+	const uint scaledH = MAX<uint>(1, fracToInt(_cursorSourceH * factorY));
+	delete[] _cursor;
+	_cursor = new byte[scaledW * scaledH * bytesPerPixel];
+
+	// Nearest neighbor, so that the key color stays the key color
+	for (uint row = 0; row < scaledH; row++) {
+		const byte *sourceRow = _cursorSource + (row * _cursorSourceH / scaledH) * _cursorSourceW * bytesPerPixel;
+		byte *scaledRow = _cursor + row * scaledW * bytesPerPixel;
+		for (uint column = 0; column < scaledW; column++)
+			memcpy(scaledRow + column * bytesPerPixel, sourceRow + (column * _cursorSourceW / scaledW) * bytesPerPixel, bytesPerPixel);
+	}
+
+	_cursorW = scaledW;
+	_cursorH = scaledH;
+	_hotX = fracToInt(_cursorSourceHotX * factorX);
+	_hotY = fracToInt(_cursorSourceHotY * factorY);
+	_cursorFactorX = factorX;
+	_cursorFactorY = factorY;
+	_cursorDirty = true;
 }
 
 void DOSGraphicsManager::setCursorPalette(const byte *colors, uint start, uint num) {
