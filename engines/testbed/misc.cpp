@@ -33,7 +33,7 @@
 namespace Testbed {
 
 Common::String MiscTests::getHumanReadableFormat(const TimeDate &td) {
-	return Common::String::format("%d:%d:%d on %d/%d/%d (dd/mm/yyyy)", td.tm_hour, td.tm_min, td.tm_sec, td.tm_mday, td.tm_mon + 1, td.tm_year + 1900);
+	return Common::String::format("%02d:%02d:%02d on %02d/%02d/%04d (hh:mm:ss on dd/mm/yyyy)", td.tm_hour, td.tm_min, td.tm_sec, td.tm_mday, td.tm_mon + 1, td.tm_year + 1900);
 }
 
 void MiscTests::timerCallback(void *arg) {
