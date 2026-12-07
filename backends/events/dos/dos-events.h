@@ -54,6 +54,8 @@ private:
 	int _mouseX;
 	int _mouseY;
 	int _mouseButtons;
+
+	int _lastScreenID;
 };
 
 #endif

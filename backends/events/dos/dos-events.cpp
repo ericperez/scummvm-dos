@@ -31,12 +31,21 @@
 DOSEventSource::DOSEventSource(DOSGraphicsManager *graphicsManager) :
 	_graphicsManager(graphicsManager),
 	_queueHead(0), _queueCount(0),
-	_mouseX(-1), _mouseY(-1), _mouseButtons(0) {
+	_mouseX(-1), _mouseY(-1), _mouseButtons(0),
+	_lastScreenID(0) {
 }
 
 bool DOSEventSource::pollEvent(Common::Event &event) {
 	// Timers, sound and the backend's testing aids
 	dosUpdate();
+
+	// If the screen changed, send an Common::EVENT_SCREEN_CHANGED
+	const int screenID = g_system->getScreenChangeID();
+	if (screenID != _lastScreenID) {
+		_lastScreenID = screenID;
+		event.type = Common::EVENT_SCREEN_CHANGED;
+		return true;
+	}
 
 	if (_queueCount == 0)
 		pollInput();
