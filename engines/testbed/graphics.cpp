@@ -83,6 +83,9 @@ GFXTestSuite::GFXTestSuite() {
 
 	// Screenshots, as the screenshot key takes them
 	addTest("Screenshots", &GFXtests::screenshots, false);
+
+	// The screen shaken by setShakePos(), as a screenshot shows it
+	addTest("ShakeOffsets", &GFXtests::shakeOffsets, false);
 }
 
 void GFXTestSuite::prepare() {
@@ -1940,6 +1943,42 @@ TestExitStatus GFXtests::screenshots() {
 	}
 
 	return kTestPassed;
+}
+
+/**
+ * A screen shaken down by setShakePos() must show the game lower, with black
+ * above it. Without a user, the screenshot taken of it is left for the port's
+ * own tests to check.
+ */
+TestExitStatus GFXtests::shakeOffsets() {
+	const int shakeRows = 16;
+	Testsuite::clearScreen();
+
+	if (ConfParams.isSessionInteractive()) {
+		Common::String info = "Shake offsets test. The screen will turn white and move down, with black above it.";
+		if (Testsuite::handleInteractiveInput(info, "OK", "Skip", kOptionRight)) {
+			Testsuite::logPrintf("Info! Skipping test : Shake offsets\n");
+			return kTestSkipped;
+		}
+	}
+
+	g_system->fillScreen(kColorWhite);
+	g_system->setShakePos(0, shakeRows);
+	g_system->updateScreen();
+	g_system->saveScreenshot();
+
+	TestExitStatus result = kTestPassed;
+	if (ConfParams.isSessionInteractive()) {
+		g_system->delayMillis(1000);
+		if (Testsuite::handleInteractiveInput("Was the white screen shown lower, with black above it?", "Yes", "No", kOptionRight)) {
+			Testsuite::logDetailedPrintf("The shaken screen was not shown lower\n");
+			result = kTestFailed;
+		}
+	}
+
+	g_system->setShakePos(0, 0);
+	Testsuite::clearScreen();
+	return result;
 }
 
 } // End of namespace Testbed
