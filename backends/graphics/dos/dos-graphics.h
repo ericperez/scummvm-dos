@@ -95,7 +95,7 @@ public:
 	void fillScreen(uint32 col) override;
 	void fillScreen(const Common::Rect &r, uint32 col) override;
 	void updateScreen() override;
-	void setShakePos(int shakeXOffset, int shakeYOffset) override {}
+	void setShakePos(int shakeXOffset, int shakeYOffset) override;
 	void setFocusRectangle(const Common::Rect &rect) override {}
 	void clearFocusRectangle() override {}
 
@@ -275,6 +275,11 @@ private:
 
 	Graphics::Surface _screen;
 	int _offX, _offY;
+	int _shakeX, _shakeY; ///< setShakePos(), in game pixels
+
+	/** Where the game screen's top left corner is on the physical screen, shake included. */
+	int gameLeft() const;
+	int gameTop() const;
 
 	// Pending transaction
 

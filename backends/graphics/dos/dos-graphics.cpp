@@ -72,7 +72,7 @@ DOSGraphicsManager::DOSGraphicsManager() :
 	_startupLogged(false),
 	_screenChangeID(0),
 	_physW(kVgaWidth), _physH(kVgaHeight), _useVesa(false),
-	_offX(0), _offY(0),
+	_offX(0), _offY(0), _shakeX(0), _shakeY(0),
 	_pending(false), _pendingW(0), _pendingH(0), _pendingFormatOk(true),
 	_cursorPaletteEnabled(false),
 	_overlayVisible(false), _overlayRaised(false),
@@ -825,7 +825,7 @@ void DOSGraphicsManager::copyRectToScreen(const void *buf, int pitch, int x, int
 	#ifdef USE_RGB_COLOR
 		addDirty(gameRectToPhysical(Common::Rect(x, y, x + w, y + h)));
 	#else
-		addDirty(Common::Rect(x + _offX, y + _offY, x + _offX + w, y + _offY + h));
+		addDirty(Common::Rect(x + gameLeft(), y + gameTop(), x + gameLeft() + w, y + gameTop() + h));
 	#endif
 }
 
@@ -838,6 +838,31 @@ void DOSGraphicsManager::unlockScreen() {
 	// The caller may have drawn anywhere
 	if (!_overlayVisible)
 		markAllDirty();
+}
+
+void DOSGraphicsManager::setShakePos(int shakeXOffset, int shakeYOffset) {
+	if (_shakeX == shakeXOffset && _shakeY == shakeYOffset)
+		return;
+	_shakeX = shakeXOffset;
+	_shakeY = shakeYOffset;
+	if (!_overlayVisible)
+		markAllDirty();
+}
+
+int DOSGraphicsManager::gameLeft() const {
+	#ifdef USE_RGB_COLOR
+	return _offX + _shakeX * _scale;
+	#else
+	return _offX + _shakeX;
+	#endif
+}
+
+int DOSGraphicsManager::gameTop() const {
+	#ifdef USE_RGB_COLOR
+	return _offY + _shakeY * _scale;
+	#else
+	return _offY + _shakeY;
+	#endif
 }
 
 void DOSGraphicsManager::fillScreen(uint32 col) {
@@ -861,7 +886,7 @@ void DOSGraphicsManager::fillScreen(const Common::Rect &r, uint32 col) {
 		addDirty(gameRectToPhysical(r));
 		#else
 		Common::Rect d = r;
-		d.translate(_offX, _offY);
+		d.translate(gameLeft(), gameTop());
 		addDirty(d);
 		#endif
 	}
@@ -897,7 +922,7 @@ void DOSGraphicsManager::renderRect(byte *dst, const Common::Rect &r) {
 
 	for (int y = r.top; y < r.bottom; y++) {
 		byte *d = dst + y * _physW;
-		int gy = y - _offY;
+		int gy = y - gameTop();
 
 		// Outside the game screen (when it is smaller than 320x200): black
 		if (!_screen.getPixels() || gy < 0 || gy >= _screen.h) {
@@ -905,8 +930,8 @@ void DOSGraphicsManager::renderRect(byte *dst, const Common::Rect &r) {
 			continue;
 		}
 
-		int gx0 = MAX<int>(r.left, _offX);
-		int gx1 = MIN<int>(r.right, _offX + _screen.w);
+		int gx0 = MAX<int>(r.left, gameLeft());
+		int gx1 = MIN<int>(r.right, gameLeft() + _screen.w);
 		if (gx0 >= gx1) {
 			memset(d + r.left, 0, r.width());
 			continue;
@@ -914,7 +939,7 @@ void DOSGraphicsManager::renderRect(byte *dst, const Common::Rect &r) {
 
 		if (gx0 > r.left)
 			memset(d + r.left, 0, gx0 - r.left);
-		memcpy(d + gx0, _screen.getBasePtr(gx0 - _offX, gy), gx1 - gx0);
+		memcpy(d + gx0, _screen.getBasePtr(gx0 - gameLeft(), gy), gx1 - gx0);
 		if (gx1 < r.right)
 			memset(d + gx1, 0, r.right - gx1);
 	}
@@ -1856,8 +1881,8 @@ void DOSGraphicsManager::listDirectModes() {
 }
 
 Common::Rect DOSGraphicsManager::gameRectToPhysical(const Common::Rect &r) const {
-	return Common::Rect(r.left * _scale + _offX, r.top * _scale + _offY,
-	                    r.right * _scale + _offX, r.bottom * _scale + _offY);
+	return Common::Rect(r.left * _scale + gameLeft(), r.top * _scale + gameTop(),
+	                    r.right * _scale + gameLeft(), r.bottom * _scale + gameTop());
 }
 
 // A mode of the game's size, else the smallest that holds it doubled, else the smallest
@@ -2101,7 +2126,7 @@ void DOSGraphicsManager::renderRectDither(byte *dst, const Common::Rect &r) {
 
 	for (int y = r.top; y < r.bottom; y++) {
 		byte *d = dst + y * _physW;
-		const int gy = y - _offY;
+		const int gy = y - gameTop();
 
 		// Outside the game screen: black (palette entry 0)
 		if (!haveGame || gy < 0 || gy >= _screen.h) {
@@ -2109,8 +2134,8 @@ void DOSGraphicsManager::renderRectDither(byte *dst, const Common::Rect &r) {
 			continue;
 		}
 
-		const int gx0 = MAX<int>(r.left, _offX);
-		const int gx1 = MIN<int>(r.right, _offX + _screen.w);
+		const int gx0 = MAX<int>(r.left, gameLeft());
+		const int gx1 = MIN<int>(r.right, gameLeft() + _screen.w);
 		if (gx0 >= gx1) {
 			memset(d + r.left, 0, r.width());
 			continue;
@@ -2124,7 +2149,7 @@ void DOSGraphicsManager::renderRectDither(byte *dst, const Common::Rect &r) {
 		const uint8 *gt = _ditherG + (y & 3) * 4 * 256;
 		const uint8 *bt = _ditherB + (y & 3) * 4 * 256;
 
-		const uint16 *s = (const uint16 *)_screen.getBasePtr(gx0 - _offX, gy);
+		const uint16 *s = (const uint16 *)_screen.getBasePtr(gx0 - gameLeft(), gy);
 
 		// The unrolled conversion of the line (dos-dither.h; the unit tests check that it
 		// gives the same bytes as doing the pixels one at a time)
@@ -2214,7 +2239,7 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 
 	for (int y = r.top; y < r.bottom; y++) {
 		uint16 *d = (uint16 *)(dst + y * rowBytes);
-		const int gy = y - _offY;
+		const int gy = y - gameTop();
 
 		// Outside the game screen: black
 		if (gy < 0 || gy >= gameH) {
@@ -2222,8 +2247,8 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 			continue;
 		}
 
-		const int gx0 = MAX<int>(r.left, _offX);
-		const int gx1 = MIN<int>(r.right, _offX + gameW);
+		const int gx0 = MAX<int>(r.left, gameLeft());
+		const int gx1 = MIN<int>(r.right, gameLeft() + gameW);
 		if (gx0 >= gx1) {
 			memset(d + r.left, 0, (size_t)r.width() * 2);
 			continue;
@@ -2234,7 +2259,7 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 
 		const uint16 *src = (const uint16 *)_screen.getBasePtr(0, gy / _scale);
 		if (_scale == 1) {
-			const uint16 *s = src + (gx0 - _offX);
+			const uint16 *s = src + (gx0 - gameLeft());
 			if (!_lutGame) {
 				memcpy(d + gx0, s, (size_t)(gx1 - gx0) * 2);
 			} else {
@@ -2243,7 +2268,7 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 			}
 		} else {
 			for (int x = gx0; x < gx1; x++) {
-				uint16 p = src[(x - _offX) >> 1];
+				uint16 p = src[(x - gameLeft()) >> 1];
 				d[x] = _lutGame ? _lutGame[p] : p;
 			}
 		}
