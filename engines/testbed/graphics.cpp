@@ -1117,6 +1117,11 @@ TestExitStatus GFXtests::copyRectToScreen() {
 TestExitStatus GFXtests::iconifyWindow() {
 
 	Testsuite::clearScreen();
+	if (!g_system->hasFeature(OSystem::kFeatureIconifyWindow)) {
+		Testsuite::logPrintf("Info! Skipping test : Iconifying window, not supported by this backend\n");
+		return kTestSkipped;
+	}
+
 	Common::String info = "Testing Iconify Window mode.\n If the feature is supported by the backend, "
 		"you should expect the window to be minimized.\n However you would manually need to de-iconify.";
 
@@ -1147,8 +1152,6 @@ TestExitStatus GFXtests::iconifyWindow() {
 		g_system->beginGFXTransaction();
 			g_system->setFeatureState(OSystem::kFeatureIconifyWindow, isFeatureEnabled);
 		g_system->endGFXTransaction();
-	} else {
-		Testsuite::displayMessage("feature not supported");
 	}
 
 	if (Testsuite::handleInteractiveInput("  Did you see the window minimized?  ", "Yes", "No", kOptionRight)) {
