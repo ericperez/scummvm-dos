@@ -205,6 +205,7 @@ TestExitStatus SoundSubsystem::modPlayback() {
 	Audio::Mixer *mixer = g_system->getMixer();
 	Common::Point pt(0, 100);
 	Common::Point pt2(0, 110);
+	int modulesPlayed = 0;
 
 	for (int i = 0; music[i]; i++) {
 		f.open(music[i]);
@@ -231,6 +232,7 @@ TestExitStatus SoundSubsystem::modPlayback() {
 		Audio::SoundHandle handle;
 
 		mixer->playStream(Audio::Mixer::kMusicSoundType, &handle, mod);
+		modulesPlayed++;
 
 		Common::EventManager *eventMan = g_system->getEventManager();
 		Common::Event event;
@@ -259,6 +261,11 @@ TestExitStatus SoundSubsystem::modPlayback() {
 	}
 
 	mixer->stopAll();
+
+	if (!modulesPlayed) {
+		Testsuite::logPrintf("Info! Skipping test : Mod Playback, no module in the game folder\n");
+		return kTestSkipped;
+	}
 
 	if (Testsuite::handleInteractiveInput("Were you able to hear the music?", "Yes", "No", kOptionRight)) {
 		Testsuite::logDetailedPrintf("Error! No MOD playback\n");
