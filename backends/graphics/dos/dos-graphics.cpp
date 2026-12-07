@@ -1669,9 +1669,9 @@ Graphics::PixelFormat DOSGraphicsManager::getOverlayFormat() const {
 }
 
 // The game screen, in the overlay's colors, as large a whole multiple as fits
-// and centerd. Only for a 256 color game.
+// and centered
 void DOSGraphicsManager::drawGameIntoOverlay() {
-	if (!_screen.getPixels() || _screen.format.bytesPerPixel != 1 || !_overlay.getPixels() ||
+	if (!_screen.getPixels() || _screen.format.bytesPerPixel > 2 || !_overlay.getPixels() ||
 	        _overlay.format.bytesPerPixel != 2)
 		return;
 
@@ -1691,9 +1691,22 @@ void DOSGraphicsManager::drawGameIntoOverlay() {
 		const byte *src = (const byte *)_screen.getBasePtr(0, y);
 		uint16 *first = (uint16 *)_overlay.getBasePtr(ox, oy + y * scale);
 		for (int x = 0; x < _screen.w; x++) {
-			const uint16 v = table[src[x]];
+			uint16 overlayColor;
+			if (_screen.format.bytesPerPixel == 1) {
+				overlayColor = table[src[x]];
+			} else {
+				// A high color game, whose format can differ from the overlay's
+				const uint16 gameColor = ((const uint16 *)src)[x];
+				if (_screen.format == _overlay.format) {
+					overlayColor = gameColor;
+				} else {
+					uint8 red, green, blue;
+					_screen.format.colorToRGB(gameColor, red, green, blue);
+					overlayColor = _overlay.format.RGBToColor(red, green, blue);
+				}
+			}
 			for (int k = 0; k < scale; k++)
-				first[x * scale + k] = v;
+				first[x * scale + k] = overlayColor;
 		}
 		for (int s = 1; s < scale; s++)
 			memcpy((byte *)first + s * _overlay.pitch, first, _screen.w * scale * 2);
