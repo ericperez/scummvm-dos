@@ -122,6 +122,7 @@ public:
 	void getTimeAndDate(TimeDate &td, bool skipRecord = false) const override;
 
 	void quit() override;
+	void fatalError() override;
 
 	void engineInit() override;
 
@@ -135,6 +136,7 @@ public:
 	bool hasFeature(Feature feature) override;
 
 private:
+	void leave(int status); ///< what quit() and fatalError() share
 	Common::WriteStream *createLogFile();
 	void openLog();
 
@@ -490,6 +492,14 @@ void OSystem_DOS::engineInit() {
 }
 
 void OSystem_DOS::quit() {
+	leave(0);
+}
+
+void OSystem_DOS::fatalError() {
+	leave(1);
+}
+
+void OSystem_DOS::leave(int status) {
 	// Clean up and leave through _exit(): exit() would run atexit handlers of unloaded plug-ins
 	if (_dosGfx)
 		_dosGfx->restoreTextMode();
@@ -509,7 +519,7 @@ void OSystem_DOS::quit() {
 		fflush(stderr);
 	}
 	fflush(nullptr);
-	_exit(0);
+	_exit(status);
 }
 
 void OSystem_DOS::logMessage(LogMessageType::Type type, const char *message) {
