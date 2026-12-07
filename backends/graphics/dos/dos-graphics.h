@@ -111,10 +111,10 @@ public:
 	void grabOverlay(Graphics::Surface &surface) const override;
 	void copyRectToOverlay(const void *buf, int pitch, int x, int y, int w, int h) override;
 	int16 getOverlayHeight() const override {
-		return _physH;
+		return _raiseOverlay ? kMaxHeight : _physH;
 	}
 	int16 getOverlayWidth() const override {
-		return _physW;
+		return _raiseOverlay ? kMaxWidth : _physW;
 	}
 
 	// Mouse cursor
@@ -173,6 +173,7 @@ private:
 	enum { kMaxDirty = 16 };
 
 	void ensureVideoMode();
+	bool overlayRaisesMode();
 	void drawGameIntoOverlay();
 	void waitRetrace();
 	void drawBanner(byte *dst, const Common::Rect &clip);
@@ -298,6 +299,7 @@ private:
 	Graphics::Surface _overlay;
 	bool _overlayVisible;
 	bool _overlayRaised; ///< a 320x200 game's overlay is shown in 640x480 and the game's mode comes back
+	bool _raiseOverlay;  ///< the overlay will be shown in 640x480, the size it reports before it is shown
 
 	// Cursor
 

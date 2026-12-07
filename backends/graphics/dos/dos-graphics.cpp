@@ -75,7 +75,7 @@ DOSGraphicsManager::DOSGraphicsManager() :
 	_offX(0), _offY(0), _shakeX(0), _shakeY(0),
 	_pending(false), _pendingW(0), _pendingH(0), _pendingFormatOk(true),
 	_cursorPaletteEnabled(false),
-	_overlayVisible(false), _overlayRaised(false),
+	_overlayVisible(false), _overlayRaised(false), _raiseOverlay(false),
 	_cursor(nullptr), _cursorW(0), _cursorH(0), _hotX(0), _hotY(0),
 	_cursorSource(nullptr), _cursorSourceW(0), _cursorSourceH(0), _cursorSourceHotX(0), _cursorSourceHotY(0),
 	_cursorScaleX(0), _cursorScaleY(0), _cursorFactorX(0), _cursorFactorY(0),
@@ -723,6 +723,7 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 
 	// The mode is the new game's: hideOverlay() must not put a 320x200 one back
 	_overlayRaised = false;
+	_raiseOverlay = overlayRaisesMode();
 
 	markAllDirty();
 	_cursorDirty = true;
@@ -1631,19 +1632,26 @@ void DOSGraphicsManager::showOverlay(bool inGUI) {
 	_palettePending = true; // the overlay's colors once its pixels are drawn
 	_dacKnown = false;
 
-	// The menus and the debugger console of a 320x200 game are drawn at 640x480,
-	// not stretched over 320x200; dos_gui_mode=320x200 keeps them in mode 13h
+	if (_raiseOverlay && !_overlayRaised) {
+		if (setPhysicalMode(kMaxWidth, kMaxHeight)) {
+			_overlayRaised = true;
+		} else {
+			_raiseOverlay = false;
+			_screenChangeID++; // the GUI lays itself out for the size it got
+		}
+	}
+}
+
+// The menus and the debugger console of a 320x200 game are drawn at 640x480,
+// not stretched over 320x200; dos_gui_mode=320x200 keeps them in mode 13h.
+// Decided with the game's mode, so that the GUI lays out for that size before it shows the overlay
+bool DOSGraphicsManager::overlayRaisesMode() {
 	bool lowRes = _physW == kVgaWidth && _physH == kVgaHeight && !isLauncherContext();
 	#ifdef USE_RGB_COLOR
 	lowRes = lowRes && _physBpp == 1 && !_dither;
 	#endif
 	int guiW, guiH;
-	if (lowRes && !_overlayRaised && chooseGuiMode(guiW, guiH)) {
-		if (setPhysicalMode(kMaxWidth, kMaxHeight)) {
-			_overlayRaised = true;
-			_screenChangeID++; // the GUI lays itself out for the new size
-		}
-	}
+	return lowRes && chooseGuiMode(guiW, guiH);
 }
 
 void DOSGraphicsManager::hideOverlay() {
@@ -2089,6 +2097,7 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 	}
 
 	_overlayRaised = false;
+	_raiseOverlay = false;
 	markAllDirty();
 	_cursorDirty = true;
 	_screenChangeID++;
@@ -2174,6 +2183,7 @@ OSystem::TransactionError DOSGraphicsManager::endDitherTransaction() {
 	warning("DOSGFX: %ux%u high color game shown in 256 colors (dithered) in a %dx%d mode", _pendingW, _pendingH, _physW, _physH);
 
 	_overlayRaised = false;
+	_raiseOverlay = false;
 	markAllDirty();
 	_cursorDirty = true;
 	_cursorMapDirty = true;
