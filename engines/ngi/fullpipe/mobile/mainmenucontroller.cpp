@@ -20,6 +20,7 @@
  */
 
 #include "ngi/ngi.h"
+#include "ngi/debugger.h"
 #include "ngi/gameloader.h"
 #include "ngi/gfx.h"
 #include "ngi/guimanager.h"
@@ -39,6 +40,7 @@
 #include "ngi/fullpipe/mobile/platformservices.h"
 #include "ngi/fullpipe/mobile/settings.h"
 #include "ngi/fullpipe/mobile/map.h"
+#include "ngi/fullpipe/mobile/statemanager.h"
 #include "ngi/fullpipe/mobile/taskmanager.h"
 #include "ngi/fullpipe/mobile/tutorialmanager.h"
 
@@ -58,12 +60,6 @@ bool settingsIsChapterUnlocked(int chapter) {
 	return true;
 }
 
-// CDebugger::IsCheater: the debug class is not ported
-bool debuggerIsCheater() {
-	warnOnce("CDebugger::IsCheater: the debug class is not ported (the player is not a cheater)");
-	return false;
-}
-
 // CGame::SetScene(sceneId, entranceId)
 void setScene(int sceneId, int entranceId) {
 	g_ngi->_gameLoader->preloadScene(sceneId, entranceId);
@@ -81,11 +77,18 @@ GameObject *findVisibleObjectAt(Scene *scene, float x, float y) {
 		if ((picture->_flags & 4) && picture->hit((int)x, (int)y) && (!found || picture->_z < found->_z))
 			found = picture;
 	}
-	for (PictureObject *picture : scene->_roamingPictures) {
+	for (GameObject *object : scene->_roamingObjects) {
+		if (object->_objtype != kObjTypePictureObject)
+			continue;
+		PictureObject *picture = static_cast<PictureObject *>(object);
 		if ((picture->_flags & 4) && picture->hit((int)x, (int)y) && (!found || picture->_z < found->_z))
 			found = picture;
 	}
 	for (AniObject *ani : scene->_renderableAnis) {
+		if ((ani->_flags & 4) && ani->hit((int)x, (int)y) && (!found || ani->_z < found->_z))
+			found = ani;
+	}
+	for (AniObject *ani : scene->getRoamingAnis()) {
 		if ((ani->_flags & 4) && ani->hit((int)x, (int)y) && (!found || ani->_z < found->_z))
 			found = ani;
 	}
@@ -152,8 +155,9 @@ void MainMenuController::restartGame() {
 	}
 
 	setSaving(true); // CBaseSettings::SetSaving(1) when the saving flag (CSettings +28) is 0
-	warnOnce("CGame::CleanXml(0): not ported (the load list of the scenes, CInventory::CleanXml, CInteractionController::CleanXml and the CleanXml of the scenes)");
-	warnOnce("CStateManager::CleanXml (CStateManager::SetStartStates): not ported");
+	g_ngi->cleanXml(false);
+	if (g_ngi->_stateManager)
+		g_ngi->_stateManager->cleanXml(); // SetStartStates
 	if (g_ngi->_exitManager)
 		g_ngi->_exitManager->cleanXml();
 	if (g_ngi->_taskManager)
@@ -176,7 +180,7 @@ void MainMenuController::restartGame() {
 	warnOnce("CGame::AddScenesInLoadList and ClearLoadList: the load list of the scenes is not ported");
 	setScene(SC_INTRO1, 0);
 	// the two CSettings::Save calls of the original (all scenes, none) are one autosave here
-	g_ngi->saveSettings();
+	g_ngi->settings().save();
 	warnOnce("CObjHelperManager::SetObjHelperCount(0): not hooked here (ported separately)");
 	if (g_ngi->_inventory && g_ngi->_inventory->_guiManager)
 		g_ngi->_inventory->_guiManager->deselectAll();
@@ -199,32 +203,32 @@ void MainMenuController::initButtons() {
 	GuiElement *button = nullptr;
 	if (settingsIsFull() || settingsIsChapterUnlocked(9)) {
 		if ((button = guiElement(_scene, "BTN_MNU_CONTINUE")))
-			button->setPos(Common::Point(197, 147));
+			button->setPos(197, 147);
 		if ((button = guiElement(_scene, "BTN_MNU_RESTART")))
-			button->setPos(Common::Point(264, 222));
+			button->setPos(264, 222);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
-			button->setPos(Common::Point(372, 492));
+			button->setPos(372, 492);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
 			button->showAndActivate();
 		if ((button = guiElement(_scene, "BTN_MNU_MAIL")))
 			button->hide();
 		if ((button = guiElement(_scene, "BTN_MNU_ACHIEVE")))
-			button->setPos(Common::Point(242, 297));
+			button->setPos(242, 297);
 		if ((button = guiElement(_scene, "BTN_MNU_GET_FULL")))
 			button->hideAndDeactivate();
 	} else {
 		if ((button = guiElement(_scene, "BTN_MNU_CONTINUE")))
-			button->setPos(Common::Point(197, 107));
+			button->setPos(197, 107);
 		if ((button = guiElement(_scene, "BTN_MNU_RESTART")))
-			button->setPos(Common::Point(264, 182));
+			button->setPos(264, 182);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
-			button->setPos(Common::Point(372, 492));
+			button->setPos(372, 492);
 		if ((button = guiElement(_scene, "BTN_MNU_GC")))
 			button->showAndActivate();
 		if ((button = guiElement(_scene, "BTN_MNU_MAIL")))
 			button->hide();
 		if ((button = guiElement(_scene, "BTN_MNU_ACHIEVE")))
-			button->setPos(Common::Point(242, 257));
+			button->setPos(242, 257);
 		if ((button = guiElement(_scene, "BTN_MNU_GET_FULL")))
 			button->showAndActivate();
 	}
@@ -242,7 +246,7 @@ void MainMenuController::initButtons() {
 void MainMenuController::onShow() {
 	FPGuiController::onShow();
 	_field16 = false;
-	if (debuggerIsCheater())
+	if (g_ngi->debugger().isCheater())
 		enableDebugMenu();
 	initButtons();
 	_facebookTimer = 0;
@@ -311,7 +315,8 @@ void MainMenuController::onGuiEvent(const Common::String &id, const Common::Stri
 			pushDialog(SC_CONFIRMATION, 2);
 		} else if (id == "BTN_MNU_ACHIEVE" || id == "BTN_MNU_GC") {
 			// PP_CheckInternetConnection, PP_GC_IsAuthorized, PP_GC_ShowAchievements / PP_GC_Authenticate
-			showNotImplemented("Game Center / achievements");
+			// D126: our own list instead of the Google Play Games overlay
+			g_ngi->pushScene(SC_ACHIEVEMENTS);
 		} else if (id == "BTN_MNU_OPTIONS") {
 			pushDialog(SC_OPTIONS, 0);
 		} else if (id == "BTN_MNU_REVIEW") {

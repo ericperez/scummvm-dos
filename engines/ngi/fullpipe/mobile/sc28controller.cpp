@@ -89,7 +89,7 @@ void Sc28Controller::tryFlies() {
 // CSc28Controller::DoEnterLift6 (18B360)
 void Sc28Controller::doEnterLift6() {
 	g_ngi->_achievementsManager->addActivatingCounter("ACHIEVEMENT_DOORS", 15, "DoEnterLift6");
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 0);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 0);
 	g_ngi->_aniHandler->detachAllObjects();
 	AniObject *aunt = _scene->findAniObjectById(ANI_TIOTIA, 1);
 	int queueId;
@@ -111,7 +111,7 @@ void Sc28Controller::doEnterLift5() {
 // CSc28Controller::DoEnterLift4 (18B4A8)
 void Sc28Controller::doEnterLift4() {
 	g_ngi->_achievementsManager->addActivatingCounter("ACHIEVEMENT_DOORS", 15, "DoEnterLift4");
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 0);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 0);
 	g_ngi->_aniHandler->detachAllObjects();
 	if (!_scene->isQueueStarted(QU_SC28_WMN_START) && !_scene->isQueueStarted(QU_WMN_SHOWBEFORE) &&
 			!_scene->isQueueStarted(QU_SC28_ENTERWMN) && !_scene->isQueueStarted(QU_SC28_WORKINSIDE) &&
@@ -137,7 +137,7 @@ void Sc28Controller::doEnterLift2() {
 void Sc28Controller::doEnterLift1() {
 	g_ngi->_achievementsManager->addActivatingCounter("ACHIEVEMENT_DOORS", 15, "DoEnterLift1");
 	hero()->_objectFlags |= 8;
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 0);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 0);
 	g_ngi->_aniHandler->detachAllObjects();
 	if (!_scene->isQueueStarted(QU_SC28_LIFT1_START) && !_scene->isQueueStarted(QU_SC28_LIFT1_END))
 		_scene->runQueueWithAni(QU_SC28_LIFT1_START, hero(), 2);
@@ -215,7 +215,7 @@ void Sc28Controller::onClickLift(uint lift) {
 	}
 	const Vector2 center = hero()->getCenterF();
 	if (fabsf(x - center.x) > 20.0f || fabsf(y - hero()->getCenterF().y) > 20.0f ||
-			hero()->_movement || staticsId != hero()->_statics->_staticsId) {
+			hero()->currMovement() || staticsId != hero()->currStatics()->_staticsId) {
 		if (!_scene->isQueueStarted(QU_SC28_WMN_START) && !_scene->isQueueStarted(QU_WMN_SHOWBEFORE) &&
 				!_scene->isQueueStarted(QU_SC28_ENTERWMN) && !_scene->isQueueStarted(QU_SC28_WORKINSIDE) &&
 				!_scene->isQueueStarted(QU_SC28_WMN_END) && !_scene->isQueueStarted(QU_SC28_LIFT1_END) &&
@@ -231,7 +231,7 @@ void Sc28Controller::onClickLift(uint lift) {
 	switch (lift) {
 	case 0: {
 		AniObject *door = _scene->findAniObjectById(ANI_LIFT_28, 0);
-		if (_timer == -1 && door->_statics->_staticsId == ST_LFT28_CLOSED && !door->_movement)
+		if (_timer == -1 && door->currStatics()->_staticsId == ST_LFT28_CLOSED && !door->currMovement())
 			doEnterLift0();
 		break;
 	}
@@ -310,7 +310,7 @@ void Sc28Controller::onShow() {
 	_secondGroup = false;
 	_lift6Inside = false;
 	AniObject *door = _scene->findAniObjectById(ANI_LIFT_28, 0);
-	if (door->_statics->_staticsId == ST_LFT28_OPEN) {
+	if (door->currStatics()->_staticsId == ST_LFT28_OPEN) {
 		door->moveToStaticChain(ST_LFT28_CLOSED);
 		_scene->findPictureObjectById(PIC_SC28_DARK0, 0)->_flags |= 4;
 	}
@@ -426,7 +426,7 @@ void Sc28Controller::onMessage(const Common::String &message, const Common::Stri
 		return;
 	}
 	if (message == "MSG_SC28_ENDCABIN" || message == "MSG_SC28_ENDLIFT6" || message == "MSG_SC28_ENDLIFT1") {
-		_scene->_behaviorController->enableAllQueuesForAni(hero(), 1);
+		_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 1);
 		g_ngi->_aniHandler->detachAllObjects();
 		g_ngi->_aniHandler->attachObject(hero()->_id);
 	} else if (message == "MSG_SC28_LIFT6INSIDE") {
@@ -486,7 +486,7 @@ void Sc28Controller::onMessage(const Common::String &message, const Common::Stri
 	} else if (message == "MSG_BREAK_GRIT") {
 		if (interactionCommandNum("INT_351") != -1) {
 			AniObject *grit = _scene->findAniObjectById(ANI_GRIT1, 0);
-			if (grit->_movement)
+			if (grit->currMovement())
 				grit->setCurFrame(7, true);
 			else
 				grit->startMovement(MV_GRIT1_FALL, 0, -1);

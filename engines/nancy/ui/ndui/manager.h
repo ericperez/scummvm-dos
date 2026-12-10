@@ -172,6 +172,8 @@ public:
 	void onSceneChange(uint16 sceneID);
 	void addJournalEntry(const Common::String &pageName, const Common::String &textKey);
 	void addTasklistEntry(const Common::String &textKey, int16 flag);
+	void removeJournalEntry(const Common::String &textKey);
+	void removeTasklistEntry(const Common::String &textKey);
 	void startConversation(const Common::String &caption, const Common::Array<Common::String> &responses);
 	void endConversation();
 	// Once the player has picked a response, the others can't be picked anymore
@@ -231,6 +233,7 @@ private:
 	void onCellPhoneAction(const Action &action);
 	void onItemStreamClicked(const InvButton &button);
 	void onVolumeAction(const Action &action, const char *configKey, uint16 sampleChannel);
+	void onFontAction(const Action &action);
 	void onFlagsAction(const Action &action);
 	void askToSaveFirst(const Action &action);
 	uint fillSaveList(const Common::String &listName);

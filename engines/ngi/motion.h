@@ -23,12 +23,16 @@
 #define NGI_MOTION_H
 
 #include "ngi/anihandler.h"
+#include "ngi/region.h"
 
 namespace NGI {
 
 class MctlConnectionPoint;
+class MovGraph;
 class MovGraphLink;
+class MctrlMessageQueue;
 class MessageQueue;
+class XmlNode;
 struct GrPathDesc;
 struct PathDesc;
 
@@ -38,12 +42,15 @@ bool doSomeAnimation2(int objId, int objKey);
 
 class MotionController : public CObject {
 public:
-	int _field_4;
-	Scene *_scene = nullptr; // CMotionController +4, set by the Android scene controllers
+	Scene *_scene = nullptr; // CMotionController +4
 	bool _isEnabled;
 
 public:
-	MotionController() : _isEnabled(true), _field_4(0) {}
+	MotionController() : _isEnabled(true) {}
+	/** CMotionController::CMotionController(CScene *) (1AD93C) */
+	MotionController(Scene *scene) : _scene(scene), _isEnabled(true) {}
+	/** CMotionController::CMotionController(CXmlNode &, CScene *) (1AD960) */
+	MotionController(const XmlNode &node, Scene *scene) : _scene(scene), _isEnabled(true) {}
 	~MotionController() override {}
 	bool load(MfcArchive &file) override;
 	virtual void methodC() {}
@@ -66,20 +73,37 @@ public:
 	// CMovGraph/CMctlCompound::GetNearestPoint(vector2): nearest graph point, (-1, -1) if none
 	virtual Common::Point getNearestWalkPoint(int x, int y) { return Common::Point(-1, -1); }
 	virtual int getStopStatics() { return -1; }
-	virtual MessageQueue *makeQueue(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) { return 0; }
+	virtual MessageQueue *makeQueue(AniObject *subj, float x, float y, int fuzzyMatch, int staticsId, bool mirror = false) { return 0; }
 
 	void lockLink(const char *linkName, bool enable);
-	MovGraphLink *getGraphLink(const char *name);
+	// CMotionController::GetGraphLink (1ACC2E), slot 21
+	virtual MovGraphLink *getGraphLink(const char *name) { return nullptr; }
+	// CMotionController::OnRender (1ACC1E), slot 2: debug drawing, empty in the base
+	virtual void onRender(Vector2 offset) {}
+	// CMotionController::StartMotionQueue (1AD984): not virtual, no callers
+	int startMotionQueue(AniObject *ani, MctrlMessageQueue *queue) { return 0; }
+	// CMotionController::GetZone (1AA278), slot 19
+	virtual int getZone() { return 0; }
+	// CMotionController::GetUtmostPoint (1ACC44), slot 23: the point itself
+	virtual Vector2 getUtmostPoint(bool flag, float x, float y) {
+		Vector2 point;
+		point.x = x;
+		point.y = y;
+		return point;
+	}
 };
 
 class MovGraphReact : public CObject {
 public:
-	PointList _points;
+	/** the points of the polygon (CReactPolygonal +20, CReactParallel +32, floats as the original) */
+	Common::Array<Vector2> _points;
+	/** CMovGraphReact +4: the region that HitTest reads */
+	Region _region;
 
 public:
-	virtual void setAnchorPoints(int x1, int y1, int x2, int y2) {}
+	virtual void setAnchorPoints(float x1, float y1, float x2, float y2) {}
 	virtual void create() {}
-	virtual bool hitTest(int x, int y);
+	virtual bool hitTest(float x, float y);
 };
 
 class MctlItem : public CObject {
@@ -87,9 +111,9 @@ public:
 	Common::ScopedPtr<MotionController> _motionControllerObj;
 	Common::ScopedPtr<MovGraphReact> _movGraphReactObj;
 	Common::Array<MctlConnectionPoint *> _connectionPoints;
-	int _ofsX;
-	int _ofsY;
-	int _ofsZ;
+	float _ofsX;
+	float _ofsY;
+	float _ofsZ;
 
 public:
 	MctlItem() : _ofsX(0), _ofsY(0), _ofsZ(0) {}
@@ -102,17 +126,20 @@ public:
 	Common::Array<MctlItem *> _motionControllers;
 
 	MctlCompound() { _objtype = kObjTypeMctlCompound; }
+	/** CMctlCompound::CMctlCompound(CXmlNode &, CScene *) (1A9F18) */
+	MctlCompound(const XmlNode &node, Scene *scene);
 	~MctlCompound() override;
 
 	bool load(MfcArchive &file) override;
 	bool checkPoint(int x, int y) override;
 	Common::Point getNearestWalkPoint(int x, int y) override;
+	MovGraphLink *getGraphLink(const char *name) override;
 
 	void attachObject(AniObject *obj) override;
 	int detachObject(AniObject *obj) override;
 	void detachAllObjects() override;
 	MessageQueue *startMove(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
-	MessageQueue *makeQueue(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
+	MessageQueue *makeQueue(AniObject *subj, float x, float y, int fuzzyMatch, int staticsId, bool mirror = false) override;
 
 	void initMctlGraph();
 	MctlConnectionPoint *getNextPoint(int ox, int oy, int destIndex, int connectionX, int connectionY, int sourceIndex, double *minDistancePtr);
@@ -165,7 +192,7 @@ public:
 	int detachObject(AniObject *obj) override { return 1; }
 	void detachAllObjects() override;
 	MessageQueue *startMove(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
-	MessageQueue *makeQueue(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
+	MessageQueue *makeQueue(AniObject *subj, float x, float y, int fuzzyMatch, int staticsId, bool mirror = false) override;
 
 	MessageQueue *makeQueue(AniObject *ani, int off);
 	MessageQueue *makeQueue(AniObject *ani, int index, int from, int to);
@@ -178,48 +205,72 @@ private:
 class MovGraphNode : public CObject {
 public:
 	int _id = 0;
-	int _x;
-	int _y;
-	int _z;
+	float _x;
+	float _y;
+	float _z;
 	int16 _field_10;
 	int _flags;
 
 public:
 	MovGraphNode() : _x(0), _y(0), _z(0), _field_10(0), _flags(0) { _objtype = kObjTypeMovGraphNode; }
+	/** CMovGraphNode::CMovGraphNode(CXmlNode &) (1AFAF4) */
+	explicit MovGraphNode(const XmlNode &node);
 	bool load(MfcArchive &file) override;
 };
 
 class ReactParallel : public MovGraphReact {
+	friend struct LoadDump;
 	//CRgn _rgn;
-	int _x1;
-	int _y1;
-	int _x2;
-	int _y2;
+	float _x1;
+	float _y1;
+	float _x2;
+	float _y2;
 	int _left;
 	int _right;
 
 public:
 	ReactParallel(int left = 0, int right = 0);
+	/** CReactParallel::CReactParallel(CXmlNode &) (1B07B8) */
+	explicit ReactParallel(const XmlNode &node);
 	bool load(MfcArchive &file) override;
 
-	void setAnchorPoints(int x1, int y1, int x2, int y2) override;
+	void setAnchorPoints(float x1, float y1, float x2, float y2) override;
 	void create() override;
 };
 
 class ReactPolygonal : public MovGraphReact {
+	friend struct LoadDump;
 	Common::Rect _bbox;
-	int _centerX;
-	int _centerY;
+	float _centerX;
+	float _centerY;
 
 public:
 	ReactPolygonal(int centerX = 0, int centerY = 0);
+	/** CReactPolygonal::CReactPolygonal(CXmlNode &) (1B086C) */
+	explicit ReactPolygonal(const XmlNode &node);
 
 	bool load(MfcArchive &file) override;
 
-	void setAnchorPoints(int x1, int y1, int x2, int y2) override;
+	void setAnchorPoints(float x1, float y1, float x2, float y2) override;
 	void create() override;
 
 	Common::Rect getBBox();
+};
+
+class ReactElliptic : public MovGraphReact {
+	friend struct LoadDump;
+	// CReactElliptic +8 and +12 (read as centerY, centerX), +16 and +20 (read as radiusX, radiusY)
+	int _centerY;
+	int _centerX;
+	float _radiusX;
+	float _radiusY;
+
+public:
+	/** CReactElliptic::CReactElliptic(CXmlNode &) (1B0738) */
+	explicit ReactElliptic(const XmlNode &node);
+
+	void setAnchorPoints(float x1, float y1, float x2, float y2) override;
+	void create() override;
 };
 
 class MovGraphLink : public CObject {
@@ -241,6 +292,8 @@ class MovGraphLink : public CObject {
 
   public:
 	MovGraphLink();
+	/** CMovGraphLink::CMovGraphLink(CXmlNode &, CMovGraph *) (1AFEA8) */
+	MovGraphLink(const XmlNode &node, MovGraph *graph);
 	~MovGraphLink() override;
 
 	bool load(MfcArchive &file) override;
@@ -296,6 +349,8 @@ public:
 	LinkList _links;
 
 private:
+	void init();
+
 	int _linkItemOffset;
 	Common::Array<NavDatum> _items;
 	GrPathDesc *(*_selFunc)(AniObject *ani, Common::Array<PathDesc *> *items, signed int counter);
@@ -304,6 +359,8 @@ private:
 
 public:
 	MovGraph();
+	/** CMovGraph::CMovGraph(CXmlNode &, CScene *) (1AF950) */
+	MovGraph(const XmlNode &node, Scene *scene);
 	~MovGraph() override;
 
 	static int messageHandler(Command *cmd);
@@ -311,6 +368,7 @@ public:
 	bool load(MfcArchive &file) override;
 
 	Common::Point getNearestWalkPoint(int x, int y) override;
+	MovGraphLink *getGraphLink(const char *name) override;
 	void attachObject(AniObject *obj) override;
 	int detachObject(AniObject *obj) override;
 	void detachAllObjects() override;
@@ -320,7 +378,7 @@ public:
 	void setSelFunc(GrPathDesc *(*_selFunc)(AniObject *ani, Common::Array<PathDesc *> *items, signed int counter)) override;
 	bool resetPosition(AniObject *ani, int flag) override;
 	bool canDropInventory(AniObject *ani, int x, int y) override;
-	MessageQueue *makeQueue(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
+	MessageQueue *makeQueue(AniObject *subj, float x, float y, int fuzzyMatch, int staticsId, bool mirror = false) override;
 	virtual MessageQueue *startMove(AniObject *ani, GrPathDesc *movarr, int staticsId);
 
 	double putToLink(Common::Point *point, MovGraphLink *link, int fuzzyMatch);
@@ -399,13 +457,16 @@ public:
 	Common::Array<GmctlAni> _aniData;
 
 public:
+	MctlGraph() {}
+	/** CMctlGraph::CMctlGraph(CXmlNode &, CScene *) (1AA384) */
+	MctlGraph(const XmlNode &node, Scene *scene) : MovGraph(node, scene) {}
 	bool checkPoint(int x, int y) override;
 	void attachObject(AniObject *obj) override;
 	int detachObject(AniObject *obj) override;
 	void detachAllObjects() override;
 	using MovGraph::startMove;
 	MessageQueue *startMove(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
-	MessageQueue *makeQueue(AniObject *subj, int xpos, int ypos, int fuzzyMatch, int staticsId, bool mirror = false) override;
+	MessageQueue *makeQueue(AniObject *subj, float x, float y, int fuzzyMatch, int staticsId, bool mirror = false) override;
 	void resetObjMove(AniObject *ani, int movementId, Vector2 center, int frame);
 
 	int getObjIndex(int objectId);
@@ -433,13 +494,13 @@ public:
 
 class MctlConnectionPoint : public CObject {
 public:
-	int _x;
-	int _y;
+	float _x;
+	float _y;
 	int _flags;
 	int _static;
 	int16 _mirror;
 	Common::ScopedPtr<MessageQueue> _messageQueueObj;
-	int _motionControllerObj;
+	MotionController *_motionControllerObj = nullptr;
 
 	MctlConnectionPoint();
 };

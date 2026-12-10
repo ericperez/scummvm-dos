@@ -62,9 +62,12 @@
 #include "ngi/fullpipe/mobile/scoptionscontroller.h"
 #include "ngi/fullpipe/mobile/sc03controller.h"
 #include "ngi/fullpipe/mobile/sc04controller.h"
+#include "ngi/fullpipe/mobile/achievementcontroller.h"
+#include "ngi/fullpipe/mobile/achievementscontroller.h"
 #include "ngi/fullpipe/mobile/chaptercontroller.h"
 #include "ngi/fullpipe/mobile/confirmationdlg.h"
 #include "ngi/fullpipe/mobile/creditscontroller.h"
+#include "ngi/fullpipe/mobile/debugcontroller.h"
 #include "ngi/fullpipe/mobile/help.h"
 #include "ngi/fullpipe/mobile/notebook.h"
 #include "ngi/fullpipe/mobile/introcontroller.h"
@@ -74,6 +77,7 @@
 #include "ngi/fullpipe/mobile/mapwindowcontroller.h"
 #include "ngi/fullpipe/mobile/tutorialcontroller.h"
 #include "ngi/fullpipe/mobile/tutorialmanager.h"
+#include "ngi/fullpipe/mobile/waitscreen.h"
 #include "ngi/inventory.h"
 
 namespace NGI {
@@ -198,6 +202,12 @@ void createSceneController(int sceneId) {
 	case SC_38:
 		new Sc38Controller(sceneId);
 		break;
+	case SC_ACHIEVEMENTS:
+		new AchievementsController(sceneId);
+		break;
+	case SC_ACHIEVEMENT:
+		new AchievementController(sceneId);
+		break;
 	case SC_CHAPTER:
 		new ChapterController(sceneId);
 		break;
@@ -238,8 +248,14 @@ void createSceneController(int sceneId) {
 	case SC_HELP:
 		new HelpController(sceneId);
 		break;
+	case SC_DBGMENU:
+		new DebugController(sceneId);
+		break;
 	case 0: // the inventory scene (CGame +116)
 		new InventoryController(sceneId);
+		break;
+	case 1: // the wait screen (CGame +120)
+		new WaitScreenController(sceneId);
 		break;
 	default:
 		new FPController(sceneId);

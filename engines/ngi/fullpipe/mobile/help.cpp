@@ -45,20 +45,6 @@ int findId(const char *name) {
 	return id;
 }
 
-// CScene::GetFirstPictureObject (11F79C): first of the picture map, ordered by id | copy << 16
-PictureObject *firstPictureObject(Scene *scene) {
-	PictureObject *first = nullptr;
-	uint32 firstKey = 0;
-	for (PictureObject *picture : scene->_pictureObjects) {
-		const uint32 key = (uint16)picture->_id | ((uint32)(uint16)picture->_copyId << 16);
-		if (!first || key < firstKey) {
-			first = picture;
-			firstKey = key;
-		}
-	}
-	return first;
-}
-
 } // End of anonymous namespace
 
 // CHelpItem::CHelpItem (1516EC)
@@ -142,8 +128,9 @@ HelpController::HelpController(int sceneId) : ISceneController(sceneId) {
 // CHelpController::OnSceneInit (1516C0): the hero (FindAni(SC_COMMON, ANI_MAN)) and the size of
 // the first picture of the scene
 void HelpController::onSceneInit() {
-	_hero = g_ngi->_aniMan;
-	const Common::Point size = firstPictureObject(_scene)->getSize();
+	Scene *common = g_ngi->findScene(SC_COMMON);
+	_hero = common ? common->findAniObjectById(ANI_MAN, 0) : nullptr;
+	const Vector2 size = _scene->getFirstPictureObject()->getSizeF();
 	_width = size.x;
 	_height = size.y;
 }
@@ -180,10 +167,6 @@ void HelpController::calculationPostHelp(float &x, float &y, float centerX, floa
 
 // CHelpController::OnShow (151DEC)
 void HelpController::onShow() {
-	if (!_sceneInitDone) {
-		_sceneInitDone = true;
-		onSceneInit();
-	}
 	const Vector2 center = _hero->getCenterF();
 	const Common::Point size = _hero->getSize();
 	Scene *below = g_ngi->getSceneInStack(0);

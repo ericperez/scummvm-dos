@@ -45,6 +45,10 @@ public:
 	void onMessage(const Common::String &message, const Common::String &param, MessageQueue *queue) override;
 	/** CFPController::OnGuiEvent: BTN_SKIP_ARCADE skips the arcade and hides the button */
 	void onGuiEvent(const Common::String &id, const Common::String &event) override;
+	/** CFPController::OnKeyUp (14A930): keys 0 map, 4 main menu, 68 debug scene */
+	void onKeyUp(uint32 key) override;
+	/** CFPController::EnableArcadeButton (149088): PIC_SC8_ARCADENOW, the cheater sees it */
+	void enableArcadeButton(bool enable);
 	/** CFPController::OnRender (14B704): CheckInvItem */
 	void onRender(Common::Point scroll) override;
 	void onRenderBottom(Common::Point scroll) override;
@@ -71,24 +75,18 @@ public:
 	virtual void checkTutorial() {}
 	/** While false the ported controller methods only call the base (sceneHandlerNN runs it, D02) */
 	virtual bool controllerRunsSceneLogic() const { return false; }
-	/** CGObject::CleanXml (slot 5): resets the state; not called yet, CGame::CleanXml is not ported */
-	virtual void cleanXml() {}
+	/** CGObject::CleanXml (slot 5): resets the state; CScene::CleanXml calls it */
+	void cleanXml() override {}
 	/** CFPController::GetCursorType (14EAC0) */
 	int getCursorType(float x, float y) override;
+	/** CFPController::InitMctl (149570): the MCTL_COMPOUND node; the scene keeps the controller */
+	void initMctl(const XmlNode &node);
 	/** CFPController::OnSceneInit (14F9C8) */
 	void onSceneInit() override;
 	/** CFPController::CopyCommonQeueus (14F584): the queues of SC_COMMON become queues of the scene */
 	void copyCommonQueues();
 	/** CFPController::FillCursorData (14F64C): the cursor type of the objects of the scene (+96) */
 	void fillCursorData();
-	/** CScene init: OnSceneInit once before the first OnShow */
-	void initScene() {
-		if (!_sceneInitDone) {
-			_sceneInitDone = true;
-			onSceneInit();
-		}
-	}
-	bool _sceneInitDone = false;
 	/** +208: ANI_REACT of SC_COMMON (CFPController::OnSceneInit puts it into the scene) */
 	AniObject *_react = nullptr;
 	/** CFPController::CheckInvItem (14B5B8): the "<item>_H" outline where the cursor item fits */
@@ -96,6 +94,10 @@ public:
 	/** CFPController::OnInteractStarted (14CA94): puts GO_MCTL into the queue */
 	void onInteractStarted(const Common::String &interactionId, MessageQueue *queue);
 	/** CFPController::ExecCmdMctl (14936C), UpdateCmdMctl (148EC8): GO_MCTL walks the hero */
+	/** CFPController::ExecCmdLogic (149500): CStateManager::SetState(title, state) */
+	void execCmdLogic(Command *cmd, MessageQueue *queue);
+	/** CFPController::ExecCmdToStatic (14917C): MoveToStatic, shown unless needShow is 0 */
+	void execCmdToStatic(Command *cmd, MessageQueue *queue);
 	void execCmdMctl(Command *cmd, MessageQueue *queue);
 	bool updateCmdMctl();
 	/** CFPController::ExecCmdMouse (14B3C0), RunInteractionWithMouse (14D5E0) */
@@ -156,6 +158,7 @@ protected:
 	float cursorX() const;
 	float cursorY() const;
 	float marginX() const;
+	float marginY() const;
 
 	float _heroCenterX = 0; // +28
 	float _heroCenterY = 0; // +32
@@ -215,6 +218,8 @@ void createSceneController(int sceneId);
 
 /** CGame::AssignController: the controller of the scene, CFPController for the others */
 FPController &sceneController(Scene &scene);
+/** The controller of the scene, made at first use; some are no FPController (CDebugController) */
+ISceneController &ensureSceneController(Scene &scene);
 
 } // End of namespace NGI
 

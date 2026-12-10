@@ -19,7 +19,6 @@
  *
  */
 
-#include "common/formats/xmlparser.h"
 #include "common/hash-str.h"
 #include "common/hashmap.h"
 
@@ -38,6 +37,7 @@
 #include "ngi/scene.h"
 #include "ngi/sound.h"
 #include "ngi/statics.h"
+#include "ngi/xmlnode.h"
 #include "ngi/fullpipe/mobile/arcadeinterface.h"
 #include "ngi/fullpipe/mobile/achievements.h"
 #include "ngi/fullpipe/constants.h"
@@ -67,45 +67,6 @@ const float kRotationDown = 1.5707964f;
 float renderMargin() {
 	return (float)g_ngi->_wideOfs;
 }
-
-// sc_11_settings.xml (CSc11Controller::ReadSettingsXml)
-class Scene11SettingsParser : public Common::XMLParser {
-public:
-	float _swingK = 3.0f;
-	float _minAngle = 70.0f;
-	float _maxAngle = 80.0f;
-	float _minSpeed = 16.0f;
-
-private:
-	CUSTOM_XML_PARSER(Scene11SettingsParser) {
-		XML_KEY(SETTINGS)
-			XML_KEY(SWING)
-				XML_PROP(swingK, false)
-			KEY_END()
-			XML_KEY(WIN)
-				XML_PROP(minAngle, false)
-				XML_PROP(maxAngle, false)
-				XML_PROP(minSpeed, false)
-			KEY_END()
-		KEY_END()
-	} PARSER_END()
-
-	bool parserCallback_SETTINGS(ParserNode *) {
-		return true;
-	}
-
-	bool parserCallback_SWING(ParserNode *node) {
-		_swingK = (float)atof(node->values.getValOrDefault("swingK", "3.0").c_str());
-		return true;
-	}
-
-	bool parserCallback_WIN(ParserNode *node) {
-		_minAngle = (float)atof(node->values.getValOrDefault("minAngle", "70.0").c_str());
-		_maxAngle = (float)atof(node->values.getValOrDefault("maxAngle", "80.0").c_str());
-		_minSpeed = (float)atof(node->values.getValOrDefault("minSpeed", "16.0").c_str());
-		return true;
-	}
-};
 
 } // End of anonymous namespace
 
@@ -372,35 +333,34 @@ void Sc11Controller::onCloseUpsell() {
 // CSc11Controller::DoPutBoot (174C8C): the second boot is only put when the first one is there
 void Sc11Controller::doPutBoot() {
 	if (_boots->_flags & 4) {
-		if (_boots->_statics->_staticsId != ST_BTS11_ONE) {
+		if (_boots->currStatics()->_staticsId != ST_BTS11_ONE) {
 			return;
 		}
 		getGameLoaderInteractionController()->_enabled = false;
 		_scene->_motionController->deactivate();
-		_scene->_behaviorController->enableAllQueuesForAni(_scene->findAniObjectById(ANI_MAN, 0), 0);
+		_scene->_behaviorController->enableAllQueuesForAni(ANI_MAN, 0);
 		_scene->runQueueWithAni(QU_SC11_PUTBOOT2, hero(), 2);
 	} else {
 		_scene->runQueueWithAni(QU_SC11_PUTBOOT1, hero(), 2);
 	}
 }
 
-// CSc11Controller::HideButtons (174CE8): the arcade buttons slide out (GUI positions are integers)
+// CSc11Controller::HideButtons (174CE8): the arcade buttons slide out
 void Sc11Controller::hideButtons(uint32 elapsed) {
-	warnOnce("CSc11Controller::HideButtons/UpdateButtons: the positions of GuiElement are integers, the original has floats (the steps of 0.15 per millisecond are truncated)");
-	if (_leftRightButton->_visible) {
-		const float width = (float)_leftRightButton->_size.x;
-		float x = (float)_leftRightButton->_pos.x;
-		_leftRightButton->setPos(Common::Point((int)(x - (float)((float)elapsed * 0.15f)), 495));
-		x = (float)_leftRightButton->_pos.x;
+	if (_leftRightButton->isVisible()) {
+		const float width = _leftRightButton->_size.x;
+		float x = _leftRightButton->_pos.x;
+		_leftRightButton->setPos(x - (float)((float)elapsed * 0.15f), 495);
+		x = _leftRightButton->_pos.x;
 		if (x < (-width - renderMargin())) {
 			_leftRightButton->hide();
 		}
 	}
-	if (_jumpButton->_visible) {
-		float x = (float)_jumpButton->_pos.x;
+	if (_jumpButton->isVisible()) {
+		float x = _jumpButton->_pos.x;
 		const int screenWidth = g_ngi->gameWidth();
-		_jumpButton->setPos(Common::Point((int)(x + (float)((float)elapsed * 0.15f)), 495));
-		x = (float)_jumpButton->_pos.x;
+		_jumpButton->setPos(x + (float)((float)elapsed * 0.15f), 495);
+		x = _jumpButton->_pos.x;
 		if (x > (renderMargin() + (float)screenWidth)) {
 			_jumpButton->hide();
 		}
@@ -413,33 +373,32 @@ void Sc11Controller::updateButtons(uint32 elapsed) {
 		hideButtons(elapsed);
 		return;
 	}
-	warnOnce("CSc11Controller::HideButtons/UpdateButtons: the positions of GuiElement are integers, the original has floats (the steps of 0.15 per millisecond are truncated)");
-	if (_leftRightButton->_visible) {
-		const float x = (float)_leftRightButton->_pos.x;
+	if (_leftRightButton->isVisible()) {
+		const float x = _leftRightButton->_pos.x;
 		const float limit = 50.0f - renderMargin();
 		if (x >= limit) {
-			_leftRightButton->setPos(Common::Point((int)limit, 495));
+			_leftRightButton->setPos(limit, 495);
 		} else {
-			_leftRightButton->setPos(Common::Point((int)(x + (float)((float)elapsed * 0.15f)), 495));
+			_leftRightButton->setPos(x + (float)((float)elapsed * 0.15f), 495);
 		}
 	} else {
-		const float width = (float)_leftRightButton->_size.x;
+		const float width = _leftRightButton->_size.x;
 		const float x = (-width) - 50.0f;
-		_leftRightButton->setPos(Common::Point((int)(x - renderMargin()), 495));
+		_leftRightButton->setPos(x - renderMargin(), 495);
 		_leftRightButton->show();
 	}
 	const int screenWidth = g_ngi->gameWidth();
-	if (_jumpButton->_visible) {
-		const float width = (float)_jumpButton->_size.x;
-		const float x = (float)_jumpButton->_pos.x;
+	if (_jumpButton->isVisible()) {
+		const float width = _jumpButton->_size.x;
+		const float x = _jumpButton->_pos.x;
 		const float limit = ((float)screenWidth - width) - 50.0f;
 		if (x <= (renderMargin() + limit)) {
-			_jumpButton->setPos(Common::Point((int)(renderMargin() + limit), 495));
+			_jumpButton->setPos(renderMargin() + limit, 495);
 		} else {
-			_jumpButton->setPos(Common::Point((int)(x - (float)((float)elapsed * 0.15f)), 495));
+			_jumpButton->setPos(x - (float)((float)elapsed * 0.15f), 495);
 		}
 	} else {
-		_jumpButton->setPos(Common::Point((int)(renderMargin() + ((float)screenWidth + 50.0f)), 495));
+		_jumpButton->setPos(renderMargin() + ((float)screenWidth + 50.0f), 495);
 		_jumpButton->show();
 	}
 }
@@ -545,7 +504,7 @@ void Sc11Controller::doJumpToTruba() {
 		_crySound = SND_11_024;
 		Scene *tubeScene = g_ngi->findScene(SC_5);
 		AniObject *biglu = tubeScene ? tubeScene->findAniObjectById(ANI_BIGLUK, 0) : nullptr;
-		if (biglu && biglu->_statics->_staticsId == ST_BLK_OPEN) {
+		if (biglu && biglu->currStatics()->_staticsId == ST_BLK_OPEN) {
 			if (g_ngi->getStateId(sO_WeirdWacko) == g_ngi->getStateValue(sO_WeirdWacko, sO_WithPlunger)) {
 				queue->addCommandToEnd(messageCommand("MSG_SHOW_UPSELL", 0, 2, "2"));
 			}
@@ -582,7 +541,7 @@ void Sc11Controller::skipArcade() {
 		_hint->_flags &= ~4;
 		g_ngi->_hintManager->hideHint(_scene);
 		_scene->_behaviorController->disableAllMusic();
-		warnOnce("CBehaviorController::EnableSound (CSc11Controller): SND_MUS_7 / SND_MUS_11 are not switched on");
+		_scene->_behaviorController->enableSound(SND_MUS_7, true);
 		warnOnce("CBaseSettings::SetSaving (CSc11Controller): saving is not switched off and on during the arcade");
 	} else {
 		_skipArcade = true;
@@ -691,7 +650,7 @@ void Sc11Controller::onRButtonDown() {
 	_hint->_flags &= ~4;
 	g_ngi->_hintManager->hideHint(_scene);
 	_scene->_behaviorController->disableAllMusic();
-	warnOnce("CBehaviorController::EnableSound (CSc11Controller): SND_MUS_7 / SND_MUS_11 are not switched on");
+	_scene->_behaviorController->enableSound(SND_MUS_7, true);
 	warnOnce("CBaseSettings::SetSaving (CSc11Controller): saving is not switched off and on during the arcade");
 	// the analytics events of a lost arcade are not ported
 }
@@ -700,7 +659,7 @@ void Sc11Controller::onRButtonDown() {
 void Sc11Controller::tryPutBoot() {
 	if (fabsf(348.0f - hero()->getCenterF().x) <= 3.0f) {
 		if (fabsf(498.0f - hero()->getCenterF().y) <= 3.0f) {
-			if (!hero()->_movement && hero()->_statics->_staticsId == ST_MAN_RIGHT) {
+			if (!hero()->currMovement() && hero()->currStatics()->_staticsId == ST_MAN_RIGHT) {
 				doPutBoot();
 				return;
 			}
@@ -734,15 +693,17 @@ void Sc11Controller::doManToPipe() {
 
 // CSc11Controller::ReadSettingsXml (1762B0): the angles of the file are in degrees
 void Sc11Controller::readSettingsXml() {
-	Scene11SettingsParser settings;
-	if (!settings.loadFile("data/sc_11_settings.xml") || !settings.parse()) {
+	Common::ScopedPtr<XmlNode> document(loadXmlDocument(Common::Path("data/sc_11_settings.xml")));
+	if (!document) {
 		warning("Could not read sc_11_settings.xml");
 		return;
 	}
-	_swingK = settings._swingK;
-	_minAngle = (float)((double)settings._minAngle * kPi / 180.0);
-	_maxAngle = (float)((double)settings._maxAngle * kPi / 180.0);
-	_minSpeed = settings._minSpeed;
+	const XmlNode &settings = document->child("SETTINGS");
+	_swingK = settings.child("SWING").attrFloat("swingK", 3.0f);
+	const XmlNode &win = settings.child("WIN");
+	_minAngle = (float)((double)win.attrFloat("minAngle", 70.0f) * kPi / 180.0);
+	_maxAngle = (float)((double)win.attrFloat("maxAngle", 80.0f) * kPi / 180.0);
+	_minSpeed = win.attrFloat("minSpeed", 16.0f);
 }
 
 // the tutorial part of OnShow: the arcade tutorial when the uncle is not swinging
@@ -784,13 +745,13 @@ void Sc11Controller::onShow() {
 	if (!_leftRightButton) {
 		_leftRightButton = _scene->_guiManager->getElement("BTN_ARROW_LEFT_RIGHT");
 	}
-	if (_leftRightButton->_visible) {
+	if (_leftRightButton->isVisible()) {
 		_leftRightButton->hide();
 	}
 	if (!_jumpButton) {
 		_jumpButton = _scene->_guiManager->getElement("BTN_ARROW_JUMP");
 	}
-	if (_jumpButton->_visible) {
+	if (_jumpButton->isVisible()) {
 		_jumpButton->hide();
 	}
 	_arcadeRunning = false;
@@ -851,13 +812,13 @@ void Sc11Controller::onShow() {
 
 	if (g_ngi->getStateId(sO_DudeHasJumped) == g_ngi->getStateValue(sO_DudeHasJumped, sO_Yes)) {
 		_scene->_behaviorController->disableAllMusic();
-		warnOnce("CBehaviorController::EnableSound (CSc11Controller): SND_MUS_7 / SND_MUS_11 are not switched on");
+		_scene->_behaviorController->enableSound(SND_MUS_11, true);
 	}
 
 	if (_scene->_currentEntranceId == 0) {
 		if (!(hero()->_flags & 4)) {
 			hero()->_flags |= 4;
-			if (hero()->_statics->_staticsId == ST_MAN11_SWING) {
+			if (hero()->currStatics()->_staticsId == ST_MAN11_SWING) {
 				hero()->setStatic(ST_MAN_RIGHT);
 			}
 			hero()->setCenterF(493.0f, 522.0f);
@@ -866,7 +827,7 @@ void Sc11Controller::onShow() {
 	}
 
 	setArcadeTutorial();
-	_scene->_behaviorController->enableAllQueuesForAni(_scene->findAniObjectById(ANI_MAN, 0), 1);
+	_scene->_behaviorController->enableAllQueuesForAni(ANI_MAN, 1);
 }
 
 // CSc11Controller::OnHide (177298): saving on, the arcade interface leaves, left pipe exit off
@@ -962,7 +923,7 @@ void Sc11Controller::onUpdate(uint32 elapsed) {
 		_swingTimer -= 60;
 		swingNextFunc2(_swingMan);
 		swingNextFunc2(_swing);
-		if ((_swing->_flags & 4) && !_swing->_movement) {
+		if ((_swing->_flags & 4) && !_swing->currMovement()) {
 			_swing->setCenterF(691.0f, 218.0f);
 		}
 	}
@@ -983,8 +944,8 @@ void Sc11Controller::onUpdate(uint32 elapsed) {
 	}
 
 	if (!_arcadeRunning && _swingerSwinging) {
-		if (!_swinger->_movement) {
-			if ((_boots->_flags & 4) && _boots->_statics->_staticsId == ST_BTS11_2) {
+		if (!_swinger->currMovement()) {
+			if ((_boots->_flags & 4) && _boots->currStatics()->_staticsId == ST_BTS11_2) {
 				doSwingerJumpdown();
 			} else {
 				_swinger->startMovement(MV_SWR_SWING, 0, -1);

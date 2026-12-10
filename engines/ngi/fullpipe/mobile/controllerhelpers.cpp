@@ -22,6 +22,7 @@
 #include "common/hashmap.h"
 
 #include "ngi/ngi.h"
+#include "ngi/behavior.h"
 #include "ngi/gameloader.h"
 #include "ngi/interaction.h"
 #include "ngi/messages.h"
@@ -51,6 +52,7 @@ Command *movementCommand(int aniId, int movementId, int copyId, bool mirror) {
 	Command *command = new Command(aniId, kCmdStartMovement, movementId, 0, 0, 0, 1, 0, 0, 0);
 	command->_param = copyId;
 	command->_mirror = mirror;
+	command->setMovementParams(aniId, movementId, copyId, false, mirror, false, -1, -1);
 	command->_excFlags |= 2;
 	return command;
 }
@@ -61,6 +63,7 @@ Command *movementCommand(const AniObject *ani, int movementId) {
 
 Command *pauseCommand(int delay) {
 	Command *command = new Command(0, kCmdPause, delay, 0, 0, 0, 1, 0, 0, 0);
+	command->setParamInt("delay", delay);
 	command->_excFlags |= 2;
 	return command;
 }
@@ -68,6 +71,7 @@ Command *pauseCommand(int delay) {
 Command *hideCommand(int objectId, int copyId) {
 	Command *command = new Command(objectId, kCmdHide, 0, 0, 0, 0, 0, 0, 0, 0);
 	command->_param = copyId;
+	command->setHideParams(objectId, copyId);
 	command->_excFlags |= 2;
 	return command;
 }
@@ -82,9 +86,13 @@ Command *queueCommand(int queueId, const char *name, const char *interrupt) {
 }
 
 Command *moveToStaticCommand(int aniId, int copyId, int staticId) {
-	Command *command = new Command(aniId, kCmdMoveToStatic, staticId, 0, 0, 0, 1, 0, 0, 0);
-	command->_param = copyId;
-	command->_auxParam = 1; // needShow: ExecCmdToStatic default
+	ObjectIdList &ids = g_ngi->_gameProject->_objectIds;
+	Command *command = new Command(0, kCmdUser, 0, 0, 0, 0, 1, 0, 0, 0);
+	command->_messageName = "MOVE_TO_STATIC";
+	command->setParamString("type", "MOVE_TO_STATIC");
+	command->setParamString("ani", ids.findName(aniId));
+	command->setParamInt("copy", copyId);
+	command->setParamString("static", ids.findName(staticId));
 	command->_excFlags |= 2;
 	return command;
 }
@@ -178,11 +186,9 @@ void dimScreen(float opacity) {
 	g_ngi->drawAlphaRectangle(0, 0, screen.w, screen.h, (int)(255.0f * (1.0f - opacity) + 0.5f));
 }
 
-// CBaseSettings::SetSaving (ED21E): the save comes first when the saving goes off
+// CBaseSettings::SetSaving (ED21E)
 void setSaving(bool allowed) {
-	if (!allowed)
-		g_ngi->saveSettings();
-	g_ngi->settings().setSavingFlag(allowed);
+	g_ngi->settings().setSaving(allowed);
 }
 
 // CCatalogManager::UnlockItem
@@ -190,8 +196,11 @@ void unlockCatalogItem(const char *item) {
 	g_ngi->_catalogManager->unlockItem(item);
 }
 
-void enableSound(int, bool) {
-	warnOnce("CBehaviorController::EnableSound is not ported");
+// CBehaviorController::EnableSound (F3696) of the scene of the caller: the current scene
+void enableSound(int soundId, bool enable) {
+	Scene *scene = g_ngi->getCurrentScene();
+	if (scene && scene->_behaviorController)
+		scene->_behaviorController->enableSound(soundId, enable);
 }
 
 Interact *findInteractionUnderCursor() {

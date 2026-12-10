@@ -19,7 +19,6 @@
  *
  */
 
-#include "common/formats/xmlparser.h"
 #include "common/hashmap.h"
 #include "common/str.h"
 #include "common/system.h"
@@ -35,6 +34,7 @@
 #include "ngi/objects.h"
 #include "ngi/scene.h"
 #include "ngi/statics.h"
+#include "ngi/xmlnode.h"
 #include "ngi/fullpipe/mobile/arcadeinterface.h"
 #include "ngi/fullpipe/mobile/achievements.h"
 #include "ngi/fullpipe/constants.h"
@@ -71,51 +71,6 @@ const int kRackMovements[9] = {
 };
 
 } // End of anonymous namespace
-
-// sc_27_settings.xml (CSc27Controller::ReadSettingsXml): BETS and MAN, missing values keep OnShow's
-class Sc27SettingsParser : public Common::XMLParser {
-public:
-	explicit Sc27SettingsParser(Sc27Controller *controller) : _controller(controller) {}
-
-private:
-	Sc27Controller *_controller;
-
-	CUSTOM_XML_PARSER(Sc27SettingsParser) {
-		XML_KEY(SETTINGS)
-			XML_KEY(BETS)
-				XML_PROP(frameDelayK, false)
-				XML_PROP(shootParamMult, false)
-				XML_PROP(shootParamAdd, false)
-				XML_PROP(frict, false)
-				XML_PROP(frict2, false)
-				XML_PROP(minVel, false)
-				XML_PROP(numBets, false)
-				XML_PROP(numBetsToWin, false)
-			KEY_END()
-			XML_KEY(MAN)
-				XML_PROP(frameDelayK, false)
-			KEY_END()
-		KEY_END()
-	} PARSER_END()
-
-	bool parserCallback_SETTINGS(ParserNode *) { return true; }
-
-	bool parserCallback_BETS(ParserNode *node) {
-		_controller->_shootParamMult = (float)atof(node->values.getValOrDefault("shootParamMult", "2.5").c_str());
-		_controller->_shootParamAdd = (float)atof(node->values.getValOrDefault("shootParamAdd", "8.0").c_str());
-		_controller->_friction = (float)atof(node->values.getValOrDefault("frict", "0.035").c_str());
-		_controller->_friction2 = (float)atof(node->values.getValOrDefault("frict2", "0.4").c_str());
-		_controller->_minVelocity = (float)atof(node->values.getValOrDefault("minVel", "0.5").c_str());
-		_controller->_numBets = atoi(node->values.getValOrDefault("numBets", "5").c_str());
-		_controller->_numBetsToWin = atoi(node->values.getValOrDefault("numBetsToWin", "3").c_str());
-		return true;
-	}
-
-	bool parserCallback_MAN(ParserNode *node) {
-		_controller->_frameDelayK = (float)atof(node->values.getValOrDefault("frameDelayK", "1.0").c_str());
-		return true;
-	}
-};
 
 // CSc27Controller::CSc27Controller (189E08)
 Sc27Controller::Sc27Controller(int sceneId) : FPController(sceneId), _tutorial("ARCADE_TUTORIAL_27") {
@@ -203,9 +158,9 @@ void Sc27Controller::checkTutorial() {
 // CSc27Controller::SwitchMaid (1883F0): with the swab she goes to the other side of the vent
 void Sc27Controller::switchMaid() {
 	if (g_ngi->getStateId(sO_Maid) == g_ngi->getStateValue(sO_Maid, sO_WithSwab)) {
-		if (_maid->_movement || _maid->getMessageQueue()) {
+		if (_maid->currMovement() || _maid->getMessageQueue()) {
 			stopMovementAndQueue(_maid);
-			_scene->_behaviorController->onSetQueue(_maid->_id);
+			_scene->_behaviorController->onSetQueue(_maid->getKey());
 		}
 		_maid->moveToStaticChain(ST_MID_SWAB2);
 		_scene->runQueue(QU_MID_SWITCH, 3);
@@ -215,9 +170,9 @@ void Sc27Controller::switchMaid() {
 // CSc27Controller::SwitchMaidBack (1884AC)
 void Sc27Controller::switchMaidBack() {
 	if (g_ngi->getStateId(sO_Maid) == g_ngi->getStateValue(sO_Maid, sO_WithSwab)) {
-		if (_maid->_movement || _maid->getMessageQueue()) {
+		if (_maid->currMovement() || _maid->getMessageQueue()) {
 			stopMovementAndQueue(_maid);
-			_scene->_behaviorController->onSetQueue(_maid->_id);
+			_scene->_behaviorController->onSetQueue(_maid->getKey());
 		}
 		_maid->moveToStaticChain(ST_MID_SWAB);
 		_scene->runQueue(QU_MID_SWITCHBACK, 3);
@@ -228,12 +183,12 @@ void Sc27Controller::switchMaidBack() {
 void Sc27Controller::doPushButton() {
 	debugC(1, kDebugInfo, "INFO t %u SC27 no bets left, the driver pushes the button", g_system->getMillis());
 	if (g_ngi->getStateId(sO_Driver) == g_ngi->getStateValue(sO_Driver, sO_WithSteering)) {
-		if (!_driver->_movement || _driver->getMessageQueue())
+		if (!_driver->currMovement() || _driver->getMessageQueue())
 			stopMovementAndQueue(_driver);
 		_driver->moveToStaticChain(ST_DRV_VENT);
 		_scene->runQueueWithAni(QU_DRV_PUSHBUTTON, _driver, 2);
 	} else {
-		if (!_driver->_movement || _driver->getMessageQueue())
+		if (!_driver->currMovement() || _driver->getMessageQueue())
 			stopMovementAndQueue(_driver);
 		_driver->moveToStaticChain(ST_DRV_SITNOVENT);
 		_scene->runQueueWithAni(QU_DRV_PUSHBUTTON_NOVENT, _driver, 2);
@@ -244,7 +199,7 @@ void Sc27Controller::doPushButton() {
 // CSc27Controller::OnTakeVent (188658)
 void Sc27Controller::onTakeVent() {
 	if (g_ngi->getStateId(sO_Maid) == g_ngi->getStateValue(sO_Maid, sO_WithSwab)) {
-		if (!_maid->_movement || _maid->getMessageQueue()) {
+		if (!_maid->currMovement() || _maid->getMessageQueue()) {
 			stopMovementAndQueue(_maid);
 			_takeVent = false;
 			_maid->moveToStaticChain(ST_MID_SWAB2);
@@ -258,11 +213,11 @@ bool Sc27Controller::testHit(int index) {
 	const bool hit = _hitZone->hit((int)_bets[index]._x, (int)_bets[index]._y);
 	AniObject *ani = _bets[index]._ani;
 	if (hit) {
-		if (ani->_statics->_staticsId == ST_BTA_NORM && !ani->_movement) {
+		if (ani->currStatics()->_staticsId == ST_BTA_NORM && !ani->currMovement()) {
 			ani->setStatic(ST_BTA_HILITE);
 			g_ngi->arcadeInterface().incCounter();
 		}
-	} else if (ani->_statics->_staticsId == ST_BTA_HILITE && !ani->_movement) {
+	} else if (ani->currStatics()->_staticsId == ST_BTA_HILITE && !ani->currMovement()) {
 		ani->setStatic(ST_BTA_NORM);
 		g_ngi->arcadeInterface().decCounter();
 	}
@@ -297,7 +252,7 @@ void Sc27Controller::updateDrag() {
 		frame = 6;
 	else if (frame > 11)
 		frame = 11;
-	if (hero()->_movement)
+	if (hero()->currMovement())
 		hero()->setCurFrame(frame, false);
 }
 
@@ -402,14 +357,14 @@ void Sc27Controller::doWin() {
 	// Flurry events (analytics) are not ported
 	_startEvent = true;
 	g_ngi->arcadeInterface().scrollOut();
-	if (!_driver->_movement || _driver->getMessageQueue())
+	if (!_driver->currMovement() || _driver->getMessageQueue())
 		stopMovementAndQueue(_driver);
 	_driver->moveToStaticChain(ST_DRV_VENT);
 	_scene->runQueueWithAni(QU_DRV_GIVEVENT, _driver, 2);
 	_arcadeRunning = false;
 	_scene->_motionController->activate();
 	getGameLoaderInteractionController()->enable();
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 1);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 1);
 	g_ngi->_hintManager->hideHint(_scene);
 	setSaving(true);
 }
@@ -438,7 +393,7 @@ void Sc27Controller::doTakeBet(MessageQueue *queue) {
 	hero()->getMovement(MV_MAN27_THROWBET)->_loopDelay = 83 * (int)_frameDelayK;
 	_scene->_motionController->deactivate();
 	getGameLoaderInteractionController()->disable();
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 0);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 0);
 	_maxPhase = false;
 	_nextBet->_flags &= ~4;
 	_arcadeRunning = true;
@@ -462,7 +417,7 @@ void Sc27Controller::skipArcade() {
 		_manAnimating = false;
 		_nextBet = nullptr;
 		hero()->setStatic(ST_MAN_RIGHT);
-		if (!_driver->_movement || _driver->getMessageQueue()) {
+		if (!_driver->currMovement() || _driver->getMessageQueue()) {
 			stopMovementAndQueue(_driver);
 		}
 		if (g_ngi->getStateId(sO_Driver) == g_ngi->getStateValue(sO_Driver, sO_WithSteering)) {
@@ -472,7 +427,7 @@ void Sc27Controller::skipArcade() {
 		_arcadeRunning = false;
 		_scene->_motionController->activate();
 		getGameLoaderInteractionController()->enable();
-		_scene->_behaviorController->enableAllQueuesForAni(hero(), 1);
+		_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 1);
 		g_ngi->_hintManager->hideHint(_scene);
 		setSaving(true);
 		// CFPController::FlurryArcadeSkip "ANI_BET": analytics, not ported
@@ -492,7 +447,7 @@ void Sc27Controller::prepareNextBet(int highlighted) {
 	PictureObject *pipe = _scene->findPictureObjectById(PIC_SC27_LTRUBA, 0);
 	pipe->_z = 987;
 
-	const uint rack = _batHandler->_statics->_staticsId - ST_BTH_5;
+	const uint rack = _batHandler->currStatics()->_staticsId - ST_BTH_5;
 	if (rack <= 8 && kRackMovements[rack] != 0) {
 		const int movementId = kRackMovements[rack];
 		MessageQueue *queue = new MessageQueue(_scene, true, 1); // CMessageQueue(scene, 1, 1)
@@ -510,7 +465,7 @@ void Sc27Controller::prepareNextBet(int highlighted) {
 		_scene->runQueue(QU_SC27_RESTARTBETS, 2);
 		_scene->_motionController->activate();
 		getGameLoaderInteractionController()->enable();
-		_scene->_behaviorController->enableAllQueuesForAni(hero(), 1);
+		_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 1);
 		_arcadeRunning = false;
 		g_ngi->_hintManager->hideHint(_scene);
 		setSaving(true);
@@ -539,7 +494,7 @@ void Sc27Controller::onStopAll() {
 		if (!_buttonPushed) {
 			int highlighted = 0;
 			for (uint i = 0; i < _bets.size(); ++i)
-				highlighted += _bets[i]._ani->_statics->_staticsId == ST_BTA_HILITE;
+				highlighted += _bets[i]._ani->currStatics()->_staticsId == ST_BTA_HILITE;
 			if (highlighted >= _numBetsToWin) {
 				if (g_ngi->getStateId(sO_Driver) == g_ngi->getStateValue(sO_Driver, sO_WithSteering)) {
 					doWin();
@@ -580,10 +535,10 @@ void Sc27Controller::onBetClick(MessageQueue *queue) {
 		heroCenter = hero()->getCenterF();
 		if (ABS(456.0f - heroCenter.y) > 3.0f) {
 			mirror = false;
-		} else if (hero()->_movement) {
+		} else if (hero()->currMovement()) {
 			mirror = false;
 		} else {
-			mirror = hero()->_statics->_staticsId == ST_MAN_RIGHT;
+			mirror = hero()->currStatics()->_staticsId == ST_MAN_RIGHT;
 			if (mirror) {
 				doTakeBet(queue);
 				return;
@@ -657,11 +612,11 @@ bool Sc27Controller::testFall(int index) {
 		return false;
 
 	AniObject *ani = _bets[index]._ani;
-	if (x - edge > 15.0 || ani->_statics->_staticsId == ST_BTA_FALL) {
+	if (x - edge > 15.0 || ani->currStatics()->_staticsId == ST_BTA_FALL) {
 		ani->_z = 946;
 		_fallenBets.push_back(_bets[index]);
 		_bets.remove_at(index);
-	} else if (!ani->_movement) {
+	} else if (!ani->currMovement()) {
 		ani->startMovement(MV_BTA_FALL, 0, -1);
 	}
 	return true;
@@ -752,9 +707,21 @@ void Sc27Controller::generateTest() {
 
 // CSc27Controller::ReadSettingsXml (18A6A0)
 void Sc27Controller::readSettingsXml() {
-	Sc27SettingsParser settings(this);
-	if (!settings.loadFile("data/sc_27_settings.xml") || !settings.parse())
+	Common::ScopedPtr<XmlNode> document(loadXmlDocument(Common::Path("data/sc_27_settings.xml")));
+	if (!document) {
 		warning("Could not read sc_27_settings.xml");
+		return;
+	}
+	const XmlNode &settings = document->child("SETTINGS");
+	const XmlNode &bets = settings.child("BETS");
+	_shootParamMult = bets.attrFloat("shootParamMult", 2.5f);
+	_shootParamAdd = bets.attrFloat("shootParamAdd", 8.0f);
+	_friction = bets.attrFloat("frict", 0.035f);
+	_friction2 = bets.attrFloat("frict2", 0.4f);
+	_minVelocity = bets.attrFloat("minVel", 0.5f);
+	_numBets = bets.attrInt("numBets", 5);
+	_numBetsToWin = bets.attrInt("numBetsToWin", 3);
+	_frameDelayK = settings.child("MAN").attrFloat("frameDelayK", 1.0f);
 }
 
 // CSc27Controller::OnShow (18A810): after CFPController::OnShow only the camera margins and offsets
@@ -880,8 +847,8 @@ void Sc27Controller::onUpdate(uint32 elapsed) {
 		updateDrag();
 	if (_wiping) {
 		doWipe();
-		if (!hero()->_movement) {
-			if (hero()->_statics->_staticsId == ST_MAN_RIGHT)
+		if (!hero()->currMovement()) {
+			if (hero()->currStatics()->_staticsId == ST_MAN_RIGHT)
 				hero()->startMovement(MV_MAN27_FLOW, 0, -1);
 		}
 	}

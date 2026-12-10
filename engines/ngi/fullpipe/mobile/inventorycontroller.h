@@ -50,8 +50,8 @@ public:
 	/** CInventoryController::Hit: the bar is hit above its lower edge while the arcade shows */
 	bool hit(uint32 x, uint32 y) override;
 	/** CInventoryController::SetXmlData and CleanXml: the saved state of the hints */
-	void setXmlData(const XmlNode &node);
-	void cleanXml();
+	void setXmlData(const XmlNode &node) override;
+	void cleanXml() override;
 	/** CInventoryController::GetXmlData and SetXmlData for the savegames: the two hint states */
 	void syncGame(Common::Serializer &s);
 
@@ -74,7 +74,6 @@ private:
 	int _stateHintMap = 0; // +36
 	int _stateHintNotebook = 0; // +40
 	PictureObject *_helperPicture = nullptr; // +44
-	float _scrollY = 0; // scene scroll (CScene +44) as float
 };
 
 } // End of namespace NGI

@@ -21,6 +21,7 @@
 
 #include "ngi/ngi.h"
 
+#include "ngi/debugger.h"
 #include "ngi/gameloader.h"
 #include "ngi/scene.h"
 #include "ngi/input.h"
@@ -77,9 +78,8 @@ GameLoader::GameLoader() {
 	_interactionController = new InteractionController();
 	_inputController = new CursorController();
 
-	if (g_ngi->_gameVersion >= 201509) {
-		addMessageHandlerByIndex(global_messageHandler4, 0, 4);
-	} else {
+	// the queues of the 2015 build run their commands themselves (CMessageQueue::Execute), no handlers
+	if (g_ngi->_gameVersion < 201509) {
 		addMessageHandlerByIndex(global_messageHandler2, 0, 0);
 		insertMessageHandler(global_messageHandler3, 0, 128);
 		insertMessageHandler(global_messageHandler4, 0, 1);
@@ -285,12 +285,12 @@ bool preloadCallback(PreloadItem &pre, int flag) {
 		if (pbar) {
 			int sz;
 
-			if (pbar->_movement->_currMovement)
-				sz = pbar->_movement->_currMovement->_phases.size();
+			if (pbar->currMovement()->_currMovement)
+				sz = pbar->currMovement()->_currMovement->_phases.size();
 			else
-				sz = pbar->_movement->_phases.size();
+				sz = pbar->currMovement()->_phases.size();
 
-			pbar->_movement->setCurFrame(flag * (sz - 1) / 100);
+			pbar->currMovement()->setCurFrame(flag * (sz - 1) / 100);
 		}
 
 		g_ngi->updateMap(&pre);
@@ -519,7 +519,7 @@ void GameLoader::applyPicAniInfos(Scene *sc, const PicAniInfoList &picAniInfo) {
 			if (ani) {
 				AniObject *aniNew = new AniObject(ani);
 
-				sc->addAni(aniNew, 1);
+				sc->addStaticAni(aniNew, 1);
 
 				aniNew->setPicAniInfo(picAniInfo[i]);
 				continue;
@@ -584,6 +584,9 @@ PicAniInfoList GameLoader::savePicAniInfos(Scene *sc, int flag1, int flag2) {
 }
 
 bool GameLoader::updateContent(int counterdiff) {
+	// CGame::UpdateContent (FCB24) starts with CSoundManager::Update
+	if (g_ngi->_gameVersion >= 201509)
+		g_ngi->_soundManager.update();
 	if (g_ngi->_currentScene) {
 		if (g_ngi->_gameVersion >= 201509)
 			_inputController->update(counterdiff);
@@ -593,6 +596,7 @@ bool GameLoader::updateContent(int counterdiff) {
 			// the inventory is updated when it is enabled
 			if (g_ngi->isInventoryEnabled())
 				changed |= g_ngi->_inventory->update(counterdiff);
+			g_ngi->debugger().update(counterdiff);
 			return changed;
 		}
 

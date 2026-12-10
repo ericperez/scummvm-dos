@@ -246,6 +246,8 @@ void SceneStream::loadBackground(const Common::Path &videoFile) {
 	}
 #endif
 	_background->setViewTransform(&_viewTransform);
+	// The scene below shows through, e.g. around the symbol guide of Nancy20 scene 6265
+	_background->setKeepsAlpha(true);
 	_background->loadVideo(videoFile, _sceneInfo.frameID, 0, kPanNone, kLargeVideoFormat);
 	_background->registerGraphics();
 }
@@ -738,18 +740,42 @@ int SceneStreamManager::getSceneFrame(const Common::String &name) const {
 // Nancy17 to Nancy25 take an item out of the inventory while its scene is up, in
 // a stream named after it. The item's scene doesn't put it back: the stream
 // ending does.
-static void returnViewedItem(const Common::String &streamName) {
+static void returnViewedItem(const SceneStream &stream) {
 	const INVD *items = GetEngineData(INVD);
-	if (!items || g_nancy->getGameType() >= kGameTypeNancy26) {
+	if (!items || g_nancy->getGameType() >= kGameTypeNancy26 || !stream.isViewedItemReturned()) {
 		return;
 	}
 
 	for (const INVD::Item &item : items->items) {
 		if (item.kind == UI::NDUI::InvButton::kItemView &&
-				streamName.equalsIgnoreCase(UI::NDUI::InvButton::getStreamName(item.name))) {
+				stream.getName().equalsIgnoreCase(UI::NDUI::InvButton::getStreamName(item.name))) {
 			NancySceneState.addItemToInventory(item.id);
 			return;
 		}
+	}
+}
+
+void SceneStreamManager::dropViewedItem(int16 itemID) {
+	const INVD *items = GetEngineData(INVD);
+	if (!items) {
+		return;
+	}
+
+	for (const INVD::Item &item : items->items) {
+		if (item.id != itemID || item.kind != UI::NDUI::InvButton::kItemView) {
+			continue;
+		}
+
+		// Also when the stream has already been told to end
+		const Common::String streamName = UI::NDUI::InvButton::getStreamName(item.name);
+		for (SceneStream *stream : _streams) {
+			if (stream && stream->getName().equalsIgnoreCase(streamName)) {
+				stream->dropViewedItem();
+			}
+		}
+
+		end(streamName);
+		return;
 	}
 }
 
@@ -798,7 +824,7 @@ void SceneStreamManager::process() {
 		if (_streams[i] && _streams[i]->isEnded()) {
 			restartParentOf(_streams[i]->getName());
 			_streams[i]->endScene();
-			returnViewedItem(_streams[i]->getName());
+			returnViewedItem(*_streams[i]);
 			delete _streams[i];
 			_streams.remove_at(i);
 

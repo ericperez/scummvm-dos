@@ -38,15 +38,6 @@ namespace NGI {
 
 namespace {
 
-
-// CIDList::FindId: 0 for an unknown name
-int findId(const char *name) {
-	uint32 id = 0;
-	if (name[0])
-		g_ngi->_gameProject->_objectIds.findId(name, id);
-	return id;
-}
-
 // CGame::FindVis for the pictures of the scenes that are loaded
 Scene *findSceneOfPicture(int pictureId) {
 	for (SceneTag &tag : *g_ngi->_gameProject->_sceneTagList) {
@@ -110,7 +101,7 @@ void Exit::createAndAddInScene() {
 		return;
 	}
 	_arrow = new AniObject(arrow);
-	_scene->addAni(_arrow, true);
+	_scene->addAni(_arrow, false);
 	_arrowCopyId = _arrow->_copyId;
 	_pressed = new PictureObject(picture);
 	_scene->addPicture(_pressed);
@@ -118,7 +109,7 @@ void Exit::createAndAddInScene() {
 
 // CExit::Init (144688)
 bool Exit::init(const XmlNode &node, Scene &scene) {
-	_picture = scene.findPictureObjectById(findId(node.attrStr("vis_dst", "")), 0);
+	_picture = scene.findPictureObjectById(g_ngi->_gameProject->_objectIds.find(node.attrStr("vis_dst", "")), 0);
 	_angle = node.attrFloat("angle", 0.0f);
 	const int state = node.attrInt("state", 1);
 	_type = node.attrInt("type", 0);
@@ -148,7 +139,7 @@ bool Exit::init(const XmlNode &node, Scene &scene) {
 
 // CExit::LoadParam (1447DC)
 void Exit::loadParam(const XmlNode &node, Scene &scene) {
-	_picture = scene.findPictureObjectById(findId(node.attrStr("vis_dst", "")), 0);
+	_picture = scene.findPictureObjectById(g_ngi->_gameProject->_objectIds.find(node.attrStr("vis_dst", "")), 0);
 	_angle = node.attrFloat("angle", 0.0f);
 	const int state = node.attrInt("state", 1);
 	_offsetX = node.attrFloat("offsetX", 0.0f);
@@ -259,8 +250,9 @@ void Exit::removeFromScene() {
 // CExit::DeleteArrow (143EAA): the objects leave the scene and are not owned any more
 void Exit::deleteArrow() {
 	delete _arrow;
+	delete _pressed;
 	_arrow = nullptr;
-	_pressed = nullptr; // Scene::removePicture deleted it
+	_pressed = nullptr;
 }
 
 // CExit::OnUpdate (144038)
@@ -321,7 +313,7 @@ void Exit::onRender(float scrollX, float scrollY) {
 		offsetY = 100.0f;
 	const BitmapFont *font = g_ngi->getFont("impact_20.fnt");
 	if (font)
-		font->print(g_ngi->_backgroundSurface, _hint, (_arrow->pivotX() - scrollX) + offsetX, (_arrow->pivotY() - scrollY) + offsetY, 120.0f, 0, BitmapFont::kAlignCenter, 0);
+		font->print(g_ngi->_backgroundSurface, _hint, (_arrow->pivotX() - scrollX) + offsetX, (_arrow->pivotY() - scrollY) + offsetY, 120.0f, 0, BitmapFont::kAlignCenter, 0, XmlColor(), 0);
 }
 
 // CExit::OnMouseLKeyDown (144150)
@@ -377,7 +369,7 @@ void ExitManager::clear() {
 }
 
 // CExitManager::Init (144DBC)
-void ExitManager::init(const char *path, Scene *scene) {
+void ExitManager::init(const char *path) {
 	if (!_document) {
 		_document.reset(loadXmlDocument(path));
 		if (!_document) {
@@ -389,16 +381,11 @@ void ExitManager::init(const char *path, Scene *scene) {
 	for (uint i = 0; i < root.childCount(); i++) {
 		if (root[i].name() != "EXIT")
 			continue;
-		const int pictureId = findId(root[i].attrStr("vis_dst", ""));
-		Scene *owner = scene;
-		if (owner && !owner->findPictureObjectById(pictureId, 0))
-			continue;
-		if (!owner)
-			owner = findSceneOfPicture(pictureId);
+		const int pictureId = g_ngi->_gameProject->_objectIds.find(root[i].attrStr("vis_dst", ""));
+		Scene *owner = findSceneOfPicture(pictureId);
 		Exit *exit = find(pictureId);
 		if (exit) {
-			// the exits of a scene that is loaded again are not changed
-			if (!scene && owner)
+			if (owner)
 				exit->loadParam(root[i], *owner);
 		} else if (owner) {
 			exit = new Exit();
@@ -561,7 +548,7 @@ void ExitManager::reLoad(int sceneId) {
 		_exits[i]->deleteArrow();
 	}
 	clear();
-	init("data/exits.xml", nullptr);
+	init("data/exits.xml");
 	onShow(sceneId);
 }
 
@@ -577,7 +564,7 @@ void ExitManager::setXmlData(const XmlNode &node) {
 	for (uint i = 0; i < node.childCount(); i++) {
 		if (node[i].name() != "EXIT")
 			continue;
-		const int id = findId(node[i].attrStr("vis_dst", ""));
+		const int id = g_ngi->_gameProject->_objectIds.find(node[i].attrStr("vis_dst", ""));
 		setExitState(id, node[i].attrInt("curState", 1));
 		setExitAngle(id, node[i].attrFloat("angle", 0.0f));
 		resetExitIntersect(id, node[i].attrBool("intersect", false));
@@ -654,7 +641,7 @@ void ExitManager::syncGame(Common::Serializer &s) {
 void ExitManager::cleanXml() {
 	_saved.clear();
 	_sceneExits.clear();
-	init("data/exits.xml", nullptr);
+	init("data/exits.xml");
 }
 
 } // End of namespace NGI

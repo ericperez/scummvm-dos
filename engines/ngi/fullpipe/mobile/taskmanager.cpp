@@ -22,16 +22,18 @@
 
 #include "common/archive.h"
 #include "common/debug.h"
-#include "common/formats/xmlparser.h"
 #include "common/serializer.h"
 #include "common/system.h"
 
 #include "ngi/ngi.h"
+#include "ngi/debugger.h"
 #include "ngi/gameloader.h"
 #include "ngi/objects.h"
 #include "ngi/anihandler.h"
+#include "ngi/xmlnode.h"
 #include "ngi/fullpipe/mobile/chaptermanager.h"
 #include "ngi/fullpipe/constants.h"
+#include "ngi/fullpipe/mobile/hypertext.h"
 #include "ngi/fullpipe/mobile/notebook.h"
 #include "ngi/fullpipe/scenes.h"
 #include "ngi/fullpipe/mobile/taskmanager.h"
@@ -39,20 +41,6 @@
 namespace NGI {
 
 namespace {
-
-// CIDList::FindId: 0 for an unknown name
-int findId(const ObjectIdList &ids, const Common::String &name) {
-	uint32 id = 0;
-	if (!name.empty())
-		ids.findId(name, id);
-	return id;
-}
-
-bool boolValue(const Common::String &value, bool defaultValue) {
-	if (value.empty())
-		return defaultValue;
-	return value == "1" || value.equalsIgnoreCase("true");
-}
 
 void warnOnce(const char *what) {
 	static Common::HashMap<Common::String, bool> reported;
@@ -62,88 +50,23 @@ void warnOnce(const char *what) {
 	}
 }
 
-// CDebugger::IsCheater: the debug class is not ported
-bool isCheater() {
-	return false;
+HyperText *createHyperText(const char *font, const char *redFont, const Common::String &textId) {
+	return new HyperText(font, redFont, g_ngi->getText(textId), g_ngi->getTextNode(textId));
 }
 
-// tasks.xml
-class TaskXmlParser : public Common::XMLParser {
-public:
-	explicit TaskXmlParser(const ObjectIdList &ids) : _ids(ids) {}
-
-	Common::Array<Task> _tasks;
-
-private:
-	const ObjectIdList &_ids;
-
-	CUSTOM_XML_PARSER(TaskXmlParser) {
-		XML_KEY(TASKS)
-			XML_KEY(TASK)
-				XML_PROP(id, true)
-				XML_PROP(enableChapter, false)
-				XML_PROP(title, false)
-				XML_PROP(scene, false)
-				XML_PROP(text_id, false)
-				XML_PROP(state, false)
-				XML_PROP(objId, false)
-				XML_PROP(object, false)
-				XML_PROP(obj_state, false)
-				XML_KEY(HINT)
-					XML_PROP(text, false)
-					XML_PROP(itemFind, false)
-					XML_PROP(itemUsed, false)
-					XML_PROP(enabled, false)
-				KEY_END()
-			KEY_END()
-		KEY_END()
-	} PARSER_END()
-
-	bool parserCallback_TASKS(ParserNode *) { return true; }
-
-	// CTask::Init
-	bool parserCallback_TASK(ParserNode *node) {
-		Task task;
-		task._id = node->values["id"];
-		task._sceneId = findId(_ids, node->values.getValOrDefault("scene"));
-		task._state = atoi(node->values.getValOrDefault("state").c_str());
-		task._title = node->values.getValOrDefault("title");
-		task._textId = node->values.getValOrDefault("text_id");
-		task._object = node->values.getValOrDefault("object");
-		task._objectState = node->values.getValOrDefault("obj_state");
-		task._enableChapter = atoi(node->values.getValOrDefault("enableChapter").c_str());
-		if (node->values.contains("objId"))
-			task._objectId = findId(_ids, node->values["objId"]);
-		_tasks.push_back(task);
-		return true;
-	}
-
-	bool parserCallback_HINT(ParserNode *node) {
-		Task &task = _tasks.back();
-		TaskHint hint;
-		hint.text = node->values.getValOrDefault("text");
-		splitWords(node->values.getValOrDefault("itemFind"), hint.itemFind);
-		splitWords(node->values.getValOrDefault("itemUsed"), hint.itemUsed);
-		hint.blocked = !task._hints.empty(); // only the first hint can be shown at once
-		hint.enabled = boolValue(node->values.getValOrDefault("enabled"), true);
-		task._hints.push_back(hint);
-		return true;
-	}
-
-	// PP_Split with a space
-	static void splitWords(const Common::String &text, Common::StringArray &words) {
-		Common::String word;
-		for (uint i = 0; i <= text.size(); i++) {
-			if (i == text.size() || text[i] == ' ') {
-				if (!word.empty())
-					words.push_back(word);
-				word.clear();
-			} else {
-				word += text[i];
-			}
+// PP_Split (EBF98) at a space: an empty text has no part, else every part, the empty ones too
+void splitWords(const Common::String &text, Common::StringArray &words) {
+	if (text.empty())
+		return;
+	uint start = 0;
+	for (uint i = 0; i < text.size(); i++) {
+		if (text[i] == ' ') {
+			words.push_back(Common::String(text.c_str() + start, i - start));
+			start = i + 1;
 		}
 	}
-};
+	words.push_back(Common::String(text.c_str() + start, text.size() - start));
+}
 
 } // End of anonymous namespace
 
@@ -153,15 +76,58 @@ void notifyNotebook(const char *message, const Common::String &param) {
 		g_ngi->_notebook->onMessage(message, param, nullptr);
 }
 
-// CTask::LoadParam
-void Task::loadParam(const Task &source) {
-	_state = source._state;
-	_title = source._title;
-	_enableChapter = source._enableChapter;
-	for (uint i = 0; i < _hints.size() && i < source._hints.size(); i++) {
+// CTask::CTask (15E47C)
+Task::Task() : _id("UNDEF") {
+}
+
+// CTask::~CTask (15E9E4)
+Task::~Task() {
+	for (TaskHint &hint : _hints)
+		delete hint.text;
+	delete _text;
+}
+
+// CTask::Init (15EDE8)
+bool Task::init(const XmlNode &node, const ObjectIdList &ids) {
+	_id = node.attrStr("id", "");
+	_sceneId = ids.find(node.attrStr("scene", ""));
+	_state = node.attrInt("state", 0);
+	_title = node.attrStr("title", "");
+	_text = createHyperText("task_dlg_25.fnt", "task_dlg_25_red.fnt", node.attrStr("text_id", ""));
+	_object = node.attrStr("object", "");
+	_objectState = node.attrStr("obj_state", "");
+	_enableChapter = node.attrInt("enableChapter", 0);
+	if (node.checkAttr("objId"))
+		_objectId = ids.find(node.attrStr("objId", ""));
+
+	for (uint i = 0; i < node.childCount(); i++) {
+		TaskHint hint;
+		hint.blocked = i != 0; // only the first hint can be shown at once
+		hint.enabled = node[i].attrBool("enabled", true);
+		const Common::String textId = node[i].attrStr("text", "");
+		// PP_GetLang: the Russian hints have their own font
+		if (g_ngi->getResourceLocale() == Common::String("ru"))
+			hint.text = createHyperText("task_dlg_19.fnt", "task_dlg_19_red.fnt", textId);
+		else
+			hint.text = createHyperText("task_dlg_17_smile.fnt", "task_dlg_17_smile_red.fnt", textId);
+		splitWords(node[i].attrStr("itemFind", ""), hint.itemFind);
+		splitWords(node[i].attrStr("itemUsed", ""), hint.itemUsed);
+		_hints.push_back(hint);
+	}
+	return true;
+}
+
+// CTask::LoadParam (158D3C)
+void Task::loadParam(const XmlNode &node) {
+	_state = node.attrInt("state", 0);
+	_title = node.attrStr("title", "");
+	_enableChapter = node.attrInt("enableChapter", 0);
+	for (uint i = 0; i < _hints.size(); i++) {
 		_hints[i].showing = false;
 		_hints[i].blocked = i != 0;
-		_hints[i].enabled = source._hints[i].enabled;
+		// the original reads the child of a missing node as well
+		if (i < node.childCount())
+			_hints[i].enabled = node[i].attrBool("enabled", true);
 	}
 }
 
@@ -198,9 +164,8 @@ int Task::getNumHintsShowing(const Common::String &itemFind, const Common::Strin
 	return count;
 }
 
-const Common::String &Task::getHintText(int index) const {
-	static const Common::String empty;
-	return index >= 0 && index < (int)_hints.size() ? _hints[index].text : empty;
+HyperText *Task::getHintText(int index) const {
+	return index >= 0 && index < (int)_hints.size() ? _hints[index].text : nullptr;
 }
 
 bool Task::isHintShowing(int index) const {
@@ -293,24 +258,33 @@ bool TaskManager::init(const Common::Path &path, const ObjectIdList &objectIds) 
 	_path = path;
 	_objectIds = &objectIds;
 
-	TaskXmlParser parser(objectIds);
-	if (!parser.loadStream(SearchMan.createReadStreamForMember(path), path.toString()) || !parser.parse())
+	Common::ScopedPtr<XmlNode> document(loadXmlDocument(SearchMan.createReadStreamForMember(path), path.toString()));
+	if (!document)
 		return false;
 
-	for (const Task &loaded : parser._tasks) {
-		Task *task = findTask(loaded._id);
+	const XmlNode &tasks = document->first();
+	for (uint i = 0; i < tasks.childCount(); i++) {
+		if (tasks[i].name() != "TASK")
+			continue;
+		Task *task = findTask(Common::String(tasks[i].attrStr("id", "")));
 		if (task) {
-			task->loadParam(loaded);
+			task->loadParam(tasks[i]);
 		} else {
-			task = new Task(loaded);
+			task = new Task();
+			if (!task->init(tasks[i], objectIds)) {
+				delete task;
+				continue;
+			}
 			_tasks.push_back(task);
 		}
-		if (loaded._objectId)
-			_tasksByObject[loaded._objectId] = task;
+		if (tasks[i].checkAttr("objId")) {
+			// std::map insert: the first task of an object stays
+			const uint objectId = objectIds.find(tasks[i].attrStr("objId", ""));
+			if (!_tasksByObject.contains(objectId))
+				_tasksByObject[objectId] = task;
+		}
 	}
 
-	if (g_ngi->_notebook)
-		g_ngi->_notebook->sortTasks(); // ends the xml loading in the original
 	return true;
 }
 
@@ -399,7 +373,7 @@ void TaskManager::deactivateTask(const Common::String &id) {
 
 // CTaskManager::ActivateNextTask (debugger only)
 void TaskManager::activateNextTask() {
-	if (!isCheater())
+	if (!g_ngi->debugger().isCheater())
 		return;
 
 	uint i = 0;
@@ -423,7 +397,7 @@ void TaskManager::onTaskStateChanged(const Common::String &id) {
 
 // CTaskManager::StartTimer: the waiting time for the next hint depends on the bought upgrade
 void TaskManager::startTimer() {
-	if (isCheater()) {
+	if (g_ngi->debugger().isCheater()) {
 		_curTime = 1000;
 	} else {
 		switch (_upgrade) {
@@ -548,6 +522,10 @@ void TaskManager::syncGame(Common::Serializer &s) {
 	_visitedScenes.resize(visitedCount);
 	for (int &sceneId : _visitedScenes)
 		s.syncAsSint32LE(sceneId);
+
+	// CTaskManager::SetXmlData (15FC00) ends with CNotebookController::SortTasks
+	if (s.isLoading() && g_ngi->_notebook)
+		g_ngi->_notebook->sortTasks();
 }
 
 } // End of namespace NGI

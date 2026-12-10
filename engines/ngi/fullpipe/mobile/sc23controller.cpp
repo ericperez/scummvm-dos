@@ -69,7 +69,7 @@ Sc23Controller::~Sc23Controller() {
 // CSc23Controller::CheckOnCalendar (182B4C)
 void Sc23Controller::checkOnCalendar() {
 	bool onCalendar = false;
-	if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
+	if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
 		if (hero()->getCenterF().x == 405.0f) {
 			if (hero()->getCenterF().y == 220.0f)
 				onCalendar = true;
@@ -80,7 +80,7 @@ void Sc23Controller::checkOnCalendar() {
 
 // CSc23Controller::DoCalendarExit (182BB0)
 void Sc23Controller::doCalendarExit() {
-	if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
+	if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
 		MessageQueue *queue = copyQueue(_scene, QU_SC23_FROMCALENDAREXIT);
 		_scene->runQueueObject(queue, nullptr, 2);
 		_calendarState = 2;
@@ -89,8 +89,8 @@ void Sc23Controller::doCalendarExit() {
 
 // the statics a wheel is in, or ends in
 int Sc23Controller::wheelStage(const AniObject *wheel) const {
-	if (wheel->_movement)
-		return wheel->_movement->_nextStatic->_staticsId;
+	if (wheel->currMovement())
+		return wheel->currMovement()->_nextStatic->_staticsId;
 	return wheel->getStaticsId();
 }
 
@@ -290,7 +290,7 @@ void Sc23Controller::onBtnClick() {
 		}
 	}
 	if (hero()->_queue) {
-		if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
+		if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER) {
 			if (g_ngi->getState(sO_UpperHatch_23) == sO_Opened) {
 				g_ngi->pushScene(SC_23_MINI);
 				_mini->syncWheels(_wheels);
@@ -313,7 +313,7 @@ void Sc23Controller::onBtnClick() {
 		center = hero()->getCenterF();
 		mirror = isNear(center.y, 438);
 		if (mirror) {
-			if (hero()->_movement) {
+			if (hero()->currMovement()) {
 				mirror = false;
 			} else {
 				mirror = hero()->getStaticsId() == ST_MAN_RIGHT;
@@ -333,7 +333,7 @@ void Sc23Controller::onBtnClick() {
 
 // CSc23Controller::DoCalendarFrom (183568)
 void Sc23Controller::doCalendarFrom(float x, float y) {
-	if (!hero()->_movement && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
+	if (!hero()->currMovement() && hero()->getStaticsId() == ST_MAN_STANDLADDER && !hero()->_queue) {
 		CursorController *cursor = g_ngi->_inputController;
 		if (cursor->getHitObjectId() != GD_SC23_MINI) {
 			MessageQueue *queue = copyQueue(_scene, QU_SC23_FROMCALENDAR);
@@ -379,9 +379,7 @@ void Sc23Controller::onShow() {
 		AniObject *wheel = _scene->findAniObjectById(ANI_CALENDWHEEL, i);
 		if (!wheel) {
 			wheel = new AniObject(source);
-			// CScene::AddAni(wheel, 0): the copy number
-			wheel->assignCopyId(&_scene->_aniObjects);
-			_scene->addAni(wheel, true);
+			_scene->addAni(wheel, false);
 			wheel->setStatic(ST_CND_0, false);
 			wheel->setOldAniPos((int)_wheelPos[i * 2], (int)_wheelPos[i * 2 + 1], wheel->_z);
 		}
@@ -446,7 +444,7 @@ void Sc23Controller::onShow() {
 		_scene->findAniObjectById(ANI_LUK23_D, 0)->moveToStaticChain(ST_LUK23_CLOSED);
 	}
 	if (g_ngi->getState(sO_UpperHatch_23) == sO_Opened)
-		_scene->_behaviorController->getAniQueue(_kiss->_id, QU_GRFU_TURN_UD)->setEnabled(false);
+		_scene->_behaviorController->getAniQueue(_kiss->getKey(), QU_GRFU_TURN_UD)->setEnabled(false);
 
 	_mini = static_cast<Sc23MiniController *>(&sceneController(*g_ngi->findScene(SC_23_MINI)));
 	BehaviorController *behavior = _scene->_behaviorController.get();
@@ -621,16 +619,14 @@ void Sc23MiniController::onShow() {
 	float wheelY = origin.y;
 	for (int i = 0; i < 4; i++) {
 		button = new AniObject(button);
-		button->assignCopyId(&_scene->_aniObjects);
-		_scene->addAni(button, true);
+		_scene->addAni(button, false);
 		button->_flags |= 4;
 		buttonX += _buttonOffsets[i * 2];
 		buttonY += _buttonOffsets[i * 2 + 1];
 		button->setCenterF(buttonX, buttonY);
 
 		wheel = new AniObject(wheel);
-		wheel->assignCopyId(&_scene->_aniObjects);
-		_scene->addAni(wheel, true);
+		_scene->addAni(wheel, false);
 		wheel->_flags |= 4;
 		wheelX += _wheelOffsets[i * 2];
 		wheelY += _wheelOffsets[i * 2 + 1];

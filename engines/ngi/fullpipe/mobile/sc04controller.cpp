@@ -19,7 +19,6 @@
  *
  */
 
-#include "common/formats/xmlparser.h"
 #include "common/hashmap.h"
 
 #include "ngi/ngi.h"
@@ -34,6 +33,7 @@
 #include "ngi/scene.h"
 #include "ngi/sound.h"
 #include "ngi/statics.h"
+#include "ngi/xmlnode.h"
 #include "ngi/anihandler.h"
 #include "ngi/fullpipe/mobile/arcadeinterface.h"
 #include "ngi/fullpipe/mobile/chaptermanager.h"
@@ -98,46 +98,6 @@ template<typename T>
 void eraseAt(Common::Array<T> &array, uint index) {
 	array.remove_at(index);
 }
-
-// the values of sc_4_settings.xml (CSc04Controller::ReadSettingsXml)
-struct Sc04Settings {
-	float kozawDelayK;
-	float kozawStartDelay;
-	float clockDelayK;
-};
-
-class Sc04SettingsParser : public Common::XMLParser {
-public:
-	Sc04Settings *_settings = nullptr;
-
-private:
-	CUSTOM_XML_PARSER(Sc04SettingsParser) {
-		XML_KEY(SETTINGS)
-			XML_KEY(KOZAWKA)
-				XML_PROP(frameDelayK, false)
-				XML_PROP(startDelay, false)
-			KEY_END()
-			XML_KEY(CLOCK)
-				XML_PROP(frameDelayK, false)
-			KEY_END()
-		KEY_END()
-	} PARSER_END()
-
-	bool parserCallback_SETTINGS(ParserNode *) {
-		return true;
-	}
-
-	bool parserCallback_KOZAWKA(ParserNode *node) {
-		_settings->kozawDelayK = atof(node->values.getValOrDefault("frameDelayK", "1.0").c_str());
-		_settings->kozawStartDelay = atof(node->values.getValOrDefault("startDelay", "0.0").c_str());
-		return true;
-	}
-
-	bool parserCallback_CLOCK(ParserNode *node) {
-		_settings->clockDelayK = atof(node->values.getValOrDefault("frameDelayK", "1.0").c_str());
-		return true;
-	}
-};
 
 } // End of anonymous namespace
 
@@ -204,18 +164,14 @@ void Sc04Controller::checkTutorial() {
 
 // CSc04Controller::ReadSettingsXml (167ECC): the frame delay factors of the kozawkas and the clock
 void Sc04Controller::readSettingsXml() {
-	Sc04Settings settings;
-	settings.kozawDelayK = _kozawDelayK;
-	settings.kozawStartDelay = _kozawStartDelay;
-	settings.clockDelayK = _clockDelayK;
-
-	Sc04SettingsParser parser;
-	parser._settings = &settings;
-	if (parser.loadFile("data/sc_4_settings.xml") && parser.parse()) {
-		_kozawDelayK = settings.kozawDelayK;
-		_kozawStartDelay = settings.kozawStartDelay;
-		_clockDelayK = settings.clockDelayK;
-	}
+	Common::ScopedPtr<XmlNode> document(loadXmlDocument(Common::Path("data/sc_4_settings.xml")));
+	if (!document)
+		return;
+	const XmlNode &settings = document->child("SETTINGS");
+	const XmlNode &kozawka = settings.child("KOZAWKA");
+	_kozawDelayK = kozawka.attrFloat("frameDelayK", 1.0f);
+	_kozawStartDelay = kozawka.attrFloat("startDelay", 0.0f);
+	_clockDelayK = settings.child("CLOCK").attrFloat("frameDelayK", 1.0f);
 }
 
 // CSc04Controller::SlowDownBall (16489C): the movements of the big ball get the frame delay 73
@@ -274,7 +230,7 @@ void Sc04Controller::kozawTestPlank(MessageQueue *queue) {
 	Command *command = queue->getCommandByIndex(0);
 	if (!command)
 		return;
-	if (_plank->_movement || !_plank->_statics || _plank->_statics->_staticsId != ST_PNK_WEIGHTLEFT) {
+	if (_plank->currMovement() || !_plank->currStatics() || _plank->currStatics()->_staticsId != ST_PNK_WEIGHTLEFT) {
 		command->_messageNum = MV_KZW_TOHOLERV;
 		command->_args["mov"] = "MV_KZW_TOHOLERV";
 	} else {
@@ -300,7 +256,7 @@ bool Sc04Controller::manCanJump() {
 	if ((uint)(_ladder->getCurrentStep(hero()) - 3) > 3)
 		return false;
 	AniObject *kozaw = _walkingKozaw;
-	if (kozaw && kozaw->_movement && kozaw->_movement->_id == MV_KZW_WALKPLANK && kozaw->_movement->_curFrame > 9 && kozaw->_movement->_curFrame <= 41)
+	if (kozaw && kozaw->currMovement() && kozaw->currMovement()->_id == MV_KZW_WALKPLANK && kozaw->currMovement()->_curFrame > 9 && kozaw->currMovement()->_curFrame <= 41)
 		return false;
 	return true;
 }
@@ -365,9 +321,9 @@ void Sc04Controller::recalcSpring(uint32 elapsed) {
 
 	const Common::Point sizeBefore = _spring->getSize();
 	if (_springPos != 0) {
-		if (!_spring->_movement)
+		if (!_spring->currMovement())
 			_spring->startMovement(MV_SPR_LOWER, 0, -1);
-		if (previous != _springPos && _spring->_movement) {
+		if (previous != _springPos && _spring->currMovement()) {
 			// CAniObject::SetCurFrame (F0C76): CMovement::SetCurFrame of the running movement
 			_spring->setCurFrame(_springPos);
 		}
@@ -403,8 +359,8 @@ void Sc04Controller::onClickButton() {
 	AniObject *button = _scene->findAniObjectById(ANI_BUTTON, 0);
 	if (!button)
 		return;
-	if ((!_clock->_movement || (_clock->_movement->_id == MV_CLK_GO && _clock->_movement->_curFrame > 3 && _clock->_movement->_curFrame <= 104)) &&
-			!_hand->_movement && !_bottleTaken) {
+	if ((!_clock->currMovement() || (_clock->currMovement()->_id == MV_CLK_GO && _clock->currMovement()->_curFrame > 3 && _clock->currMovement()->_curFrame <= 104)) &&
+			!_hand->currMovement() && !_bottleTaken) {
 		if (!_arcade) {
 			button->startMovement(MV_BTN_CLICK, 0, -1);
 			_hand->_flags |= 4;
@@ -431,7 +387,7 @@ void Sc04Controller::gramoNextFunc(uint32 elapsed) {
 		return;
 	_speakerTimer = time - 83;
 
-	int frame = _speaker->_movement ? _speaker->_movement->_curFrame : -1;
+	int frame = _speaker->currMovement() ? _speaker->currMovement()->_curFrame : -1;
 	if (_arcade) {
 		const int phase = _speakerPhase;
 		int next = phase + 1;
@@ -450,10 +406,10 @@ void Sc04Controller::gramoNextFunc(uint32 elapsed) {
 			_speakerPhase = next;
 	}
 	if (frame != -1) {
-		if (!_speaker->_movement)
+		if (!_speaker->currMovement())
 			_speaker->startMovement(MV_SPK4_PLAY, 0, -1);
 		// CAniObject::SetCurFrame (F0C76)
-		if (_speaker->_movement)
+		if (_speaker->currMovement())
 			_speaker->setCurFrame(frame);
 	}
 }
@@ -493,7 +449,7 @@ void Sc04Controller::doManFall() {
 	}
 	_manFalls = false;
 	heroOnLadder() = false;
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 0);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 0);
 	g_ngi->_map->setObjState(PIC_MAP_P03, 1);
 	setSaving(true);
 }
@@ -694,9 +650,9 @@ void Sc04Controller::startHandNow() {
 // CSc04Controller::DoManJump (165F34): hero jumps from his ladder step to the plank
 MessageQueue *Sc04Controller::doManJump() {
 	AniObject *man = hero();
-	if (man->_movement && man->_movement->_id != MV_MAN_LOOKLADDER)
+	if (man->currMovement() && man->currMovement()->_id != MV_MAN_LOOKLADDER)
 		return nullptr;
-	const int statics = man->_statics ? man->_statics->_staticsId : 0;
+	const int statics = man->currStatics() ? man->currStatics()->_staticsId : 0;
 	if (statics != ST_MAN_STANDLADDER && statics != ST_MAN_LADDERDOWN)
 		return nullptr;
 
@@ -891,7 +847,7 @@ void Sc04Controller::doShootKozawka() {
 	if (!kozaw)
 		return;
 
-	if (kozaw->_movement && kozaw->_movement->_id == MV_KZW_WALKPLANK && kozaw->_movement->_curFrame <= 40) {
+	if (kozaw->currMovement() && kozaw->currMovement()->_id == MV_KZW_WALKPLANK && kozaw->currMovement()->_curFrame <= 40) {
 		const int x = _testShootX >= 0 ? _testShootX : (int)kozaw->getCenterF().x;
 		int result = 7;
 		if ((uint)(x - 615) > 0x27) {
@@ -904,7 +860,7 @@ void Sc04Controller::doShootKozawka() {
 		}
 		if (_handIsDown && result == 6)
 			result = 7;
-		debugC(1, kDebugInfo, "INFO t %u SHOOTKOZAW frame %d x %d result %d", g_system->getMillis(), kozaw->_movement->_curFrame, x, result);
+		debugC(1, kDebugInfo, "INFO t %u SHOOTKOZAW frame %d x %d result %d", g_system->getMillis(), kozaw->currMovement()->_curFrame, x, result);
 		kozaw->stopQueue();
 		kozaw->setStatic(ST_KZW_RIGHT, false);
 		MessageQueue *queue;
@@ -926,7 +882,7 @@ void Sc04Controller::doShootKozawka() {
 			_scene->runQueueObject(queue, kozaw, 3);
 		g_ngi->_hintManager->setHideCondition(_scene, 0);
 	} else {
-		debugC(1, kDebugInfo, "INFO t %u SHOOTKOZAW nothing to shoot: movement %d frame %d", g_system->getMillis(), kozaw->_movement ? kozaw->_movement->_id : -1, kozaw->_movement ? kozaw->_movement->_curFrame : -1);
+		debugC(1, kDebugInfo, "INFO t %u SHOOTKOZAW nothing to shoot: movement %d frame %d", g_system->getMillis(), kozaw->currMovement() ? kozaw->currMovement()->_id : -1, kozaw->currMovement() ? kozaw->currMovement()->_curFrame : -1);
 	}
 	_kozawShot = true;
 }
@@ -995,7 +951,7 @@ void Sc04Controller::tryLeaveLadder(uint32 id, float x, float y) {
 		}
 	} else {
 		MessageQueue *queue = new MessageQueue(_scene, true, 1);
-		if (man->_statics && man->_statics->_staticsId == ST_MAN_LADDERDOWN)
+		if (man->currStatics() && man->currStatics()->_staticsId == ST_MAN_LADDERDOWN)
 			queue->addCommandToEnd(movementCommand(ANI_MAN, MV_MAN_LOOKLADDERRV, man->_copyId));
 		queue->addCommandToEnd(movementCommand(ANI_MAN, MV_MAN_STARTLADDERD, man->_copyId));
 		queue->addCommandToEnd(movementCommand(ANI_MAN, MV_MAN_FROMLADDER, man->_copyId));
@@ -1022,7 +978,7 @@ bool Sc04Controller::testPlankJump(int frame) {
 	// negative frame: still on the way up to the plank (MV_KZW_TOPLANK frame -frame - 1)
 	const int movementId = frame < 0 ? MV_KZW_TOPLANK : MV_KZW_WALKPLANK;
 	const int minFrame = frame < 0 ? -frame - 1 : frame;
-	if (!kozaw || !kozaw->_movement || kozaw->_movement->_id != movementId || kozaw->_movement->_curFrame < minFrame)
+	if (!kozaw || !kozaw->currMovement() || kozaw->currMovement()->_id != movementId || kozaw->currMovement()->_curFrame < minFrame)
 		return false;
 	if (!testLadderReady() || !manCanJump())
 		return false;
@@ -1031,7 +987,7 @@ bool Sc04Controller::testPlankJump(int frame) {
 }
 
 bool Sc04Controller::testLadderReady() {
-	return _ladder && hero() && !hero()->_movement && !hero()->_queue;
+	return _ladder && hero() && !hero()->currMovement() && !hero()->_queue;
 }
 
 // CSc04Controller::DoWalkLadder (1672C8): hero walks on the ladder to the point
@@ -1104,7 +1060,7 @@ void Sc04Controller::doJumpFromBottle(MessageQueue *queue) {
 		_scene->runQueueObject(jump, hero(), 4);
 	}
 	_dudeInBottle = false;
-	_scene->_behaviorController->enableAllQueuesForAni(hero(), 1);
+	_scene->_behaviorController->enableAllQueuesForAni(hero()->getKey(), 1);
 }
 
 // CSc04Controller::DoWinArcade (167AD8): pipe closed and arcade running: hand takes the jar, end
@@ -1210,7 +1166,7 @@ void Sc04Controller::putKozawToBottle(AniObject *kozaw, PictureObject *bottle) {
 		_kozawInBottle = true;
 	} else {
 		_objectIsTaken = false;
-		if (count == 2 || _hand->_movement)
+		if (count == 2 || _hand->currMovement())
 			_kozawInBottle = true;
 		else
 			startHandNow();
@@ -1313,7 +1269,7 @@ void Sc04Controller::onShowSceneState() {
 		_bottleObjects.clear();
 		_waitingKozaws.clear();
 		_spring->startMovement(MV_SPR_LOWER, 0, -1);
-		if (_spring->_movement)
+		if (_spring->currMovement())
 			_spring->setCurFrame(8);
 		_spring->setCenterF(433.0f, 238.0f);
 	}
@@ -1446,7 +1402,7 @@ void Sc04Controller::onUpdate(uint32 elapsed) {
 		doManFall();
 	if (_bottleDropped)
 		doUpdateBottlePositionDown();
-	if (_dudeInBottle && _hand->_movement)
+	if (_dudeInBottle && _hand->currMovement())
 		doJumpFromBottle(nullptr);
 	if (_coinPut && _clockCanGo && !_handIsDown && !_arcade)
 		doStartArcade();
@@ -1515,6 +1471,7 @@ bool Sc04Controller::onMouseLKeyUpController(uint32 id, float x, float y) {
 		// CCommand(25): the statics ST_MAN_RIGHT of ANI_MAN
 		Command *stand = new Command(ANI_MAN, kCmdSetStatic, ST_MAN_RIGHT, 0, 0, 0, 1, 0, 0, 0);
 		stand->_param = 0;
+		stand->setStaticParams(ANI_MAN, ST_MAN_RIGHT, 0);
 		stand->_excFlags |= 2;
 		jump->addCommandToEnd(stand);
 		jump->addCommandToEnd(messageCommand("MSG_RAISEPLANK"));
@@ -1551,11 +1508,10 @@ void Sc04Controller::onMessage(const Common::String &message, const Common::Stri
 		return;
 	}
 	if (message == "MSG_SC4_NEXT_LAMP") {
-		if (!_lamps->_movement || _lamps->_movement->_id != MV_SC4_LAMPS_TORED)
+		if (!_lamps->currMovement() || _lamps->currMovement()->_id != MV_SC4_LAMPS_TORED)
 			return;
-		const int frame = _lamps->_movement->_curFrame;
-		// the last phase: the end statics follows it in _phases
-		if (frame >= (int)_lamps->_movement->_phases.size() - 2)
+		const int frame = _lamps->currMovement()->_curFrame;
+		if (frame >= (int)_lamps->currMovement()->_phases.size() - 1)
 			return;
 		_lamps->setCurFrame(frame + 1);
 		return;
@@ -1816,7 +1772,7 @@ void Sc04Controller::updateScroll() {
 	if (controllerRunsSceneLogic()) {
 		if (!heroOnLadder() && !_arcade)
 			_cameraLocked = false;
-		const bool moves = _hand && (_hand->_flags & 4) && _hand->_movement;
+		const bool moves = _hand && (_hand->_flags & 4) && _hand->currMovement();
 		if (moves)
 			_cameraLocked = true;
 		if (_cameraLocked) {
@@ -1834,7 +1790,7 @@ void Sc04Controller::updateScroll() {
 	if (!g_vars->scene04_dudeOnLadder && !g_vars->scene04_soundPlaying)
 		g_vars->scene04_cameraLocked = false;
 
-	const bool handMoves = g_vars->scene04_hand && (g_vars->scene04_hand->_flags & 4) && g_vars->scene04_hand->_movement;
+	const bool handMoves = g_vars->scene04_hand && (g_vars->scene04_hand->_flags & 4) && g_vars->scene04_hand->currMovement();
 	if (handMoves)
 		g_vars->scene04_cameraLocked = true;
 

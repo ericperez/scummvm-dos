@@ -34,6 +34,24 @@ public:
 	void addSound(Sound *sound);
 	void removeSound(Sound *sound);
 
+	/** the sound of the id (CSoundManager +8 is a map by id): null for an unknown one */
+	Sound *getSound(int id) const;
+	/** CSoundManager::Play (1253E8): CSound::Play of the sound, nothing for an unknown id */
+	void play(int soundId, int loop, float volume, float pan, int creator);
+	/** CSoundManager::PlayInScene (125428): CSound::Play for the scene */
+	void playInScene(int sceneId, int soundId, int loop, float volume, float pan, int creator);
+	/** CSoundManager::IsPlayed (12519E): runs or is paused, in the scene if given */
+	bool isPlayed(int soundId, int sceneId) const;
+	/** CSoundManager::IsPaused (1251D0) */
+	bool isPaused(int soundId, int sceneId) const;
+	/** CSoundManager::GetCurrentMusId (124F14): the playing music of the lowest id, or 0 */
+	int getCurrentMusId() const;
+	/** CSoundManager::Stop (125202), Pause (12522C), Resume (125256) */
+	void stop(int soundId);
+	void pause(int soundId);
+	void resume(int soundId);
+	/** CSoundManager::Update (124EA2): CSound::Update of every sound */
+	void update();
 	/** CSoundManager::PauseAll */
 	void pauseAll();
 	/** CSoundManager::PauseAllSounds (124F6E): non-music (flag 2), looped only with includeLooped */
@@ -43,6 +61,7 @@ public:
 	void resumeInScene(int sceneId);
 	void stopInScene(int sceneId);
 	void stopAll();
+	void stopByCreator(int creator);
 	/** CSoundManager::StopAllSoundsByFlag: the sounds whose flags equal `flags` */
 	void stopAllSoundsByFlag(int flags);
 	/** CSoundManager::Attenuate (12513C): the sounds that play get the volume of the settings again */

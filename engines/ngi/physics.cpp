@@ -220,14 +220,13 @@ static int findObjectId(const Common::String &name) {
 	return id;
 }
 
-PhysicalObject::PhysicalObject(Scene *scene) : _scene(scene) {
+PhysicalObject::PhysicalObject(Scene *scene) : GameObject(scene) {
 	_title = "empty";
 	_params._categoryBits = g_ngi->physRegistrator().getCategory("catbits_default");
 	_params._maskBits = g_ngi->physRegistrator().getCategory("catbits_all");
 }
 
-PhysicalObject::PhysicalObject(PhysicalObject *source) : GameObject(source), _scene(source->_scene), _locale(source->_locale),
-		_params(source->_params), _gravityScale(source->_gravityScale) {
+PhysicalObject::PhysicalObject(PhysicalObject *source) : GameObject(source), _params(source->_params), _gravityScale(source->_gravityScale) {
 }
 
 PhysicalObject::~PhysicalObject() {
@@ -560,6 +559,8 @@ void PhysGround::init(const XmlNode &node) {
 void PhysGround::initPhysics() {
 	if (_points.size() < 2)
 		return;
+	if (!_geoms.empty())
+		warning("STUB/untested: PhysGround::initPhysics again: the edges of the first world stay, their fixtures are gone (115A10)");
 
 	b2BodyDef def;
 	def.type = b2_staticBody;
