@@ -444,7 +444,7 @@ bool DOSSdlGraphicsManager::getGuiResolution(uint &width, uint &height) {
 	if (monitorNote && *monitorNote)
 		_guiNotes.push_back(Common::String::format("DOSGFX: %s", monitorNote));
 
-	DosModeSize best;
+	DosModeSize best = { 0, 0 };
 	if (!dosChooseGuiMode(sizes, count, maxWidth, maxHeight, haveNative, nativeWidth, nativeHeight, best)) {
 		_guiWarnings.push_back(Common::String::format("DOSGFX: no 16 or 32-bit mode suits (limit %dx%d); the menus stay at 640x480", maxWidth, maxHeight));
 		return false;
