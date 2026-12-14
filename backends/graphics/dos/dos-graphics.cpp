@@ -71,7 +71,8 @@ DOSGraphicsManager::DOSGraphicsManager() :
 	_modeSet(false),
 	_startupLogged(false),
 	_screenChangeID(0),
-	_physW(kVgaWidth), _physH(kVgaHeight), _useVesa(false),
+	_physW(kVgaWidth), _physH(kVgaHeight), _useVesa(false), _modeX(false),
+	_gameModeW(kVgaWidth), _gameModeH(kVgaHeight),
 	_offX(0), _offY(0), _shakeX(0), _shakeY(0),
 	_pending(false), _pendingW(0), _pendingH(0), _pendingFormatOk(true),
 	_cursorPaletteEnabled(false),
@@ -173,7 +174,7 @@ DOSGraphicsManager::~DOSGraphicsManager() {
 }
 
 // Switch the physical screen: VGA mode 13h for 320x200, a VESA mode for
-// anything bigger.
+// anything bigger (320x240 without one: Mode X).
 bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	_banner.clear();
 	_bannerBlank = false;
@@ -191,17 +192,24 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 		const bool fromVesa = _useVesa;
 		_vesa.release();
 		_useVesa = false;
+		_modeX = false;
 		setVgaMode13(fromVesa);
 	} else {
+		const bool fromVesa = _useVesa;
 		_vesa.setPageLimit(pageFlipWanted() ? 2 : 1);
-		if (!_vesa.setMode(width, height)) {
+		if (_vesa.setMode(width, height)) {
+			_useVesa = true;
+			_modeX = false;
+			// In a graphics mode first, so that its message goes to the log only
+			_modeSet = true;
+			setupPageFlipping();
+		} else if (width == kVgaWidth && height == kModeXHeight) {
+			_useVesa = false;
+			setModeX(fromVesa);
+		} else {
 			warning("DOSGFX: no 256 color VESA mode of %dx%d", width, height);
 			return false;
 		}
-		_useVesa = true;
-		// In a graphics mode first, so that its message goes to the log only
-		_modeSet = true;
-		setupPageFlipping();
 	}
 
 	_modeSet = true;
@@ -215,6 +223,8 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	if (_useVesa)
 		debug(1, "DOSGFX: VESA mode %dx%d, %s", width, height,
 		        _vesa.isLinear() ? "linear framebuffer" : "banked access");
+	else if (_modeX)
+		debug(1, "DOSGFX: VGA Mode X, %dx%d", width, height);
 	else
 		debug(1, "DOSGFX: VGA mode 13h, %dx%d", width, height);
 
@@ -310,6 +320,40 @@ void DOSGraphicsManager::setVgaMode13(bool fromVesa) {
 	if (biosMode != 0x13 || crtc[0x13] != 0x28 || startAddress != 0)
 		_modeWarnings.push_back(Common::String::format("DOSGFX: after setting mode 13h the BIOS reports mode %02Xh, line offset %02Xh, start %04Xh",
 		                        biosMode, crtc[0x13], startAddress));
+}
+
+// Mode X: mode 13h with chain-4 off and 480-line timing, 320x240 in four planes of 80 bytes a line
+void DOSGraphicsManager::setModeX(bool fromVesa) {
+	setVgaMode13(fromVesa);
+	_modeX = true;
+
+	outportw(0x3C4, 0x0604); // sequencer memory mode: chain-4 off
+	outportw(0x3C4, 0x0100); // synchronous reset
+	outportb(0x3C2, 0xE3);   // miscellaneous output: 25 MHz clock, 480-line sync polarity
+	outportw(0x3C4, 0x0300); // restart the sequencer
+
+	outportb(0x3D4, 0x11);
+	outportb(0x3D5, inportb(0x3D5) & 0x7F); // unprotect CRTC registers 0-7
+	static const uint16 crtcTimings[] = {
+		0x0D06, // vertical total
+		0x3E07, // overflow
+		0x4109, // cell height: 2 scan lines a pixel
+		0xEA10, // vertical retrace start
+		0xAC11, // vertical retrace end, registers protected again
+		0xDF12, // vertical display end
+		0x0014, // underline location: doubleword mode off
+		0xE715, // vertical blank start
+		0x0616, // vertical blank end
+		0xE317  // mode control: byte mode
+	};
+	for (uint index = 0; index < ARRAYSIZE(crtcTimings); index++)
+		outportw(0x3D4, crtcTimings[index]);
+
+	// Mode 13h cleared only the bytes chain-4 used: clear all four planes
+	static const byte zeroes[256] = { 0 };
+	outportw(0x3C4, 0x0F02);
+	for (uint32 offset = 0; offset < 0x10000; offset += sizeof(zeroes))
+		dosmemput(zeroes, sizeof(zeroes), kVideoMemory + offset);
 }
 
 // If no mode is set yet, set the GUI's (dos_game_mode=640x480 starts in 640x480)
@@ -511,6 +555,7 @@ void DOSGraphicsManager::restoreTextMode() {
 
 	_vesa.release();
 	_useVesa = false;
+	_modeX = false;
 	_flipping = false;
 
 	__dpmi_regs r;
@@ -678,19 +723,25 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 	if (_pendingW == 0 || _pendingH == 0 || _pendingW > kGuiMaxWidth || _pendingH > kGuiMaxHeight)
 		return OSystem::kTransactionSizeChangeFailed;
 
-	// 320x200 or smaller fits VGA mode 13h; anything up to 640x480 (the
-	// SCUMM v7 and v8 games) needs a VESA mode
+	// 320x200 or smaller fits VGA mode 13h, 320x240 a VESA mode of that size or Mode X; anything up to
+	// 640x480 (the SCUMM v7 and v8 games) needs a VESA mode
 	bool small = _pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kVgaHeight;
+	const bool fitsModeX = _pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kModeXHeight;
 
 	// dos_game_mode=640x480 uses the 640x480 mode even for small games, which
 	// are then centerd in it: for a card whose mode 13h does not work, and for
 	// trying that mode without a v7 or v8 game
-	if (ConfMan.get("dos_game_mode") == "640x480")
+	const bool forced640 = ConfMan.get("dos_game_mode") == "640x480";
+	if (forced640)
 		small = false;
 
 	// Larger still (SCUMM's Hercules mode is 720x350): the smallest VESA mode the card has that holds it
 	int physW = small ? kVgaWidth : kMaxWidth;
 	int physH = small ? kVgaHeight : kMaxHeight;
+	if (!small && fitsModeX && !forced640) {
+		physW = kVgaWidth;
+		physH = kModeXHeight;
+	}
 	if (_pendingW > kMaxWidth || _pendingH > kMaxHeight) {
 		DosModeSize modes[64];
 		DosModeSize best = { 0, 0 };
@@ -1032,6 +1083,11 @@ void DOSGraphicsManager::blitRect(const Common::Rect &r) {
 		return;
 	}
 
+	if (_modeX) {
+		blitModeX(r);
+		return;
+	}
+
 	if (r.left == 0 && r.right == _physW) {
 		// Whole rows are contiguous: one copy
 		dosmemput(_composite + r.top * _physW, r.height() * _physW,
@@ -1042,6 +1098,39 @@ void DOSGraphicsManager::blitRect(const Common::Rect &r) {
 	for (int y = r.top; y < r.bottom; y++) {
 		dosmemput(_composite + y * _physW + r.left, r.width(),
 		          kVideoMemory + y * _physW + r.left);
+	}
+}
+
+// Mode X: pixel x is in plane x % 4 at byte x / 4; each plane's pixels of a line go in one copy
+void DOSGraphicsManager::blitModeX(const Common::Rect &r) {
+	const int planeLineBytes = _physW / 4;
+	byte planeRow[kVgaWidth / 4];
+	for (int plane = 0; plane < 4; plane++) {
+		const int firstX = r.left + ((plane - r.left) & 3);
+		if (firstX >= r.right)
+			continue;
+		const int count = (r.right - firstX + 3) / 4;
+		outportw(0x3C4, (0x100 << plane) | 0x02); // map mask: this plane
+		for (int y = r.top; y < r.bottom; y++) {
+			const byte *src = _composite + y * _physW + firstX;
+			for (int index = 0; index < count; index++)
+				planeRow[index] = src[index * 4];
+			dosmemput(planeRow, count, kVideoMemory + y * planeLineBytes + firstX / 4);
+		}
+	}
+}
+
+// Mode X video memory, read back into a linear picture
+void DOSGraphicsManager::readModeX(byte *dst) {
+	const int planeLineBytes = _physW / 4;
+	byte planeRow[kVgaWidth / 4];
+	for (int plane = 0; plane < 4; plane++) {
+		outportw(0x3CE, (plane << 8) | 0x04); // read map select
+		for (int y = 0; y < _physH; y++) {
+			dosmemget(kVideoMemory + y * planeLineBytes, planeLineBytes, planeRow);
+			for (int index = 0; index < planeLineBytes; index++)
+				dst[y * _physW + index * 4 + plane] = planeRow[index];
+		}
 	}
 }
 
@@ -1060,6 +1149,8 @@ void DOSGraphicsManager::verifyFrame() {
 	drawCursor(_verifyBuf, full);
 	if (_useVesa)
 		_vesa.readAll(_vramBuf);
+	else if (_modeX)
+		readModeX(_vramBuf);
 	else
 		dosmemget(kVideoMemory, _physW * _physH, _vramBuf);
 
@@ -1084,7 +1175,7 @@ void DOSGraphicsManager::verifyFrame() {
 
 	if (_verifyFrames == 20 || _verifyFrames == 200 || _verifyFrames == 1000 || _verifyFrames % 5000 == 0)
 		warning("DOSGFX verify: %u frames checked, %u differed (%dx%d%s%s)", _verifyFrames, _verifyBad,
-		        _physW, _physH, _useVesa ? (_vesa.isLinear() ? ", VESA linear" : ", VESA banked") : ", VGA",
+		        _physW, _physH, _useVesa ? (_vesa.isLinear() ? ", VESA linear" : ", VESA banked") : (_modeX ? ", Mode X" : ", VGA"),
 		        _overlayVisible ? ", overlay" : "");
 }
 
@@ -1615,6 +1706,8 @@ void DOSGraphicsManager::showOverlay(bool inGUI) {
 	_dacKnown = false;
 
 	if (_raiseOverlay && !_overlayRaised) {
+		_gameModeW = _physW;
+		_gameModeH = _physH;
 		if (setPhysicalMode(kMaxWidth, kMaxHeight)) {
 			_overlayRaised = true;
 		} else {
@@ -1624,11 +1717,11 @@ void DOSGraphicsManager::showOverlay(bool inGUI) {
 	}
 }
 
-// The menus and the debugger console of a 320x200 game are drawn at 640x480,
-// not stretched over 320x200; dos_gui_mode=320x200 keeps them in mode 13h.
+// The menus and the debugger console of a 320x200 or 320x240 game are drawn at 640x480,
+// not squeezed into the game's VGA mode; dos_gui_mode=320x200 keeps them there.
 // Decided with the game's mode, so that the GUI lays out for that size before it shows the overlay
 bool DOSGraphicsManager::overlayRaisesMode() {
-	bool lowRes = _physW == kVgaWidth && _physH == kVgaHeight && !isLauncherContext();
+	bool lowRes = _physW == kVgaWidth && (_physH == kVgaHeight || _physH == kModeXHeight) && !isLauncherContext();
 	#ifdef USE_RGB_COLOR
 	lowRes = lowRes && _physBpp == 1 && !_dither;
 	#endif
@@ -1646,7 +1739,7 @@ void DOSGraphicsManager::hideOverlay() {
 
 	if (_overlayRaised) {
 		_overlayRaised = false;
-		if (setPhysicalMode(kVgaWidth, kVgaHeight) && _screen.getPixels()) {
+		if (setPhysicalMode(_gameModeW, _gameModeH) && _screen.getPixels()) {
 			_offX = (_physW - _screen.w) / 2;
 			_offY = (_physH - _screen.h) / 2;
 			_screenChangeID++;
@@ -2080,12 +2173,15 @@ OSystem::TransactionError DOSGraphicsManager::endDitherTransaction() {
 		return OSystem::kTransactionSizeChangeFailed;
 	}
 
-	// The 256 color mode: VGA 13h for a game of up to 320x200, otherwise the
-	// smallest VESA mode that holds the game (the game is centerd in it)
+	// The 256 color mode: VGA 13h for a game of up to 320x200, 320x240 (VESA or Mode X) for one of up to
+	// 320x240, otherwise the smallest VESA mode that holds the game (the game is centered in it)
 	int modeW, modeH;
 	if (_pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kVgaHeight) {
 		modeW = kVgaWidth;
 		modeH = kVgaHeight;
+	} else if (_pendingW <= (uint)kVgaWidth && _pendingH <= (uint)kModeXHeight) {
+		modeW = kVgaWidth;
+		modeH = kModeXHeight;
 	} else {
 		DosModeSize modes[64];
 		int count = listFittingModes(modes, 64);

@@ -51,6 +51,7 @@ public:
 	enum {
 		kVgaWidth = 320,     ///< Physical screen of VGA mode 13h
 		kVgaHeight = 200,
+		kModeXHeight = 240,  ///< Physical screen of VGA Mode X (320 wide)
 		kMaxWidth = 640,     ///< The largest physical screen a game gets
 		kMaxHeight = 480,
 		kGuiMaxWidth = 1600, ///< The largest the menus may be
@@ -190,6 +191,9 @@ private:
 	/** Set VGA mode 13h; fromVesa: the screen is in a VESA mode now. */
 	void setVgaMode13(bool fromVesa);
 
+	/** Set VGA Mode X (320x240, planar), for a card without a 320x240 VESA mode. */
+	void setModeX(bool fromVesa);
+
 	/** True while no game is running: the launcher and its dialogs. */
 	static bool isLauncherContext();
 
@@ -254,6 +258,8 @@ private:
 	void renderRect(byte *dst, const Common::Rect &r);
 	void drawCursor(byte *dst, const Common::Rect &clip);
 	void blitRect(const Common::Rect &r);
+	void blitModeX(const Common::Rect &r);
+	void readModeX(byte *dst);
 	void verifyFrame();
 
 	/** The work of endGFXTransaction(), which also logs what start-up found once a mode is set. */
@@ -263,11 +269,13 @@ private:
 	bool _startupLogged; ///< dosLogStartup() was called, once the screen was first in a graphics mode
 	int _screenChangeID;
 
-	// The physical screen: 320x200 (VGA mode 13h) or a VESA mode
+	// The physical screen: 320x200 (VGA mode 13h), 320x240 (Mode X) or a VESA mode
 
 	int _physW, _physH;
 	VesaDisplay _vesa;
 	bool _useVesa;
+	bool _modeX;
+	int _gameModeW, _gameModeH; ///< the game's own mode while the overlay is raised to 640x480
 
 	// Game screen
 

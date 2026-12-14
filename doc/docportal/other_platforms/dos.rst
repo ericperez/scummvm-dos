@@ -179,7 +179,7 @@ ScummVM always runs full-screen. In the DOS prompt of Windows 9x, ScummVM runs i
 
 The Launcher uses the largest high color mode the graphics card offers, up to 1024x768 or the monitor's own resolution, if the monitor reports it. If the card has no suitable mode, the Launcher runs at 640x480. The Launcher resolution can be changed with the ``dos_gui_mode`` and ``dos_gui_max`` configuration keys; see `Configuration keys`_ below.
 
-On the DOS build, a game is shown at its own size, never scaled, and the monitor stretches a 320x200 game to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
+On the DOS build, a game is shown at its own size, never scaled, in a video mode of that size where there is one (VGA mode 13h for 320x200, a VESA mode or VGA Mode X for 320x240), and the monitor stretches it to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
 
 The SDL3 build offers the scalers and aspect ratio correction in the Graphics tab, and V-Sync, which is on by default.
 
@@ -260,7 +260,7 @@ There are some additional configuration keys for the DOS port. Set them in the :
         dos_16bit, boolean, "DOS build only. If false, high color (15/16-bit) modes are not used. The default is true."
         dos_16bit_fallback, boolean, "DOS build only. If false, a high color game is not shown dithered in 256 colors when the card has no high color mode for it. The default is true."
         dos_pageflip, boolean, "DOS build only. If false, ScummVM draws straight to the screen instead of to a hidden display page. The default is true."
-        dos_game_mode, string, "DOS build only. ``640x480`` shows 320x200 games centered in a 640x480 VESA mode instead of VGA mode 13h. The default is ``auto``."
+        dos_game_mode, string, "DOS build only. ``640x480`` shows 320x200 and 320x240 games centered in a 640x480 VESA mode instead of VGA mode 13h or Mode X. The default is ``auto``."
         dos_mode13, string, "DOS build only. How VGA mode 13h is set, for a graphics card that shows it wrongly: ``bios``, ``vbe``, or ``text`` (text mode first). The default, ``auto``, uses ``vbe`` when leaving a VESA mode and ``bios`` otherwise."
         dos_mode_max, string, "SDL3 build only. Video modes larger than this size, such as ``800x600``, are not used."
         mpu_port, string, "The I/O port of the MPU-401 MIDI interface, in hexadecimal, such as ``330``."
