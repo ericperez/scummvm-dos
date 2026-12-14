@@ -1147,6 +1147,7 @@ void DOSGraphicsManager::verifyFrame() {
 
 	renderRect(_verifyBuf, full);
 	drawCursor(_verifyBuf, full);
+	drawBanner(_verifyBuf, full);
 	if (_useVesa)
 		_vesa.readAll(_vramBuf);
 	else if (_modeX)
@@ -2439,6 +2440,7 @@ void DOSGraphicsManager::verifyFrame16() {
 
 	renderRect(_verifyBuf, full);
 	drawCursor(_verifyBuf, full);
+	drawBanner(_verifyBuf, full);
 	_vesa.readAll16(_vramBuf);
 
 	_verifyFrames++;
