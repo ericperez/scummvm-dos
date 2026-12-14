@@ -504,9 +504,8 @@ void VQAPlayer::queueAudioFrame(Audio::AudioStream *audioStream) {
 	}
 
 	int n = _audioStream->numQueuedStreams();
-	// TODO Maybe remove this warning or make it a debug-only message?
 	if (n == 0) {
-		warning("numQueuedStreams: %d", n);
+		debugC(kDebugSound, "numQueuedStreams: %d", n);
 	}
 
 	_audioStream->queueAudioStream(audioStream, DisposeAfterUse::YES);
