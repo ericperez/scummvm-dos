@@ -1153,14 +1153,12 @@ void VQADecoder::VQAVideoTrack::VPTRWriteBlock(Graphics::Surface *surface, unsig
 
 	uint16 blocks_per_line = _width / _blockW;
 
-	uint32 intermDiv = 0;
-	uint32 dst_x = 0;
-	uint32 dst_y = 0;
+	uint32 block_y = dstBlock / blocks_per_line;
+	uint32 block_x = dstBlock - block_y * blocks_per_line;
 
 	for (uint i = count; i != 0; --i) {
-		intermDiv = (dstBlock + count - i) / blocks_per_line; // start of current blocks line
-		dst_x = ((dstBlock + count - i) - intermDiv * blocks_per_line) * _blockW + _offsetX;
-		dst_y = intermDiv * _blockH + _offsetY;
+		uint32 dst_x = block_x * _blockW + _offsetX;
+		uint32 dst_y = block_y * _blockH + _offsetY;
 
 		uint8* dstPtr = (uint8 *)surface->getBasePtr(dst_x, dst_y);
 		if (alpha) {
@@ -1168,6 +1166,11 @@ void VQADecoder::VQAVideoTrack::VPTRWriteBlock(Graphics::Surface *surface, unsig
 			Graphics::maskBlit(dstPtr, block_src, mask_src, surface->pitch, _blockW * bpp, _blockW, _blockW, _blockH, bpp);
 		} else {
 			Graphics::copyBlit(dstPtr, block_src, surface->pitch, _blockW * bpp, _blockW, _blockH, bpp);
+		}
+
+		if (++block_x == blocks_per_line) {
+			block_x = 0;
+			++block_y;
 		}
 	}
 }
