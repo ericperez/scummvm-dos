@@ -60,6 +60,7 @@ TestExitStatus pixelFormatsRequired();
 TestExitStatus shaderCompatibility();
 TestExitStatus screenshots();
 TestExitStatus shakeOffsets();
+TestExitStatus trueColorScreen();
 // add more here
 
 } // End of namespace GFXtests

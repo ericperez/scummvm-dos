@@ -86,6 +86,9 @@ GFXTestSuite::GFXTestSuite() {
 
 	// The screen shaken by setShakePos(), as a screenshot shows it
 	addTest("ShakeOffsets", &GFXtests::shakeOffsets, false);
+
+	// A 32-bit screen in the format Griffon and others ask for, as a screenshot shows it
+	addTest("TrueColorScreen", &GFXtests::trueColorScreen, false);
 }
 
 void GFXTestSuite::prepare() {
@@ -1977,6 +1980,63 @@ TestExitStatus GFXtests::shakeOffsets() {
 	}
 
 	g_system->setShakePos(0, 0);
+	Testsuite::clearScreen();
+	return result;
+}
+
+/**
+ * A backend that accepts a 32-bit screen format must give a screen in that
+ * format. It is filled with red, green and blue thirds; without a user, the
+ * screenshot taken of it is left for the port's own tests to check.
+ */
+TestExitStatus GFXtests::trueColorScreen() {
+	const Graphics::PixelFormat format(4, 8, 8, 8, 8, 24, 16, 8, 0);
+	const int screenWidth = 320;
+	const int screenHeight = 240;
+	Testsuite::clearScreen();
+
+	if (ConfParams.isSessionInteractive()) {
+		Common::String info = "True color screen test. The screen will show red, green and blue thirds in a 32-bit format.";
+		if (Testsuite::handleInteractiveInput(info, "OK", "Skip", kOptionRight)) {
+			Testsuite::logPrintf("Info! Skipping test : True color screen\n");
+			return kTestSkipped;
+		}
+	}
+
+	g_system->beginGFXTransaction();
+	g_system->initSize(screenWidth, screenHeight, &format);
+	const OSystem::TransactionError error = g_system->endGFXTransaction();
+
+	TestExitStatus result = kTestPassed;
+	if (error & OSystem::kTransactionFormatNotSupported) {
+		Testsuite::logPrintf("Info! The backend has no screen in format %s\n", format.toString().c_str());
+		result = kTestSkipped;
+	} else if (error != OSystem::kTransactionSuccess || g_system->getScreenFormat() != format) {
+		Testsuite::logDetailedPrintf("The screen is not in the format asked for\n");
+		result = kTestFailed;
+	} else {
+		const int thirdWidth = screenWidth / 3;
+		g_system->fillScreen(Common::Rect(0, 0, thirdWidth, screenHeight), format.RGBToColor(255, 0, 0));
+		g_system->fillScreen(Common::Rect(thirdWidth, 0, thirdWidth * 2, screenHeight), format.RGBToColor(0, 255, 0));
+		g_system->fillScreen(Common::Rect(thirdWidth * 2, 0, screenWidth, screenHeight), format.RGBToColor(0, 0, 255));
+		g_system->updateScreen();
+		g_system->saveScreenshot();
+
+		if (ConfParams.isSessionInteractive()) {
+			g_system->delayMillis(1000);
+			if (Testsuite::handleInteractiveInput("Were red, green and blue thirds shown, from left to right?", "Yes", "No", kOptionRight)) {
+				Testsuite::logDetailedPrintf("The true color screen was not shown right\n");
+				result = kTestFailed;
+			}
+		}
+	}
+
+	// Back to the 256 color screen of the other tests, as pixelFormats() does
+	g_system->beginGFXTransaction();
+	g_system->initSize(320, 200);
+	g_system->endGFXTransaction();
+	GFXTestSuite::setCustomColor(255, 0, 0);
+	initMousePalette();
 	Testsuite::clearScreen();
 	return result;
 }
