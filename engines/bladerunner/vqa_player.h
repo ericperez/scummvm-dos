@@ -124,7 +124,8 @@ public:
 		close();
 	}
 
-	bool open();
+	/** @param cacheLoops  keep what was read in memory (up to 2 MB), as a video that loops reads it again */
+	bool open(bool cacheLoops = true);
 	void close();
 
 	bool loadVQPTable(const Common::String& vqpResName);

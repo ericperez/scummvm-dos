@@ -73,7 +73,7 @@ void OuttakePlayer::play(const Common::String &name, bool noLocalization, int co
 
 	VQAPlayer vqaPlayer(_vm, &_surfaceVideo, resNameNoVQASuffix + ".VQA"); // in original game _surfaceFront is used here, but for proper subtitles rendering we need separate surface
 
-	vqaPlayer.open();
+	vqaPlayer.open(false);
 
 	// NOTE: The VQAPlayer::open():
 	// - calls VQAPlayer::close(), and that calls VQADecoder::close(), at its start to cleanup any previous state.

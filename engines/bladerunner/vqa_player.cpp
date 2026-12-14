@@ -35,12 +35,143 @@
 
 namespace BladeRunner {
 
-bool VQAPlayer::open() {
+namespace {
+
+/**
+ * Keeps the blocks of a video read last in memory (the least recently used one goes first), so that a loop that
+ * fits is read from disk only once. Scenes show their background loops for as long as they last.
+ */
+class CachedVideoStream : public Common::SeekableReadStream {
+public:
+	CachedVideoStream(Common::SeekableReadStream *parent) : _parent(parent), _pos(0), _size(parent->size()), _eos(false), _useCount(0) {
+		_blocks.reserve(kMaxBlocks);
+	}
+
+	~CachedVideoStream() override {
+		for (uint slot = 0; slot < _blocks.size(); ++slot) {
+			delete[] _blocks[slot].data;
+		}
+		delete _parent;
+	}
+
+	uint32 read(void *dataPtr, uint32 dataSize) override;
+	bool eos() const override {
+		return _eos;
+	}
+	bool err() const override {
+		return _parent->err();
+	}
+	void clearErr() override {
+		_eos = false;
+		_parent->clearErr();
+	}
+	int64 pos() const override {
+		return _pos;
+	}
+	int64 size() const override {
+		return _size;
+	}
+	bool seek(int64 offset, int whence = SEEK_SET) override;
+
+private:
+	static const uint32 kBlockSize = 32 * 1024;
+	static const uint kMaxBlocks = 64; // 2 MB, more than the default loop of any scene on CD 1
+	static const uint32 kNoBlock = 0xFFFFFFFF;
+
+	struct Block {
+		uint32 index;
+		uint32 size;
+		uint32 lastUse;
+		byte *data;
+	};
+
+	const Block *getBlock(uint32 index);
+
+	Common::SeekableReadStream *_parent;
+	int64 _pos;
+	int64 _size;
+	bool _eos;
+	uint32 _useCount;
+	Common::Array<Block> _blocks;
+};
+
+uint32 CachedVideoStream::read(void *dataPtr, uint32 dataSize) {
+	byte *out = (byte *)dataPtr;
+	uint32 done = 0;
+	while (done < dataSize) {
+		if (_pos >= _size) {
+			_eos = true;
+			break;
+		}
+		const Block *block = getBlock((uint32)(_pos / kBlockSize));
+		if (!block) {
+			break;
+		}
+		uint32 offset = (uint32)(_pos % kBlockSize);
+		uint32 count = MIN(dataSize - done, block->size - offset);
+		memcpy(out + done, block->data + offset, count);
+		done += count;
+		_pos += count;
+	}
+	return done;
+}
+
+bool CachedVideoStream::seek(int64 offset, int whence) {
+	if (whence == SEEK_CUR) {
+		offset += _pos;
+	} else if (whence == SEEK_END) {
+		offset += _size;
+	}
+	if (offset < 0 || offset > _size) {
+		return false;
+	}
+	_pos = offset;
+	_eos = false;
+	return true;
+}
+
+const CachedVideoStream::Block *CachedVideoStream::getBlock(uint32 index) {
+	++_useCount;
+	Block *target = nullptr;
+	for (uint slot = 0; slot < _blocks.size(); ++slot) {
+		if (_blocks[slot].index == index) {
+			_blocks[slot].lastUse = _useCount;
+			return &_blocks[slot];
+		}
+		if (!target || _blocks[slot].lastUse < target->lastUse) {
+			target = &_blocks[slot];
+		}
+	}
+
+	if (_blocks.size() < kMaxBlocks) {
+		Block block;
+		block.data = new byte[kBlockSize];
+		_blocks.push_back(block);
+		target = &_blocks.back();
+	}
+
+	const int64 start = (int64)index * kBlockSize;
+	target->index = index;
+	target->size = (uint32)MIN<int64>(kBlockSize, _size - start);
+	target->lastUse = _useCount;
+	if (!_parent->seek(start) || _parent->read(target->data, target->size) != target->size) {
+		target->index = kNoBlock;
+		return nullptr;
+	}
+	return target;
+}
+
+} // End of anonymous namespace
+
+bool VQAPlayer::open(bool cacheLoops) {
 	close();
 
 	_s = _vm->getResourceStream(_vm->_enhancedEdition ? ("video/" + _name) : _name);
 	if (!_s) {
 		return false;
+	}
+	if (cacheLoops) {
+		_s = new CachedVideoStream(_s);
 	}
 
 	if (!_decoder.loadStream(_s)) {
