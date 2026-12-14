@@ -82,13 +82,15 @@ DOSSdlGraphicsManager::DOSSdlGraphicsManager(SdlEventSource *sdlEventSource, Sdl
 	_videoMode.fullscreen = true;
 	_videoMode.filtering = false;
 	_videoMode.stretchMode = STRETCH_CENTER;
+	_videoMode.aspectRatioCorrection = false;
 }
 
 bool DOSSdlGraphicsManager::hasFeature(OSystem::Feature f) const {
 	// Always full screen, and with no renderer the picture is shown 1:1, unfiltered and unrotated
-	// (see SDL_SetVideoMode())
+	// (see SDL_SetVideoMode()). Aspect ratio correction would need a video mode 6/5 as high.
 	if (f == OSystem::kFeatureFullscreenMode || f == OSystem::kFeatureFilteringMode ||
-	        f == OSystem::kFeatureStretchMode || f == OSystem::kFeatureRotationMode)
+	        f == OSystem::kFeatureStretchMode || f == OSystem::kFeatureRotationMode ||
+	        f == OSystem::kFeatureAspectRatioCorrection)
 		return false;
 	// SDL's DOS driver waits for the retrace before it shows the window's surface
 	if (f == OSystem::kFeatureVSync)
@@ -97,9 +99,10 @@ bool DOSSdlGraphicsManager::hasFeature(OSystem::Feature f) const {
 }
 
 void DOSSdlGraphicsManager::setFeatureState(OSystem::Feature f, bool enable) {
-	// Not features on DOS (hasFeature()): the screen stays full screen and unfiltered whatever the
-	// configuration says
-	if (f == OSystem::kFeatureFullscreenMode || f == OSystem::kFeatureFilteringMode)
+	// Not features on DOS (hasFeature()): the screen stays full screen, unfiltered and uncorrected whatever
+	// the configuration says
+	if (f == OSystem::kFeatureFullscreenMode || f == OSystem::kFeatureFilteringMode ||
+	        f == OSystem::kFeatureAspectRatioCorrection)
 		return;
 	SurfaceSdlGraphicsManager::setFeatureState(f, enable);
 }
@@ -122,14 +125,26 @@ bool DOSSdlGraphicsManager::setRotationMode(Common::RotationMode rotation) {
 
 OSystem::TransactionError DOSSdlGraphicsManager::endGFXTransaction() {
 	// There is no renderer to shrink a picture larger than the video mode: lower a scale factor that would
-	// need one larger than the card has. Done before the scaler is set up for the new factor (hotswap).
+	// need one larger than the card has. Unless the configuration sets one, a new screen size gets the
+	// largest factor of the scaler that fits, to fill the screen. Done before the scaler is set up (hotswap).
 	if (_transactionMode == kTransactionActive && _videoMode.screenWidth > 0 && _videoMode.screenHeight > 0) {
-		const bool aspect = _videoMode.aspectRatioCorrection &&
-		                    (_videoMode.screenHeight == 200 || _videoMode.screenHeight == 400);
-		const int factor = getFittingScaleFactor(_videoMode.screenWidth, _videoMode.screenHeight, aspect, _videoMode.scaleFactor);
-		if (factor != _videoMode.scaleFactor) {
+		const bool sizeChanged = !_oldVideoMode.setup || _oldVideoMode.screenWidth != _videoMode.screenWidth ||
+		                         _oldVideoMode.screenHeight != _videoMode.screenHeight;
+		int wantedFactor = _videoMode.scaleFactor;
+		if (sizeChanged && ConfMan.getInt("scale_factor") == -1) {
+			const Common::Array<uint> &scalerFactors = _scalerPlugins[_videoMode.scalerIndex]->get<ScalerPluginObject>().getFactors();
+			for (uint index = 0; index < scalerFactors.size(); index++)
+				wantedFactor = MAX<int>(wantedFactor, scalerFactors[index]);
+		}
+
+		const int factor = getFittingScaleFactor(_videoMode.screenWidth, _videoMode.screenHeight, false, wantedFactor);
+		if (factor > _videoMode.scaleFactor)
+			debug(1, "DOS: %dx%d raised from %dx to %dx to fill the screen",
+			      _videoMode.screenWidth, _videoMode.screenHeight, _videoMode.scaleFactor, factor);
+		else if (factor < _videoMode.scaleFactor)
 			debug(1, "DOS: %dx%d at %dx needs a larger video mode than the card has; using %dx",
 			      _videoMode.screenWidth, _videoMode.screenHeight, _videoMode.scaleFactor, factor);
+		if (factor != _videoMode.scaleFactor) {
 			if (!_scalerPlugins[_videoMode.scalerIndex]->get<ScalerPluginObject>().hasFactor(factor))
 				_videoMode.scalerIndex = getDefaultScaler();
 			_videoMode.scaleFactor = factor;

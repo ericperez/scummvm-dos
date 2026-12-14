@@ -20,6 +20,8 @@
 #   rtlsdl          the SDL3 build: back from a game played at 1x, the launcher has its own resolution again
 #   scalesdl        the SDL3 build: a 3x scale factor on a card with nothing above 800x600: the launcher stays at 1x
 #                   and the game is lowered to 2x, rather than set for a screen larger than every video mode
+#   fillsdl         the SDL3 build: no scale factor set on a card with nothing above 1024x768: the game is raised to
+#                   the largest factor that fits, 3x, and the launcher stays at 800x600
 #   edidsdl         the SDL3 build: a 3x scale factor with a monitor that reports 800x600 (and a card with larger modes):
 #                   the launcher is 800x600 and the game is lowered to 2x, no video mode larger than the monitor is used
 #   edid            the dos backend: a monitor that reports 640x480 and dos_gui_mode=800x600: the menus use 640x480
@@ -47,7 +49,7 @@
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
 #   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy, joyport, features and drives
 #                   (default: build-dos-testbed)
-#   SDL_BUILD       for sdl, rtlsdl, scalesdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl,
+#   SDL_BUILD       for sdl, rtlsdl, scalesdl, fillsdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl,
 #                   featuressdl and drivessdl
 #                   (default: build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
@@ -62,7 +64,7 @@ case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
   plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl)
+  sdl|rtlsdl|scalesdl|fillsdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl)
     DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
   # The local web server is only in a build made with DOS_NO_NETWORK=0 (build-dos-testbed-net)
@@ -534,6 +536,36 @@ case "$NAME" in
     echo "$LOG" | grep -q "DOS: no V-Sync" && fail "V-Sync (on by default) could not be switched on"
     echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
     ok "3x on an 800x600 card: launcher at 1x, game lowered to 2x (screens: $SCREENS)"
+    ;;
+
+  fillsdl)
+    # The SDL3 build: no scale_factor in the configuration, and dos_mode_max hides the video modes above 1024x768.
+    # The 320x200 Testbed game is raised from the default 2x to 3x (960x600 in a 1024x768 mode), the largest factor of
+    # the normal scaler that fits; 4x (1280x800) does not. The launcher stays 800x600 at 1x
+    write_conf "$CONF" 64
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    printf '[scummvm]\r\ndos_gui_mode=800x600\r\ndos_mode_max=1024x768\r\n\r\n[testbed]\r\ngameid=testbed\r\nengineid=testbed\r\npath=D:\\\r\n' \
+      > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 150 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c "set SCUMMVM_DOS_RTL=15" -c "set SCUMMVM_DOS_QUITAT=30" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    echo "$LOG" | grep -q "DOS test: returning to the launcher" || fail "the program was not sent back to the launcher"
+    SCREENS=$(echo "$LOG" | sed -n 's/.*DOS: screen \([0-9]*x[0-9]*\) in a .*/\1/p' | tr '\n' ' ')
+    set -- $SCREENS
+    [ "$1" = 800x600 ] || fail "the launcher started at ${1:-no size}, not 800x600 at 1x (screens: $SCREENS)"
+    echo "$SCREENS" | grep -q "960x600" || fail "the game was not raised to 960x600 (3x) (screens: $SCREENS)"
+    echo "$SCREENS" | grep -q "1280x800" && fail "a 1280x800 screen was set up, larger than every mode (screens: $SCREENS)"
+    LAST=$(echo "$SCREENS" | awk '{ print $NF }')
+    [ "$LAST" = 800x600 ] || fail "back in the launcher the screen is $LAST, not 800x600 (screens: $SCREENS)"
+    echo "$LOG" | grep -q "320x200 raised from 2x to 3x to fill the screen" ||
+      fail "the log does not say the game's scale factor was raised"
+    echo "$LOG" | grep -q "DOS: only .* screen can be shown" && fail "a screen larger than its video mode was set up"
+    echo "$LOG" | grep -qi "ERROR:" && fail "the log has an error"
+    ok "no scale factor on a 1024x768 card: launcher at 800x600, game raised to 3x (screens: $SCREENS)"
     ;;
 
   edidsdl)

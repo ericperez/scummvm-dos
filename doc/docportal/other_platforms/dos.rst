@@ -181,7 +181,7 @@ The Launcher uses the largest high color mode the graphics card offers, up to 10
 
 On the DOS build, a game is shown at its own size, never scaled, in a video mode of that size where there is one (VGA mode 13h for 320x200, a VESA mode or VGA Mode X for 320x240), and the monitor stretches it to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
 
-The SDL3 build offers the scalers and aspect ratio correction in the Graphics tab, and V-Sync, which is on by default.
+The SDL3 build offers the scalers in the Graphics tab, and V-Sync, which is on by default. Unless a scale factor is set, a game gets the largest scale factor whose screen fits a video mode, so it fills the screen. There is no aspect ratio correction.
 
 OpenGL is not available on the DOS port. Games with 3D graphics use the built-in software renderer, which needs a fast processor (Pentium III or higher recommended) to run those games at a decent framerate.
 
