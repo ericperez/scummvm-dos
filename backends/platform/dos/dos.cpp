@@ -172,6 +172,13 @@ private:
 
 	void parseScriptedClicks(const char *spec);
 	void scriptedClicks();
+
+	// Testing aid, from SCUMMVM_DOS_MENU="seconds,seconds...": open the Global Main Menu at each time, or close it
+	// (Escape) when it is open
+	enum { kMaxMenuSteps = 8 };
+	uint32 _menuAtMs[kMaxMenuSteps];
+	int _menuCount, _menuNext;
+	void scriptedMenu();
 	void checkTimers(); ///< not from inside a timer callback
 
 	// Testing aid, from SCUMMVM_DOS_RTL="seconds": return to the launcher at that time
@@ -196,6 +203,7 @@ OSystem_DOS::OSystem_DOS() :
 	_logger(nullptr),
 	_earlyLog(nullptr),
 	_clickCount(0), _clickNext(0), _clickPhase(0), _clickAt(0),
+	_menuCount(0), _menuNext(0),
 	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false), _crashAtMs(0) {
 	_lastError[0] = '\0';
 	_fsFactory = new DOSFilesystemFactory();
@@ -302,6 +310,15 @@ void OSystem_DOS::initBackend() {
 	if (const char *clicks = dosTestingAids().clicks)
 		parseScriptedClicks(clicks);
 
+	for (const char *menu = dosTestingAids().menu; menu && *menu && _menuCount < kMaxMenuSteps;) {
+		char *end;
+		const long seconds = strtol(menu, &end, 10);
+		if (end == menu)
+			break;
+		_menuAtMs[_menuCount++] = (uint32)seconds * 1000;
+		menu = *end == ',' ? end + 1 : end;
+	}
+
 	if (const char *rtl = dosTestingAids().rtl)
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
 	if (const char *quit = dosTestingAids().quitAt)
@@ -400,6 +417,24 @@ void OSystem_DOS::scriptedClicks() {
 	}
 }
 
+void OSystem_DOS::scriptedMenu() {
+	if (_menuNext >= _menuCount || getMillis() < _menuAtMs[_menuNext])
+		return;
+
+	_menuNext++;
+	Common::Event ev;
+	if (_dosGfx->isOverlayVisible()) {
+		ev.type = Common::EVENT_KEYDOWN;
+		ev.kbd = Common::KeyState(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE);
+		getEventManager()->pushEvent(ev);
+		ev.type = Common::EVENT_KEYUP;
+		warning("DOS test: closing the menu");
+	} else {
+		ev.type = Common::EVENT_MAINMENU;
+		warning("DOS test: opening the Global Main Menu");
+	}
+	getEventManager()->pushEvent(ev);
+}
 
 void OSystem_DOS::update() {
 	if (!_selfTestsDone) {
@@ -452,6 +487,7 @@ void OSystem_DOS::update() {
 	checkTimers();
 	updateAudio();
 	scriptedClicks();
+	scriptedMenu();
 }
 
 void OSystem_DOS::checkTimers() {
