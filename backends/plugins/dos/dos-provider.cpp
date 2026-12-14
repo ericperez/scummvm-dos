@@ -30,6 +30,7 @@
 #include <dlfcn.h>
 #include <time.h>
 
+#include "backends/platform/dos/dos-names.h"
 #include "backends/platform/dos/dos-openmpt.h"
 #include "backends/plugins/dos/dos-provider.h"
 #include "backends/plugins/dynamic-plugin.h"
@@ -124,6 +125,8 @@ bool DOSPluginProvider::isPluginFilename(const Common::FSNode &node) const {
 	Common::String name = node.getName();
 	// Tracker music (dos-openmpt.cpp), in the program's folder, which is searched for plug-ins too
 	if (name.equalsIgnoreCase(kDosOpenMPTFile))
+		return false;
+	if (dosIsAppleDoubleName(name))
 		return false;
 	name.toLowercase();
 	#ifdef PLUGIN_SUFFIX

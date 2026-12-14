@@ -40,6 +40,27 @@ public:
 		TS_ASSERT(!dosNameFits83("name.long"));
 	}
 
+	void test_apple_double_names() {
+		TS_ASSERT(dosIsAppleDoubleName("._DETECTIO.DXE"));
+		TS_ASSERT(dosIsAppleDoubleName("._scumm.dxe"));
+		TS_ASSERT(dosIsAppleDoubleName("_DETEC~1.DXE"));
+		TS_ASSERT(dosIsAppleDoubleName("_detec~1.dxe"));
+		TS_ASSERT(dosIsAppleDoubleName("_S~2.DXE"));
+		TS_ASSERT(dosIsAppleDoubleName("_SCUMM~9"));
+		TS_ASSERT(!dosIsAppleDoubleName("DETECTIO.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName("SCUMM.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName(".scumm.dxe"));
+		TS_ASSERT(!dosIsAppleDoubleName("a._b.dxe"));
+		TS_ASSERT(!dosIsAppleDoubleName("_DETECT~1.DXE"));   // six letters
+		TS_ASSERT(!dosIsAppleDoubleName("_~1.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName("_DETEC~X.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName("_DETEC1.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName("_AGO2~1.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName("X_DETE~1.DXE"));
+		TS_ASSERT(!dosIsAppleDoubleName("_DETEC~"));
+		TS_ASSERT(!dosIsAppleDoubleName(""));
+	}
+
 	void test_save_aliases() {
 		Common::Array<Common::String> a;
 		dosSaveAliases("bladerunner-win.000", a);

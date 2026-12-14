@@ -54,6 +54,23 @@ inline bool dosNameFits83(const Common::String &name) {
 }
 
 /**
+ * Is it a macOS AppleDouble ("._name") file, left on FAT disks written from a Mac? Matches the
+ * long name, or the 8.3 one (^_[A-Z]{1,5}~[0-9], either case) when no LFN driver is loaded.
+ */
+inline bool dosIsAppleDoubleName(const Common::String &name) {
+	if (name.hasPrefix("._"))
+		return true;
+	if (name.empty() || name[0] != '_')
+		return false;
+	uint pos = 1;
+	while (pos < name.size() && pos <= 5 && Common::isAlpha(name[pos]))
+		pos++;
+	if (pos == 1 || pos + 1 >= name.size())
+		return false;
+	return name[pos] == '~' && Common::isDigit(name[pos + 1]);
+}
+
+/**
  * The names a save can have on an 8.3 disk, in lookup order: this port's own
  * hashed name ("blade3f2.000"), the Windows/LFN aliases ("blader~1.000" to
  * "blader~9.000"), and DJGPP's plain cut ("bladerun.000").
