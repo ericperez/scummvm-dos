@@ -41,13 +41,18 @@
 #   joysdl          the SDL3 build opens the game port joystick through SDL's joystick driver
 #   features        the OSystem features the dos backend reports are the expected ones: no system clipboard, no
 #                   browser (openUrl), no window; the clipboard is the program's own (featuressdl: the SDL3 build)
+#   truecolor       a 32-bit game screen (Testbed's TrueColorScreen test, Griffon's format) gets a 32-bit VESA mode;
+#                   video memory matches the picture, and its red, green and blue thirds are those colors
+#                   (notruecolor: with dos_truecolor=false it is converted to a 16-bit mode; truecolor2x:
+#                   on a card with no VESA mode below 640x480, the game is doubled in 640x480)
 #   drives          above C:\ the file browser lists the drives that have a disk: a floppy drive (A:, not its second
 #                   letter B:), the hard disk, a CD-ROM drive; that list is the top; no diskette is asked for
 #                   (drivessdl: the same on the SDL3 build)
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, names, nameslfn, joy, joyport, features and drives
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, shake, truecolor, notruecolor, truecolor2x, names,
+#                   nameslfn, joy, joyport, features and drives
 #                   (default: build-dos-testbed)
 #   SDL_BUILD       for sdl, rtlsdl, scalesdl, fillsdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl,
 #                   featuressdl and drivessdl
@@ -63,7 +68,7 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|truecolor|notruecolor|truecolor2x|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
   sdl|rtlsdl|scalesdl|fillsdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl)
     DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
@@ -817,7 +822,8 @@ case "$NAME" in
     ;;
   shake)
     # A screen shaken down by setShakePos() is shown lower, with black above it (Testbed's ShakeOffsets test, run
-    # after its Screenshots test): its screenshot has at least 16 more black rows at the top than the first one
+    # after its Screenshots test, which saves two): its screenshot, the third, has at least 16 more black rows at the
+    # top than the first one
     write_conf "$CONF" 64
     mkdir -p "$RUN/GAME"
     : > "$RUN/GAME/TESTBED"
@@ -831,7 +837,7 @@ case "$NAME" in
     [ "$RESULT" = Passed ] || fail "Testbed's ShakeOffsets test: $RESULT"
     SHOTS=$(program_log | sed -n "s/.*Saved screenshot '\(SCUM[0-9]*\.PNG\)'.*/\1/p" | tr -d '\r')
     FIRST=$(echo "$SHOTS" | head -1)
-    SHAKEN=$(echo "$SHOTS" | tail -1)
+    SHAKEN=$(echo "$SHOTS" | sed -n 3p)
     [ -n "$FIRST" ] && [ "$FIRST" != "$SHAKEN" ] || fail "no screenshot of the shaken screen"
     STILL=$(python3 "$TESTS_DIR/png-info.py" "$RUN/$FIRST") || fail "$FIRST is not a PNG file: $STILL"
     MOVED=$(python3 "$TESTS_DIR/png-info.py" "$RUN/$SHAKEN") || fail "$SHAKEN is not a PNG file: $MOVED"
@@ -843,6 +849,61 @@ case "$NAME" in
     [ "$MOVED_ROWS" -ge $((STILL_ROWS + 16)) ] || fail "the shaken screen starts $MOVED_ROWS rows down, the still one $STILL_ROWS"
     [ "$MOVED_ROWS" -lt $(($3 / 2)) ] || fail "the shaken screen is $MOVED_ROWS rows down, more than half the screen"
     ok "the shaken screen starts $MOVED_ROWS rows down, the still one $STILL_ROWS"
+    ;;
+
+  truecolor|notruecolor|truecolor2x)
+    # Testbed's TrueColorScreen test asks for a 320x240 RGBA8888 screen: the card's smallest 32-bit mode that holds it,
+    # converted to its ARGB8888; the self-check (--debugflags=ggraphics) compares video memory with the picture.
+    # notruecolor leaves the true color modes out: the screen is converted to a 16-bit mode. truecolor2x hides
+    # DOSBox-X's VESA modes below 640x480: the game is doubled in 640x480
+    SCALE=1
+    if [ "$NAME" = truecolor2x ]; then
+      SCALE=2
+      write_conf "$CONF" 64 "$(printf '[video]\nallow low resolution vesa modes=false')"
+    else
+      write_conf "$CONF" 64
+    fi
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    TRUECOLOR=true
+    [ "$NAME" = notruecolor ] && TRUECOLOR=false
+    { printf '[scummvm]\r\ndos_truecolor=%s\r\n\r\n' "$TRUECOLOR"; testbed_target testbed; } > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 240 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 --debugflags=ggraphics testbed > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    RESULT=$(testbed_result TrueColorScreen)
+    [ -n "$RESULT" ] || fail "Testbed's TrueColorScreen test did not run"
+    echo "$LOG" | grep -q "DOSGFX verify: frame" && fail "a frame on the display differs from the picture"
+    [ "$RESULT" = Passed ] || fail "Testbed's TrueColorScreen test: $RESULT"
+    DEPTH=32
+    if [ "$NAME" = notruecolor ]; then
+      DEPTH=16
+      echo "$LOG" | grep -q "DOSGFX: VESA mode .*32-bit color" && fail "a 32-bit mode was set"
+    fi
+    MODE=$(echo "$LOG" | grep "DOSGFX: VESA mode .*$DEPTH-bit color" | tail -1 | sed 's/.*VESA mode //; s/,.*//' | tr -d '\r')
+    [ -n "$MODE" ] || fail "no $DEPTH-bit VESA mode was set"
+    if [ "$SCALE" = 2 ]; then
+      echo "$LOG" | grep -q "DOSGFX: the 320x240 game is shown at 2x" || fail "the game was not doubled"
+      [ "$MODE" = 640x480 ] || fail "the doubled game is in a $MODE mode, not 640x480"
+    else
+      echo "$LOG" | grep -q "game is shown at 2x" && fail "the game was doubled"
+    fi
+    echo "$LOG" | grep -q "DOSGFX verify: [0-9]* frames checked" || fail "the self-check did not run"
+    SHOT=$(program_log | sed -n "s/.*Saved screenshot '\(SCUM[0-9]*\.PNG\)'.*/\1/p" | tr -d '\r' | tail -1)
+    [ -n "$SHOT" ] || fail "no screenshot of the true color screen"
+    INFO=$(python3 "$TESTS_DIR/png-info.py" "$RUN/$SHOT") || fail "$SHOT is not a PNG file: $INFO"
+    set -- $INFO
+    # Near the bottom of the screen: below where the self-check moves the cursor
+    LEFT=$((($2 - 320 * SCALE) / 2))
+    TOP=$((($3 - 240 * SCALE) / 2 + 230 * SCALE))
+    for third in "50 255 0 0" "160 0 255 0" "270 0 0 255"; do
+      set -- $third
+      PIXEL=$(python3 "$TESTS_DIR/png-info.py" --pixel $((LEFT + $1 * SCALE)) "$TOP" "$RUN/$SHOT" | cut -d' ' -f2-)
+      [ "$PIXEL" = "$2 $3 $4" ] || fail "the third at x=$1 is $PIXEL, not $2 $3 $4"
+    done
+    ok "a $MODE $DEPTH-bit mode, the game at ${SCALE}x, red, green and blue as drawn"
     ;;
 
   testbed|testbedsdl)

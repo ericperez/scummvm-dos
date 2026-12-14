@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Read the screenshots the DOS tests take: for each PNG file given, check its signature, decode it and print
 "<file> <width> <height> <pixels that are not black> <black rows at the top>". Exits with status 1 if a file
-is not a PNG it can decode.
+is not a PNG it can decode. With --pixel X Y, prints "<file> <red> <green> <blue>" of that pixel instead.
 Handles what ScummVM's Image::writePNG writes: 8 bits a sample, palette, RGB or RGBA, not interlaced.
 
-Usage: png-info.py <file> ...
+Usage: png-info.py [--pixel X Y] <file> ...
 """
 import struct
 import sys
@@ -22,7 +22,7 @@ def paeth(left, up, upLeft):
     return up if toUp <= toUpLeft else upLeft
 
 
-def decode(path):
+def decode(path, pixel=None):
     data = open(path, 'rb').read()
     if data[:8] != SIGNATURE:
         raise ValueError('not a PNG file')
@@ -52,6 +52,7 @@ def decode(path):
 
     nonblack = 0
     blackRows = 0
+    picked = None
     prev = bytearray(stride)
     for row in range(height):
         kind = raw[row * (stride + 1)]
@@ -76,18 +77,33 @@ def decode(path):
                 rgb = palette[line[column] * 3:line[column] * 3 + 3]
             else:
                 rgb = line[column * bpp:column * bpp + 3]
+            if pixel == (column, row):
+                picked = tuple(rgb)
             if any(rgb):
                 nonblack += 1
         if nonblack == rowNonblack and blackRows == row:
             blackRows += 1
         prev = line
+    if pixel is not None:
+        if picked is None:
+            raise ValueError('no pixel at %d,%d in a %dx%d picture' % (pixel[0], pixel[1], width, height))
+        return picked
     return width, height, nonblack, blackRows
 
 
 def main():
     failed = False
-    for path in sys.argv[1:]:
+    paths = sys.argv[1:]
+    pixel = None
+    if paths[:1] == ['--pixel']:
+        pixel = (int(paths[1]), int(paths[2]))
+        paths = paths[3:]
+    for path in paths:
         try:
+            if pixel is not None:
+                red, green, blue = decode(path, pixel)
+                print('%s %d %d %d' % (path, red, green, blue))
+                continue
             width, height, nonblack, blackRows = decode(path)
             print('%s %d %d %d %d' % (path, width, height, nonblack, blackRows))
         except (OSError, ValueError, zlib.error, struct.error) as error:
