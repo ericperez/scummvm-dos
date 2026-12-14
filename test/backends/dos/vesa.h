@@ -4,8 +4,9 @@
 
 /**
  * The VESA BIOS Extension blocks as the DOS port reads them: the fields of a mode, which modes it can
- * use, the color fields of high color modes, how many display pages fit in video memory, and the
- * banks a run of bytes crosses when there is no linear framebuffer. See dos-vesainfo.h.
+ * use, the color fields and pixel formats of direct color modes and which one a game gets, how many
+ * display pages fit in video memory, and the banks a run of bytes crosses when there is no linear
+ * framebuffer. See dos-vesainfo.h.
  */
 class DosVesaTestSuite : public CxxTest::TestSuite {
 public:
@@ -95,6 +96,34 @@ public:
 		TS_ASSERT(!dosVesaIsHighColorMode(mi));
 	}
 
+	void test_true_color_modes() {
+		VesaModeInfo mi = mode256();
+		mi.memoryModel = kDosVesaDirectColor;
+		mi.bitsPerPixel = 32;
+		TS_ASSERT(dosVesaIsTrueColorMode(mi));
+		TS_ASSERT(!dosVesaIsHighColorMode(mi));
+		mi.bitsPerPixel = 24;                               // three bytes a pixel
+		TS_ASSERT(dosVesaIsTrueColorMode(mi));
+		mi.bitsPerPixel = 16;
+		TS_ASSERT(!dosVesaIsTrueColorMode(mi));
+		mi.bitsPerPixel = 15;
+		TS_ASSERT(!dosVesaIsTrueColorMode(mi));
+		mi.bitsPerPixel = 32;
+		mi.memoryModel = kDosVesaPackedPixel;
+		TS_ASSERT(!dosVesaIsTrueColorMode(mi));
+		mi.memoryModel = kDosVesaDirectColor;
+		mi.attributes = kDosVesaModeGraphics;               // not supported by the monitor or card
+		TS_ASSERT(!dosVesaIsTrueColorMode(mi));
+	}
+
+	void test_bytes_a_pixel() {
+		TS_ASSERT_EQUALS(dosVesaBytesPerPixel(8), 1);
+		TS_ASSERT_EQUALS(dosVesaBytesPerPixel(15), 2);
+		TS_ASSERT_EQUALS(dosVesaBytesPerPixel(16), 2);
+		TS_ASSERT_EQUALS(dosVesaBytesPerPixel(24), 3);
+		TS_ASSERT_EQUALS(dosVesaBytesPerPixel(32), 4);
+	}
+
 	void test_a_linear_framebuffer_needs_the_flag_and_an_address() {
 		VesaModeInfo mi = mode256();
 		TS_ASSERT(dosVesaHasLinearFramebuffer(mi));
@@ -141,6 +170,25 @@ public:
 		TS_ASSERT_EQUALS(bp, 0);
 	}
 
+	void test_true_color_fields_the_bios_leaves_out() {
+		byte rs, rp, gs, gp, bs, bp;
+		const byte depths[] = { 24, 32 };
+		for (uint index = 0; index < ARRAYSIZE(depths); index++) {
+			TS_ASSERT(dosVesaDirectFields(_block, depths[index], rs, rp, gs, gp, bs, bp)); // RGB888
+			TS_ASSERT_EQUALS(rs, 8);
+			TS_ASSERT_EQUALS(rp, 16);
+			TS_ASSERT_EQUALS(gs, 8);
+			TS_ASSERT_EQUALS(gp, 8);
+			TS_ASSERT_EQUALS(bs, 8);
+			TS_ASSERT_EQUALS(bp, 0);
+		}
+
+		setFields(8, 0, 8, 8, 8, 16);                     // blue on top: BGR888, as the BIOS describes it
+		TS_ASSERT(dosVesaDirectFields(_block, 32, rs, rp, gs, gp, bs, bp));
+		TS_ASSERT_EQUALS(rp, 0);
+		TS_ASSERT_EQUALS(bp, 16);
+	}
+
 	void test_color_fields_the_port_cannot_convert_to() {
 		byte rs, rp, gs, gp, bs, bp;
 		setFields(4, 8, 4, 4, 4, 0);                      // 12-bit color
@@ -151,6 +199,136 @@ public:
 		TS_ASSERT(dosVesaDirectFields(_block, 16, rs, rp, gs, gp, bs, bp));
 		setFields(5, 11, 0, 5, 5, 0);                     // a field missing, the others described
 		TS_ASSERT(!dosVesaDirectFields(_block, 16, rs, rp, gs, gp, bs, bp));
+	}
+
+	void test_pixel_formats_of_direct_color_modes() {
+		// 32-bit: the byte the colors leave free is alpha, so the format is the usual ARGB8888
+		TS_ASSERT_EQUALS(dosVesaModeFormat(directMode(640, 480, 32, 8, 16, 8, 8, 8, 0)),
+		                 Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24));
+		TS_ASSERT_EQUALS(dosVesaModeFormat(directMode(640, 480, 32, 8, 0, 8, 8, 8, 16)),   // ABGR8888
+		                 Graphics::PixelFormat(4, 8, 8, 8, 8, 0, 8, 16, 24));
+		TS_ASSERT_EQUALS(dosVesaModeFormat(directMode(640, 480, 32, 8, 24, 8, 16, 8, 8)),  // RGBA8888
+		                 Graphics::PixelFormat(4, 8, 8, 8, 8, 24, 16, 8, 0));
+		// 24-bit has no free byte; 16 and 15 bit are as the card lays them out
+		TS_ASSERT_EQUALS(dosVesaModeFormat(directMode(640, 480, 24, 8, 16, 8, 8, 8, 0)),
+		                 Graphics::PixelFormat(3, 8, 8, 8, 0, 16, 8, 0, 0));
+		TS_ASSERT_EQUALS(dosVesaModeFormat(directMode(640, 480, 16, 5, 11, 6, 5, 5, 0)),
+		                 Graphics::PixelFormat(2, 5, 6, 5, 0, 11, 5, 0, 0));
+		TS_ASSERT_EQUALS(dosVesaModeFormat(directMode(640, 480, 15, 5, 10, 5, 5, 5, 0)),
+		                 Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0));
+	}
+
+	void test_a_true_color_game_gets_the_smallest_true_color_mode() {
+		const VesaDirectMode modes[] = {
+			directMode(640, 480, 16, 5, 11, 6, 5, 5, 0),
+			directMode(640, 480, 32, 8, 16, 8, 8, 8, 0),
+			directMode(320, 240, 32, 8, 16, 8, 8, 8, 0),
+			directMode(320, 240, 16, 5, 11, 6, 5, 5, 0)
+		};
+		const Graphics::PixelFormat gameRGBA8888(4, 8, 8, 8, 8, 24, 16, 8, 0);
+		VesaDirectMode best;
+		TS_ASSERT(dosPickDirectMode(modes, ARRAYSIZE(modes), 320, 240, gameRGBA8888, 1600, 1200, best));
+		TS_ASSERT_EQUALS(best.width, 320);
+		TS_ASSERT_EQUALS(best.bpp, 32);
+
+		// Too big for 320x240
+		TS_ASSERT(dosPickDirectMode(modes, ARRAYSIZE(modes), 400, 300, gameRGBA8888, 1600, 1200, best));
+		TS_ASSERT_EQUALS(best.width, 640);
+		TS_ASSERT_EQUALS(best.bpp, 32);
+
+		// Nothing holds it
+		TS_ASSERT(!dosPickDirectMode(modes, ARRAYSIZE(modes), 800, 600, gameRGBA8888, 1600, 1200, best));
+	}
+
+	void test_a_true_color_game_prefers_its_own_format_then_its_bytes_a_pixel() {
+		const VesaDirectMode modes[] = {
+			directMode(320, 240, 24, 8, 16, 8, 8, 8, 0),
+			directMode(640, 480, 32, 8, 0, 8, 8, 8, 16),
+			directMode(800, 600, 32, 8, 16, 8, 8, 8, 0)
+		};
+		VesaDirectMode best;
+		// ARGB8888 is the 800x600 mode's own format: no conversion, though the mode is bigger
+		TS_ASSERT(dosPickDirectMode(modes, ARRAYSIZE(modes), 320, 240, Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24), 1600, 1200, best));
+		TS_ASSERT_EQUALS(best.width, 800);
+		// RGBA8888 is no mode's: the smallest 32-bit one
+		TS_ASSERT(dosPickDirectMode(modes, ARRAYSIZE(modes), 320, 240, Graphics::PixelFormat(4, 8, 8, 8, 8, 24, 16, 8, 0), 1600, 1200, best));
+		TS_ASSERT_EQUALS(best.width, 640);
+		// A 24-bit game: the 24-bit mode
+		TS_ASSERT(dosPickDirectMode(modes, ARRAYSIZE(modes), 320, 240, Graphics::PixelFormat(3, 8, 8, 8, 0, 16, 8, 0, 0), 1600, 1200, best));
+		TS_ASSERT_EQUALS(best.bpp, 24);
+		// The largest the menus may use is the limit
+		TS_ASSERT(dosPickDirectMode(modes, ARRAYSIZE(modes), 320, 240, Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24), 640, 480, best));
+		TS_ASSERT_EQUALS(best.width, 640);
+	}
+
+	void test_a_high_color_game_never_gets_a_true_color_mode() {
+		const VesaDirectMode trueColorOnly[] = { directMode(320, 240, 32, 8, 16, 8, 8, 8, 0) };
+		const Graphics::PixelFormat gameRGB565(2, 5, 6, 5, 0, 11, 5, 0, 0);
+		VesaDirectMode best;
+		TS_ASSERT(!dosPickDirectMode(trueColorOnly, 1, 320, 200, gameRGB565, 1600, 1200, best));
+
+		// A high color game in a high color mode of another layout, as before
+		const VesaDirectMode rgb555[] = { directMode(640, 480, 15, 5, 10, 5, 5, 5, 0), directMode(320, 240, 32, 8, 16, 8, 8, 8, 0) };
+		TS_ASSERT(dosPickDirectMode(rgb555, ARRAYSIZE(rgb555), 320, 200, gameRGB565, 1600, 1200, best));
+		TS_ASSERT_EQUALS(best.bpp, 15);
+	}
+
+	void test_a_true_color_game_falls_back_to_high_color() {
+		// A card with 800x600 in high color only: an 800x600 true color game is converted to it
+		const VesaDirectMode modes[] = {
+			directMode(640, 480, 32, 8, 16, 8, 8, 8, 0),
+			directMode(800, 600, 15, 5, 10, 5, 5, 5, 0),
+			directMode(800, 600, 16, 5, 11, 6, 5, 5, 0)
+		};
+		const Graphics::PixelFormat gameRGBA8888(4, 8, 8, 8, 8, 24, 16, 8, 0);
+		VesaDirectMode best;
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(modes, ARRAYSIZE(modes), 800, 600, gameRGBA8888, 1600, 1200, best), 1);
+		TS_ASSERT_EQUALS(best.width, 800);
+		TS_ASSERT_EQUALS(best.bpp, 16);                     // 565 ahead of the 555 mode listed first
+		// A true color mode that holds it still comes first
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(modes, ARRAYSIZE(modes), 640, 480, gameRGBA8888, 1600, 1200, best), 1);
+		TS_ASSERT_EQUALS(best.bpp, 32);
+	}
+
+	void test_a_game_is_doubled_when_no_mode_is_near_its_size() {
+		// Eric's P200: nothing in direct color below 640x480
+		const VesaDirectMode noLowModes[] = {
+			directMode(640, 400, 32, 8, 16, 8, 8, 8, 0),
+			directMode(640, 480, 32, 8, 16, 8, 8, 8, 0),
+			directMode(800, 600, 32, 8, 16, 8, 8, 8, 0)
+		};
+		const Graphics::PixelFormat gameRGBA8888(4, 8, 8, 8, 8, 24, 16, 8, 0);
+		VesaDirectMode best;
+		// 640x400 holds 320x240 only at 1x: 640x480 holds it doubled
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(noLowModes, ARRAYSIZE(noLowModes), 320, 240, gameRGBA8888, 1600, 1200, best), 2);
+		TS_ASSERT_EQUALS(best.width, 640);
+		TS_ASSERT_EQUALS(best.height, 480);
+		// 320x200 doubled fits 640x400
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(noLowModes, ARRAYSIZE(noLowModes), 320, 200, gameRGBA8888, 1600, 1200, best), 2);
+		TS_ASSERT_EQUALS(best.height, 400);
+		// A game the size of a mode stays at 1x
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(noLowModes, ARRAYSIZE(noLowModes), 640, 480, gameRGBA8888, 1600, 1200, best), 1);
+		TS_ASSERT_EQUALS(best.width, 640);
+		// Nothing holds it
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(noLowModes, ARRAYSIZE(noLowModes), 1024, 768, gameRGBA8888, 1600, 1200, best), 0);
+	}
+
+	void test_a_game_stays_at_1x_in_a_mode_near_its_size() {
+		const VesaDirectMode modes[] = {
+			directMode(400, 300, 32, 8, 16, 8, 8, 8, 0),
+			directMode(640, 480, 32, 8, 16, 8, 8, 8, 0)
+		};
+		const Graphics::PixelFormat gameRGBA8888(4, 8, 8, 8, 8, 24, 16, 8, 0);
+		VesaDirectMode best;
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(modes, ARRAYSIZE(modes), 320, 240, gameRGBA8888, 1600, 1200, best), 1);
+		TS_ASSERT_EQUALS(best.width, 400);
+
+		// Twice as wide, but no mode holds the game doubled: 1x
+		const VesaDirectMode wideOnly[] = { directMode(640, 400, 32, 8, 16, 8, 8, 8, 0) };
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(wideOnly, 1, 320, 240, gameRGBA8888, 1600, 1200, best), 1);
+		TS_ASSERT_EQUALS(best.height, 400);
+		// The menus' limit applies to the doubled mode too
+		TS_ASSERT_EQUALS(dosPickDirectModeAndScale(modes, ARRAYSIZE(modes), 320, 240, gameRGBA8888, 400, 300, best), 1);
 	}
 
 	void test_real_mode_far_pointers() {
@@ -262,6 +440,24 @@ private:
 		mi.yResolution = 480;
 		mi.physBase = 0xE0000000;
 		return mi;
+	}
+
+	static VesaDirectMode directMode(uint16 width, uint16 height, byte bpp, byte redSize, byte redPos,
+	                                 byte greenSize, byte greenPos, byte blueSize, byte bluePos) {
+		VesaDirectMode mode;
+		memset(&mode, 0, sizeof(mode));
+		mode.width = width;
+		mode.height = height;
+		mode.bpp = bpp;
+		mode.pitch = width * dosVesaBytesPerPixel(bpp);
+		mode.redSize = redSize;
+		mode.redPos = redPos;
+		mode.greenSize = greenSize;
+		mode.greenPos = greenPos;
+		mode.blueSize = blueSize;
+		mode.bluePos = bluePos;
+		mode.linear = true;
+		return mode;
 	}
 
 	void setFields(byte rs, byte rp, byte gs, byte gp, byte bs, byte bp) {

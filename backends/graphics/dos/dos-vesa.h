@@ -30,21 +30,7 @@
 #endif
 
 #include "backends/graphics/dos/dos-modes.h"
-
-struct VesaModeInfo;
-
-#ifdef USE_RGB_COLOR
-/** A 15 or 16 bit "high color" mode, with the card's layout of its color fields */
-struct VesaDirectMode {
-	uint16_t width, height;
-	uint8_t bpp;                       ///< 15 or 16
-	uint16_t pitch;                    ///< bytes a scan line
-	uint8_t redSize, redPos;
-	uint8_t greenSize, greenPos;
-	uint8_t blueSize, bluePos;
-	bool linear;                       ///< the card offers a linear framebuffer for it
-};
-#endif
+#include "backends/graphics/dos/dos-vesainfo.h"
 
 /**
  * VESA graphics modes above 320x200, through a linear framebuffer when the card
@@ -126,7 +112,7 @@ public:
 	}
 
 	/**
-	 * Copy a rectangle of pixels to the screen (in high color, x and w are in bytes).
+	 * Copy a rectangle of pixels to the screen (in direct color, x and w are in bytes).
 	 *
 	 * @param src Top left pixel of the rectangle in main memory.
 	 * @param srcPitch Distance in bytes from one row of src to the next.
@@ -138,19 +124,19 @@ public:
 
 	#ifdef USE_RGB_COLOR
 	/**
-	 * The 15 and 16 bit modes the card offers (each size and color layout once).
+	 * The 15, 16, 24 and 32 bit modes the card offers (each size, depth and color layout once).
 	 * @return How many were stored in out.
 	 */
 	static int listDirectModes(VesaDirectMode *out, int maxCount);
 
 	/**
-	 * Switch to a high color mode: the size, the bits per pixel and the position
+	 * Switch to a direct color mode: the size, the bits per pixel and the position
 	 * of the red field pick it (565 has red at bit 11, 555 at bit 10).
 	 */
 	bool setDirectMode(int width, int height, int bpp, int redPos, bool allowLinear = true);
 
-	/** Read the screen back into dst (width * height 16-bit pixels), for testing. */
-	void readAll16(uint8_t *dst);
+	/** Read the screen back into dst (width * height pixels of the mode's bytes a pixel), for testing. */
+	void readAllDirect(uint8_t *dst);
 	#endif
 
 private:
@@ -166,6 +152,7 @@ private:
 	int _showPage;              ///< The page on the display
 	int _width, _height;
 	int _pitch;                 ///< Bytes per scan line in video memory
+	int _bytesPerPixel;         ///< Of the direct color mode set; 1 otherwise
 
 	// Linear framebuffer
 

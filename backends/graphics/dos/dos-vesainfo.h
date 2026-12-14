@@ -25,6 +25,7 @@
 
 #include "common/endian.h"
 #include "common/scummsys.h"
+#include "graphics/pixelformat.h"
 
 // The VESA BIOS Extension's information blocks, as dos-vesa.cpp reads them, and the arithmetic of
 // display pages and memory banks. No DOS calls, so unit tested on the host.
@@ -93,14 +94,25 @@ inline bool dosVesaIsHighColorMode(const VesaModeInfo &mi) {
 	       (mi.bitsPerPixel == 15 || mi.bitsPerPixel == 16);
 }
 
+/** Is this a usable "true color" mode of three or four bytes a pixel? */
+inline bool dosVesaIsTrueColorMode(const VesaModeInfo &mi) {
+	return dosVesaIsUsableGraphicsMode(mi) && mi.memoryModel == kDosVesaDirectColor &&
+	       (mi.bitsPerPixel == 24 || mi.bitsPerPixel == 32);
+}
+
+/** Bytes a pixel of a mode of this many bits a pixel (15 takes two) */
+inline int dosVesaBytesPerPixel(int bitsPerPixel) {
+	return (bitsPerPixel + 7) / 8;
+}
+
 /** Does the mode have a linear framebuffer the port can map? */
 inline bool dosVesaHasLinearFramebuffer(const VesaModeInfo &mi) {
 	return (mi.attributes & kDosVesaModeLinear) && mi.physBase != 0;
 }
 
 /**
- * The color fields of a high color mode, from its mode information block. A BIOS that
- * does not describe them gets the usual layouts: 5-6-5 at 16 bits, 5-5-5 at 15.
+ * The color fields of a direct color mode, from its mode information block. A BIOS that
+ * does not describe them gets the usual layouts: 8-8-8 at 24 and 32 bits, 5-6-5 at 16, 5-5-5 at 15.
  *
  * @param block  the mode information block
  * @param bits   the mode's bits per pixel
@@ -117,7 +129,14 @@ inline bool dosVesaDirectFields(const byte *block, byte bits, byte &rs, byte &rp
 
 	if (!rs && !gs && !bs) {
 		// A BIOS that does not describe the fields: the usual layouts
-		if (bits == 16) {
+		if (bits == 24 || bits == 32) {
+			rs = 8;
+			rp = 16;
+			gs = 8;
+			gp = 8;
+			bs = 8;
+			bp = 0;
+		} else if (bits == 16) {
 			rs = 5;
 			rp = 11;
 			gs = 6;
@@ -192,6 +211,94 @@ inline uint dosVesaBankSpan(unsigned long offset, uint left, uint granularity, u
 	inWindow = offset - (unsigned long)bank * granularity;
 	const uint room = windowSize - inWindow;
 	return left < room ? left : room;
+}
+
+/** A direct color mode (15, 16, 24 or 32 bits a pixel), with the card's layout of its color fields */
+struct VesaDirectMode {
+	uint16 width, height;
+	byte bpp;                          ///< bits a pixel: 15, 16, 24 or 32
+	uint16 pitch;                      ///< bytes a scan line
+	byte redSize, redPos;
+	byte greenSize, greenPos;
+	byte blueSize, bluePos;
+	bool linear;                       ///< the card offers a linear framebuffer for it
+};
+
+/**
+ * The pixel format of a direct color mode. In a 32-bit mode with 8-bit fields, the byte the
+ * color fields leave free is given as alpha, which the card ignores: the format then matches
+ * the 8888 ones engines ask for, and the converters have fast paths for those.
+ */
+inline Graphics::PixelFormat dosVesaModeFormat(const VesaDirectMode &mode) {
+	const int bytesPerPixel = dosVesaBytesPerPixel(mode.bpp);
+	byte alphaSize = 0, alphaPos = 0;
+	if (bytesPerPixel == 4 && mode.redSize == 8 && mode.greenSize == 8 && mode.blueSize == 8 &&
+	        mode.redPos % 8 == 0 && mode.greenPos % 8 == 0 && mode.bluePos % 8 == 0) {
+		alphaSize = 8;
+		alphaPos = 0 + 8 + 16 + 24 - mode.redPos - mode.greenPos - mode.bluePos;
+	}
+	return Graphics::PixelFormat(bytesPerPixel, mode.redSize, mode.greenSize, mode.blueSize, alphaSize,
+	                             mode.redPos, mode.greenPos, mode.bluePos, alphaPos);
+}
+
+/**
+ * The mode for a game screen of a direct color format: the smallest that holds it, first among
+ * the modes in the game's own format, then those with as many bytes a pixel, then (for a game of
+ * three or four bytes a pixel) the other true color ones, and last the high color ones, which it
+ * is converted to. A high color game never gets a true color mode. Of two modes of a size, the one
+ * with more green bits (565 ahead of 555) wins.
+ *
+ * @return whether a mode was found; best is set to it
+ */
+inline bool dosPickDirectMode(const VesaDirectMode *modes, int count, uint gameW, uint gameH,
+                              const Graphics::PixelFormat &format, uint maxW, uint maxH, VesaDirectMode &best) {
+	const bool trueColorGame = format.bytesPerPixel >= 3;
+	bool found = false;
+	for (int pass = 0; pass < 4 && !found; pass++) {
+		for (int index = 0; index < count; index++) {
+			const VesaDirectMode &mode = modes[index];
+			const Graphics::PixelFormat modeFormat = dosVesaModeFormat(mode);
+			const bool trueColorMode = modeFormat.bytesPerPixel >= 3;
+			if (pass == 0 && !(modeFormat == format))
+				continue;
+			if (pass == 1 && modeFormat.bytesPerPixel != format.bytesPerPixel)
+				continue;
+			if (pass <= 2 && trueColorMode != trueColorGame)
+				continue;
+			if (pass == 3 && (!trueColorGame || trueColorMode))
+				continue;
+			if (mode.width > maxW || mode.height > maxH || mode.width < gameW || mode.height < gameH)
+				continue;
+
+			const long area = (long)mode.width * mode.height;
+			const long bestArea = found ? (long)best.width * best.height : 0;
+			if (!found || area < bestArea || (area == bestArea && mode.greenSize > best.greenSize)) {
+				found = true;
+				best = mode;
+			}
+		}
+	}
+	return found;
+}
+
+/**
+ * The mode for a direct color game and the whole multiple it is shown at: 1x in the mode dosPickDirectMode()
+ * gives, unless that mode is at least twice as wide as the game (the card has no mode near the game's size);
+ * then 2x, in the smallest mode that holds the game doubled, if one does.
+ *
+ * @return the multiple, 1 or 2; 0 if no mode holds the game
+ */
+inline int dosPickDirectModeAndScale(const VesaDirectMode *modes, int count, uint gameW, uint gameH,
+                                     const Graphics::PixelFormat &format, uint maxW, uint maxH, VesaDirectMode &best) {
+	if (!dosPickDirectMode(modes, count, gameW, gameH, format, maxW, maxH, best))
+		return 0;
+
+	VesaDirectMode doubled;
+	if (best.width >= gameW * 2 && dosPickDirectMode(modes, count, gameW * 2, gameH * 2, format, maxW, maxH, doubled)) {
+		best = doubled;
+		return 2;
+	}
+	return 1;
 }
 
 #endif

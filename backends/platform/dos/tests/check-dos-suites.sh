@@ -19,7 +19,7 @@ filesys.h  DosFileSysTestSuite  20 saves/dos/dos-saves.h
 banner.h   DosBannerTestSuite   10 graphics/dos/dos-banner.h
 scancodes.h DosScanCodesTestSuite 20 events/dos/dos-scancodes.h
 blaster.h  DosBlasterTestSuite  17 platform/dos/dos-blaster.h
-vesa.h     DosVesaTestSuite     12 graphics/dos/dos-vesainfo.h
+vesa.h     DosVesaTestSuite     26 graphics/dos/dos-vesainfo.h
 dmaclock.h DosDmaClockTestSuite 20 mixer/dos/dos-dmaclock.h
 drives.h   DosDrivesTestSuite   7  platform/dos/dos-drives.h
 "

@@ -116,7 +116,8 @@ On the DOS build, the picture is drawn to a hidden display page and shown at
 the monitor's refresh so it does not tear. A high color (15/16-bit) game the
 video card has no high color mode for is shown dithered in 256 colors. Games
 are shown at their own size and the monitor scales them; there are no
-scalers. The SDL3 build offers the scalers and V-Sync in the Graphics tab, and
+scalers. A high or true color game is doubled when the card's smallest mode
+in its colors is at least twice as wide. The SDL3 build offers the scalers and V-Sync in the Graphics tab, and
 games fill the screen: by default they are scaled as large as a video mode
 holds.
 
@@ -195,7 +196,8 @@ dos_gui_mode=auto        the Launcher resolution: auto, a size such as
 dos_gui_max=1024x768     the largest resolution auto chooses
 dos_gui_edid=true        ask the monitor for its resolution
 dos_gui_depth=auto       DOS build: 8 keeps the Launcher in 256 colors
-dos_16bit=true           DOS build: false turns high color modes off
+dos_16bit=true           DOS build: false turns high and true color modes off
+dos_truecolor=true       DOS build: false turns 24/32-bit true color modes off
 dos_16bit_fallback=true  DOS build: false turns the dithered 256 color
                          fallback off
 dos_pageflip=true        DOS build: false draws straight to the screen

@@ -213,25 +213,27 @@ private:
 	void noteRefusedModes(const Common::String &refused, bool haveMonitor, int monitorW, int monitorH, long videoMemory);
 
 	#ifdef USE_RGB_COLOR
-	// High color (15 and 16 bit) screens
+	// Direct color (15, 16, 24 and 32 bit) screens
 
-	/** Ask the card, once, which high color modes it has. */
+	/** Ask the card, once, which direct color modes it has. */
 	void listDirectModes();
 
 	/** Decide whether the menus use a high color mode of the size already chosen. */
 	void chooseGuiDepth();
 	static Graphics::PixelFormat modeFormat(const VesaDirectMode &m);
 
-	/** The card's mode for a game of this size and format, or false. */
-	bool pickDirectMode(uint gameW, uint gameH, const Graphics::PixelFormat &format, VesaDirectMode &mode);
+	/** The card's mode for a game of this size and format, and the multiple it is shown at (0: no mode holds it). */
+	int pickDirectMode(uint gameW, uint gameH, const Graphics::PixelFormat &format, VesaDirectMode &mode);
 	bool setPhysicalDirect(const VesaDirectMode &m);
 	OSystem::TransactionError endDeepTransaction();
 
 	static void buildLut(uint16 *&lut, const Graphics::PixelFormat &from, const Graphics::PixelFormat &to);
-	void renderRect16(byte *dst, const Common::Rect &r);
-	void rebuildCursorMap16();
-	void drawCursor16(byte *dst, const Common::Rect &clip);
-	void verifyFrame16();
+	void renderRectDirect(byte *dst, const Common::Rect &r);
+	/** Convert count game pixels at src to the card's format at dst. */
+	void convertGameRun(byte *dst, const byte *src, int count);
+	void rebuildCursorMapDirect();
+	void drawCursorDirect(byte *dst, const Common::Rect &clip);
+	void verifyFrameDirect();
 
 	// A high color game on a 256 color screen (see dos-dither.h)
 
@@ -282,6 +284,7 @@ private:
 	Graphics::Surface _screen;
 	int _offX, _offY;
 	int _shakeX, _shakeY; ///< setShakePos(), in game pixels
+	int _gameScale;       ///< the game's pixels are shown this many times wide and high: 1, or 2 (dosDirectGameScale())
 
 	/** Where the game screen's top left corner is on the physical screen, shake included. */
 	int gameLeft() const;
@@ -344,15 +347,16 @@ private:
 	#ifdef USE_RGB_COLOR
 	// High color
 
-	int _physBpp;                       ///< Bytes per physical pixel: 1, or 2 in high color
-	Graphics::PixelFormat _physFormat;  ///< Its pixel format when it is high color
-	VesaDirectMode _direct[32];         ///< The card's high color modes
+	int _physBpp;                       ///< Bytes per physical pixel: 1, or 2 to 4 in direct color
+	Graphics::PixelFormat _physFormat;  ///< Its pixel format when it is direct color
+	VesaDirectMode _direct[32];         ///< The card's direct color modes
 	int _directCount;
 	bool _directListed;
 	Graphics::PixelFormat _pendingFormat;
-	uint16 *_lutGame;                   ///< game pixel -> physical pixel, only when their formats differ
-	uint16 *_lutOverlay;                ///< RGB565 overlay pixel -> physical pixel, unless the screen is RGB565
-	uint16 _cursorMap16[256];           ///< cursor palette index -> physical pixel
+	uint16 *_lutGame;                   ///< high color game pixel -> high color physical pixel, when their formats differ
+	uint16 *_lutOverlay;                ///< RGB565 overlay pixel -> high color physical pixel, unless the screen is RGB565
+	uint32 _cursorMapDirect[256];       ///< cursor palette index -> physical pixel
+	byte _gameRow[kGuiMaxWidth / 2 * 4]; ///< a row of a game shown at 2x, in the card's format
 	uint _cursorBpp;                    ///< Bytes per pixel of the stored cursor image
 	Graphics::PixelFormat _cursorFormat;
 	int _guiBpp;                        ///< Bits per pixel chosen for the menus: 8 or 16

@@ -179,7 +179,7 @@ ScummVM always runs full-screen. In the DOS prompt of Windows 9x, ScummVM runs i
 
 The Launcher uses the largest high color mode the graphics card offers, up to 1024x768 or the monitor's own resolution, if the monitor reports it. If the card has no suitable mode, the Launcher runs at 640x480. The Launcher resolution can be changed with the ``dos_gui_mode`` and ``dos_gui_max`` configuration keys; see `Configuration keys`_ below.
 
-On the DOS build, a game is shown at its own size, never scaled, in a video mode of that size where there is one (VGA mode 13h for 320x200, a VESA mode or VGA Mode X for 320x240), and the monitor stretches it to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
+On the DOS build, a game is shown at its own size, never scaled, in a video mode of that size where there is one (VGA mode 13h for 320x200, a VESA mode or VGA Mode X for 320x240), and the monitor stretches it to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors. A high or true color game is shown doubled when the card's smallest mode in its colors is at least twice as wide as the game.
 
 The SDL3 build offers the scalers in the Graphics tab, and V-Sync, which is on by default. Unless a scale factor is set, a game gets the largest scale factor whose screen fits a video mode, so it fills the screen. There is no aspect ratio correction.
 
@@ -257,7 +257,8 @@ There are some additional configuration keys for the DOS port. Set them in the :
         dos_gui_max, string, "The largest resolution ``auto`` chooses for the Launcher. The default is ``1024x768``."
         dos_gui_edid, boolean, "If true (the default), ScummVM asks the monitor for its resolution when choosing the Launcher resolution."
         dos_gui_depth, string, "DOS build only. The colors of the Launcher: ``auto`` (the default) uses high color if the card has a high color mode of the Launcher's size, ``8`` always uses 256 colors."
-        dos_16bit, boolean, "DOS build only. If false, high color (15/16-bit) modes are not used. The default is true."
+        dos_16bit, boolean, "DOS build only. If false, high color (15/16-bit) and true color (24/32-bit) modes are not used. The default is true."
+        dos_truecolor, boolean, "DOS build only. If false, true color (24/32-bit) modes are not used, and true color games are shown in a high color mode. The default is true."
         dos_16bit_fallback, boolean, "DOS build only. If false, a high color game is not shown dithered in 256 colors when the card has no high color mode for it. The default is true."
         dos_pageflip, boolean, "DOS build only. If false, ScummVM draws straight to the screen instead of to a hidden display page. The default is true."
         dos_game_mode, string, "DOS build only. ``640x480`` shows 320x200 and 320x240 games centered in a 640x480 VESA mode instead of VGA mode 13h or Mode X. The default is ``auto``."

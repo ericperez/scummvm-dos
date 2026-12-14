@@ -80,7 +80,7 @@ static bool getModeInfo(uint16_t mode, uint8_t *block /* 256 bytes */) {
 
 VesaDisplay::VesaDisplay() :
 	_active(false), _linear(false), _pageLimit(1), _pages(1), _drawPage(0), _showPage(0),
-	_width(0), _height(0), _pitch(0),
+	_width(0), _height(0), _pitch(0), _bytesPerPixel(1),
 	_selector(-1), _mapAddress(0), _mapSize(0), _mapped(false),
 	_granularity(0), _windowSize(0), _windowSegment(0), _currentBank(0xFFFFFFFF) {
 }
@@ -329,6 +329,7 @@ bool VesaDisplay::setMode(int width, int height) {
 	_width = width;
 	_height = height;
 	_pitch = mi.pitch ? mi.pitch : width;
+	_bytesPerPixel = 1;
 
 	_granularity = (mi.granularityKB ? mi.granularityKB : 64) * 1024u;
 	_windowSize = (mi.windowSizeKB ? mi.windowSizeKB : 64) * 1024u;
@@ -515,8 +516,8 @@ int VesaDisplay::listDirectModes(VesaDirectMode *out, int maxCount) {
 		VesaModeInfo mi;
 		dosVesaParseModeInfo(mb, mi);
 
-		if (!dosVesaIsHighColorMode(mi))
-			continue; // not supported, a text mode, or not direct color at two bytes a pixel
+		if (!dosVesaIsHighColorMode(mi) && !dosVesaIsTrueColorMode(mi))
+			continue; // not supported, a text mode, or not direct color
 
 		uint8_t rs, rp, gs, gp, bs, bp;
 		if (!dosVesaDirectFields(mb, mi.bitsPerPixel, rs, rp, gs, gp, bs, bp))
@@ -525,7 +526,7 @@ int VesaDisplay::listDirectModes(VesaDirectMode *out, int maxCount) {
 		bool seen = false;
 		for (int j = 0; j < n; j++) {
 			if (out[j].width == mi.xResolution && out[j].height == mi.yResolution &&
-			        out[j].redPos == rp && out[j].greenSize == gs)
+			        out[j].bpp == mi.bitsPerPixel && out[j].redPos == rp && out[j].greenSize == gs)
 				seen = true;
 		}
 		if (seen)
@@ -554,7 +555,7 @@ bool VesaDisplay::setDirectMode(int width, int height, int bpp, int redPos, bool
 	int count = readModeList(candidates, 260, nullptr);
 
 	uint16_t mode = 0;
-	VesaModeInfo mi;
+	VesaModeInfo mi = {};
 	bool found = false, linear = false;
 
 	for (int pass = 0; pass < 2 && !found; pass++) {
@@ -569,7 +570,7 @@ bool VesaDisplay::setDirectMode(int width, int height, int bpp, int redPos, bool
 
 			VesaModeInfo m;
 			dosVesaParseModeInfo(mb, m);
-			if (!dosVesaIsHighColorMode(m) || m.bitsPerPixel != bpp)
+			if ((!dosVesaIsHighColorMode(m) && !dosVesaIsTrueColorMode(m)) || m.bitsPerPixel != bpp)
 				continue;
 			if (m.xResolution != width || m.yResolution != height)
 				continue;
@@ -635,7 +636,8 @@ bool VesaDisplay::setDirectMode(int width, int height, int bpp, int redPos, bool
 	_linear = linear;
 	_width = width;
 	_height = height;
-	_pitch = mi.pitch ? mi.pitch : width * 2; // bytes
+	_bytesPerPixel = dosVesaBytesPerPixel(bpp);
+	_pitch = mi.pitch ? mi.pitch : width * _bytesPerPixel;
 
 	_granularity = (mi.granularityKB ? mi.granularityKB : 64) * 1024u;
 	_windowSize = (mi.windowSizeKB ? mi.windowSizeKB : 64) * 1024u;
@@ -644,11 +646,11 @@ bool VesaDisplay::setDirectMode(int width, int height, int bpp, int redPos, bool
 	return true;
 }
 
-void VesaDisplay::readAll16(uint8_t *dst) {
+void VesaDisplay::readAllDirect(uint8_t *dst) {
 	if (!_active)
 		return;
 
-	const int rowBytes = _width * 2;
+	const int rowBytes = _width * _bytesPerPixel;
 	for (int row = 0; row < _height; row++) {
 		uint8_t *d = dst + (size_t)row * rowBytes;
 		const int line = row + _showPage * _height;

@@ -108,7 +108,8 @@ last bytes of a file.
 
 * **Modes**: VGA 13h, VGA Mode X (320x240), and VBE 2.0 modes with a linear framebuffer or banked. The launcher uses the largest high color mode
   up to 1024x768 that the monitor (EDID) and the video memory allow (`dos_gui_mode`, `dos_gui_max`, `dos_gui_edid`,
-  `dos_gui_depth`). A game is never scaled: it gets a mode of its own size, else the smallest that holds it, centered.
+  `dos_gui_depth`). A game is not scaled: it gets a mode of its own size, else the smallest that holds it, centered. The
+  exception is a high or true color game on a card whose smallest such mode is at least twice as wide: it is doubled.
   A 320x240 game gets a 320x240 VESA mode, else Mode X (planar, not page flipped). 640x480 and smaller are only held to the video memory. `dos_gui_mode=320x200` keeps the menus of
   a 320x200 game in 13h too.
 * **Leaving a VESA mode**: the first page is shown again, and mode 13h is set through VBE function 02h: a GeForce under
@@ -117,6 +118,9 @@ last bytes of a file.
   registers after setting 13h are logged (debug level 1), and a wrong mode, line offset or start is warned;
   `dos_mode13=bios|vbe|text` picks the way, to try it on a card. `dos_game_mode=640x480` shows a 320x200 or 320x240 game
   centered in 640x480 instead, for a card whose 13h does not work.
+* **True color** (24/32-bit): a 24 or 32-bit game gets the card's smallest true color mode that holds it, in the
+  game's own format if the card has it, else converted with `crossBlit()` (`dos_truecolor`). A 32-bit mode's free byte
+  counts as alpha, so its format is the usual ARGB8888. With no true color mode that holds it, such a game is converted to the smallest high color mode that does.
 * **High color** (15/16-bit): the card's direct color modes, RGB565 ahead of 555 (`dos_16bit`). When no high color mode
   holds the game, it is dithered into 256 colors (`dos-dither.h`: a fixed 6x7x6 palette and a 4x4 Bayer pattern tied to
   the screen position; `dos_16bit_fallback`). The overlay uses a fixed 3-3-2 palette in 256 color modes.

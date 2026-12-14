@@ -164,7 +164,7 @@ There are many recognized configuration keys. In the table below, each key is ei
 		":ref:`disable_sensors <sensors>`",boolean,false,
 		":ref:`disable_stamina_drain <stamina>`",boolean,false,
 		":ref:`displaytext <displaytext>`",boolean,true,
-		dos_16bit,boolean,true,"DOS only. If set to false, high color (15/16-bit) VESA modes are not used, and high color games are shown in 256 colors."
+		dos_16bit,boolean,true,"DOS only. If set to false, high color (15/16-bit) and true color (24/32-bit) VESA modes are not used, and high color games are shown in 256 colors."
 		dos_16bit_fallback,boolean,true,"DOS only. If set to false, a high color game is not shown dithered in 256 colors when the graphics card has no high color mode for it."
 		dos_game_mode,string,auto,"DOS only. ``640x480`` shows 320x200 games centered in a 640x480 VESA mode instead of VGA mode 13h."
 		dos_gui_depth,string,auto,"DOS only. The colors of the Launcher: ``auto`` uses high color if the graphics card has a high color mode of the Launcher's size, ``8`` always uses 256 colors, ``16`` asks for high color."
@@ -175,6 +175,7 @@ There are many recognized configuration keys. In the table below, each key is ei
 		dos_mode_max,string,,"DOS SDL3 build only. Video modes larger than this size, such as ``800x600``, are not used."
 		":ref:`dos_music_tempo <dostempo>`",boolean,true,"If set to false, plays the Windows version music tempo."
 		dos_pageflip,boolean,true,"DOS only. If set to false, ScummVM draws straight to the screen instead of to a hidden display page."
+		dos_truecolor,boolean,true,"DOS only. If set to false, true color (24/32-bit) VESA modes are not used, and true color games are shown in a high color mode."
 		":ref:`DurableArmor <durable>`",boolean,false,
 		":ref:`easier_ai <ai>`",boolean,false,
 		":ref:`EasyMouse <easy>`",boolean,true,
