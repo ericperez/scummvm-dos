@@ -1103,7 +1103,7 @@ bool Debugger::cmdTimer(int argc, const char **argv) {
 	}
 
 	for (int i = 0; i < 7; ++i) {
-		debugPrintf("actorTimer(%i, %i) = %d ms\n", actorId, i, actor->timerLeft(i));
+		debugPrintf("actorTimer(%i, %i) = %d ms\n", actorId, i, (int)actor->timerLeft(i));
 	}
 
 	return true;
@@ -3312,7 +3312,7 @@ bool Debugger::cmdCheatReport(int argc, const char** argv) {
 		}
 		debugPrintf("---\n");
 		debugPrintf("Random seed is ");
-		debugPrintf("%u\n", _vm->_newGameRandomSeed);
+		debugPrintf("%u\n", (uint)_vm->_newGameRandomSeed);
 		debugPrintf("---\n");
 		return true;
 

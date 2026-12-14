@@ -162,7 +162,7 @@ bool VQAPlayer::loadVQPTable(const Common::String &vqpResName) {
 			}
 			// Quick validation check
 			if (palettesReadIn != numOfPalettes) {
-				debug("Error: [VQP] Palettes Read-In: %d mismatch with number in header: %d\n", palettesReadIn, numOfPalettes);
+				debug("Error: [VQP] Palettes Read-In: %d mismatch with number in header: %d\n", (int)palettesReadIn, (int)numOfPalettes);
 				_decoder.deleteVQPTable();
 				vqpFileReadError = true;
 			}
