@@ -1247,8 +1247,10 @@ void BladeRunnerEngine::gameTick() {
 //		debug("_sceneScript->sceneFrameAdvanced(%d)", frame);
 		_sceneScript->sceneFrameAdvanced(frame);
 		backgroundChanged = true;
+	} else {
+		// On a new frame Scene::advanceFrame() has already done this
+		blit(_surfaceBack, _surfaceFront);
 	}
-	blit(_surfaceBack, _surfaceFront);
 
 	_overlays->tick();
 
