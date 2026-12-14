@@ -50,6 +50,25 @@ void dosSoundBlasterShutdown() {
 	shutdownAtExit();
 }
 
+// At start-up: a program that crashed may have left the card playing a buffer that this one's memory now overwrites.
+// Mask the BLASTER variable's DMA channels and reset the DSP, which stops its DMA (no BLASTER: nothing to do)
+void dosSoundBlasterSilence() {
+	const DosBlaster blaster = dosParseBlaster(getenv("BLASTER"));
+	if (!blaster.base)
+		return;
+
+	const int channels[] = { blaster.dma, blaster.hdma };
+	for (uint index = 0; index < ARRAYSIZE(channels); index++) {
+		uint port, value;
+		if (dosDmaMaskCommand(channels[index], port, value))
+			outportb(port, value);
+	}
+
+	outportb(blaster.base + 0x6, 1);
+	delay(1);
+	outportb(blaster.base + 0x6, 0);
+}
+
 // The interrupt side: runs inside the card's IRQ, so only locked memory and no
 // library calls. Each block the card has played is filled with silence, so a
 // busy program leaves silence rather than repeating old sound.

@@ -57,6 +57,7 @@ const DOSTestingAids &dosTestingAids() {
 		g_testingAidsRead = true;
 		g_testingAids.cdTest = getenv("SCUMMVM_DOS_CDTEST");
 		g_testingAids.clicks = getenv("SCUMMVM_DOS_CLICKS");
+		g_testingAids.crashAt = getenv("SCUMMVM_DOS_CRASHAT");
 		g_testingAids.driveTest = getenv("SCUMMVM_DOS_DRIVETEST");
 		g_testingAids.edidSize = getenv("SCUMMVM_DOS_EDID_SIZE");
 		g_testingAids.features = getenv("SCUMMVM_DOS_FEATURES");

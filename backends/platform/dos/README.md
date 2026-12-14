@@ -124,6 +124,9 @@ last bytes of a file.
 * **High color** (15/16-bit): the card's direct color modes, RGB565 ahead of 555 (`dos_16bit`). When no high color mode
   holds the game, it is dithered into 256 colors (`dos-dither.h`: a fixed 6x7x6 palette and a 4x4 Bayer pattern tied to
   the screen position; `dos_16bit_fallback`). The overlay uses a fixed 3-3-2 palette in 256 color modes.
+* **Crashes**: a fatal signal (SIGSEGV, SIGFPE, SIGILL, SIGABRT) first gives back the screen, the Sound Blaster, the OPL
+  and the interrupts, then DJGPP's own handler prints its traceback. At start-up, before anything else, the card a
+  crashed program left playing is stopped (its BLASTER DMA channels masked, the DSP reset).
 * **Page flipping**: in a VESA mode with room for two pages, the picture is drawn to the hidden page and shown at the
   vertical retrace with the new palette (VBE function 07h), so it does not tear (`dos_pageflip`). Mode 13h is not flipped.
 * **Not offered**: scalers, filtering and stretch modes (the game is shown 1:1 and the monitor scales), V-Sync and aspect ratio options (13h is 4:3 on the monitor). OpenGL does not exist on DOS.

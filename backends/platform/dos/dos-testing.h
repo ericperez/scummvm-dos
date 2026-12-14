@@ -30,6 +30,7 @@
 struct DOSTestingAids {
 	const char *cdTest;     ///< SCUMMVM_DOS_CDTEST
 	const char *clicks;     ///< SCUMMVM_DOS_CLICKS
+	const char *crashAt;    ///< SCUMMVM_DOS_CRASHAT
 	const char *driveTest;  ///< SCUMMVM_DOS_DRIVETEST
 	const char *edidSize;   ///< SCUMMVM_DOS_EDID_SIZE
 	const char *features;   ///< SCUMMVM_DOS_FEATURES

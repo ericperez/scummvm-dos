@@ -181,4 +181,19 @@ inline uint dosSb16Rate(uint requestedRate) {
 	return requestedRate;
 }
 
+/**
+ * The DMA controller's single mask register write that stops a channel.
+ * @param channel  0-3 (8-bit) or 5-7 (16-bit); 4 cascades the controllers and is never masked
+ * @param port     set to the mask register (0x0A or 0xD4)
+ * @param value    set to the value to write there
+ * @return false for a channel that cannot be masked
+ */
+inline bool dosDmaMaskCommand(int channel, uint &port, uint &value) {
+	if (channel < 0 || channel > 7 || channel == 4)
+		return false;
+	port = channel < 4 ? 0x0A : 0xD4;
+	value = 4 | (channel & 3);
+	return true;
+}
+
 #endif

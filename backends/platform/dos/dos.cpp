@@ -24,6 +24,7 @@
 
 #include <dpmi.h>
 #include <go32.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -135,6 +136,9 @@ public:
 	Common::HardwareInputSet *getHardwareInputSet() override;
 	bool hasFeature(Feature feature) override;
 
+	/** Give back the screen, the sound card and the interrupts; for leave() and a crash. */
+	void releaseHardware();
+
 private:
 	void leave(int status); ///< what quit() and fatalError() share
 	Common::WriteStream *createLogFile();
@@ -177,6 +181,9 @@ private:
 	// Testing aid, from SCUMMVM_DOS_QUITAT="seconds": quit at that time
 	uint32 _quitAtMs;
 	bool _quitSent;
+
+	// Testing aid, from SCUMMVM_DOS_CRASHAT="seconds": abort() at that time
+	uint32 _crashAtMs;
 };
 
 OSystem_DOS::OSystem_DOS() :
@@ -189,7 +196,7 @@ OSystem_DOS::OSystem_DOS() :
 	_logger(nullptr),
 	_earlyLog(nullptr),
 	_clickCount(0), _clickNext(0), _clickPhase(0), _clickAt(0),
-	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false) {
+	_rtlAtMs(0), _rtlSent(false), _quitAtMs(0), _quitSent(false), _crashAtMs(0) {
 	_lastError[0] = '\0';
 	_fsFactory = new DOSFilesystemFactory();
 }
@@ -241,8 +248,20 @@ void OSystem_DOS::openLog() {
 	_earlyLog = nullptr;
 }
 
+// A crash: DJGPP's own handler, which prints the traceback, exits without the atexit handlers, and the sound card
+// would go on playing its buffer. Release the hardware first, then let that handler run.
+static void dosFatalSignal(int signalNumber) {
+	signal(signalNumber, SIG_DFL);
+	if (g_dosSystem)
+		g_dosSystem->releaseHardware();
+	raise(signalNumber);
+}
+
 void OSystem_DOS::initBackend() {
 	g_dosSystem = this;
+	static const int fatalSignals[] = { SIGSEGV, SIGFPE, SIGILL, SIGABRT };
+	for (uint index = 0; index < ARRAYSIZE(fatalSignals); index++)
+		signal(fatalSignals[index], dosFatalSignal);
 	_startClock = uclock();
 
 	openLog();
@@ -287,6 +306,8 @@ void OSystem_DOS::initBackend() {
 		_rtlAtMs = (uint32)atoi(rtl) * 1000;
 	if (const char *quit = dosTestingAids().quitAt)
 		_quitAtMs = (uint32)atoi(quit) * 1000;
+	if (const char *crash = dosTestingAids().crashAt)
+		_crashAtMs = (uint32)atoi(crash) * 1000;
 
 	// Audio CDs through MSCDEX, and the tracks as files when the game has them
 	_audiocdManager = dosCreateAudioCDManager();
@@ -424,6 +445,10 @@ void OSystem_DOS::update() {
 		        (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024),
 		        (unsigned long)(_go32_dpmi_remaining_virtual_memory() / 1024));
 	}
+	if (_crashAtMs && getMillis() >= _crashAtMs) {
+		warning("DOS test: crashing");
+		abort();
+	}
 	checkTimers();
 	updateAudio();
 	scriptedClicks();
@@ -488,6 +513,7 @@ void OSystem_DOS::getTimeAndDate(TimeDate &td, bool skipRecord) const {
 }
 
 void dosSoundBlasterShutdown();
+void dosSoundBlasterSilence();
 
 void OSystem_DOS::engineInit() {
 	dosOpenMPTEngineInit(ConfMan.get("engineid").c_str());
@@ -501,10 +527,7 @@ void OSystem_DOS::fatalError() {
 	leave(1);
 }
 
-void OSystem_DOS::leave(int status) {
-	// Clean up and leave through _exit(): exit() would run atexit handlers of unloaded plug-ins
-	if (_dosMixer)
-		_dosMixer->logUnderruns();
+void OSystem_DOS::releaseHardware() {
 	if (_dosGfx)
 		_dosGfx->restoreTextMode();
 	dosCdShutdown();
@@ -514,6 +537,13 @@ void OSystem_DOS::leave(int status) {
 	#ifdef USE_SDL_NET
 	dosNetworkStop();
 	#endif
+}
+
+void OSystem_DOS::leave(int status) {
+	// Clean up and leave through _exit(): exit() would run atexit handlers of unloaded plug-ins
+	if (_dosMixer)
+		_dosMixer->logUnderruns();
+	releaseHardware();
 	openLog();
 	delete _logger;
 	_logger = nullptr;
@@ -594,6 +624,9 @@ bool OSystem_DOS::hasFeature(Feature feature) {
 }
 
 int main(int argc, char *argv[]) {
+	// Before anything else: a crash may have left the Sound Blaster playing
+	dosSoundBlasterSilence();
+
 	g_system = new OSystem_DOS();
 	assert(g_system);
 

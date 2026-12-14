@@ -190,4 +190,20 @@ public:
 		TS_ASSERT_EQUALS(dosSb16Rate(4000), 5000u);   // below
 		TS_ASSERT_EQUALS(dosSb16Rate(0), 5000u);
 	}
+
+	void test_dma_channels_are_masked_on_their_controller() {
+		uint port = 0, value = 0;
+		TS_ASSERT(dosDmaMaskCommand(1, port, value));
+		TS_ASSERT_EQUALS(port, 0x0Au);
+		TS_ASSERT_EQUALS(value, 0x05u);
+		TS_ASSERT(dosDmaMaskCommand(5, port, value));
+		TS_ASSERT_EQUALS(port, 0xD4u);
+		TS_ASSERT_EQUALS(value, 0x05u);
+		TS_ASSERT(dosDmaMaskCommand(7, port, value));
+		TS_ASSERT_EQUALS(value, 0x07u);
+		// Channel 4 links the controllers; -1 is a channel BLASTER did not name
+		TS_ASSERT(!dosDmaMaskCommand(4, port, value));
+		TS_ASSERT(!dosDmaMaskCommand(-1, port, value));
+		TS_ASSERT(!dosDmaMaskCommand(8, port, value));
+	}
 };
