@@ -44,6 +44,9 @@ public:
 	/** Feed the sound card. Cheap when there is nothing to do. */
 	void update();
 
+	/** Log how often the program fell behind the card in all, if it did (as the program leaves). */
+	void logUnderruns();
+
 	void suspendAudio() override;
 	int resumeAudio() override;
 
@@ -82,6 +85,8 @@ private:
 	DosDmaClock _clock;        ///< The card's position in frames since the start, and whether it stopped
 	uint64 _writtenAbs;        ///< Frames we have given it (always ahead of _clock.played when all is well)
 	unsigned _underruns;       ///< Times the card ran past everything we had written
+	uint64 _underrunFrames;    ///< and by how many frames in all
+	bool _updated;             ///< update() has run: from then on, falling behind counts
 	unsigned _irqSeen;         ///< The card's interrupt count at the last look
 	uint64 _irqSeenAt;         ///< and where the clock was then
 	bool _irqLost;             ///< The interrupts stopped: old sound may stay in the ring

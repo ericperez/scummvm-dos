@@ -45,6 +45,8 @@
 #                   video memory matches the picture, and its red, green and blue thirds are those colors
 #                   (notruecolor: with dos_truecolor=false it is converted to a 16-bit mode; truecolor2x:
 #                   on a card with no VESA mode below 640x480, the game is doubled in 640x480)
+#   audiolag        the silence the Sound Blaster plays while the program starts is not counted as falling behind it,
+#                   and the times the program did fall behind are totaled as it leaves
 #   drives          above C:\ the file browser lists the drives that have a disk: a floppy drive (A:, not its second
 #                   letter B:), the hard disk, a CD-ROM drive; that list is the top; no diskette is asked for
 #                   (drivessdl: the same on the SDL3 build)
@@ -904,6 +906,40 @@ case "$NAME" in
       [ "$PIXEL" = "$2 $3 $4" ] || fail "the third at x=$1 is $PIXEL, not $2 $3 $4"
     done
     ok "a $MODE $DEPTH-bit mode, the game at ${SCALE}x, red, green and blue as drawn"
+    ;;
+
+  audiolag)
+    # The card plays from the start. The silence it plays while the program starts (over 4 s here) does not count as
+    # falling behind; shorter stalls do, such as the launcher's mode change as it leaves (~0.8 s). The times it fell
+    # behind, if any, are totaled once as it leaves, no fewer times and ms than the warnings say (the first five)
+    write_conf "$CONF" 64 "$(printf '[sblaster]\nsbtype=sb16\n')"
+    printf '[scummvm]\r\n\r\n' > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" -c "set SCUMMVM_DOS_QUITAT=5" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(cat "$RUN"/[Ss][Cc][Uu][Mm][Mm][Vv][Mm].[Ll][Oo][Gg] 2>/dev/null | tr -d '\r')
+    echo "$LOG" | grep -q "DOS audio: Sound Blaster at" || fail "the Sound Blaster was not playing"
+    echo "$LOG" | grep -q "DOS test: quitting" || fail "the program did not quit on cue"
+    BEHIND=$(echo "$LOG" | sed -n 's/.*fell behind the sound card by about \([0-9]*\) ms.*/\1/p')
+    for behindMs in $BEHIND; do
+      [ "$behindMs" -lt 2000 ] || fail "the start counted as falling behind the card ($behindMs ms)"
+    done
+    WARNED=$(echo "$BEHIND" | grep -c .)
+    WARNED_MS=$(echo "$BEHIND" | awk '{ sum += $1 } END { print sum + 0 }')
+    TOTAL=$(echo "$LOG" | sed -n '/DOS test: quitting/,$p' | grep "in all, about")
+    if [ "$WARNED" -eq 0 ]; then
+      [ -z "$TOTAL" ] || fail "a total without warnings: $TOTAL"
+      ok "the start did not count; the launcher kept up, so no total"
+    fi
+    [ "$(echo "$LOG" | grep -c "in all, about")" -eq 1 ] && [ -n "$TOTAL" ] || fail "$WARNED warnings, but not one total as it left"
+    TIMES=$(echo "$TOTAL" | sed 's/.*sound card \([0-9]*\) time.*/\1/')
+    TOTAL_MS=$(echo "$TOTAL" | sed 's/.*about \([0-9]*\) ms.*/\1/')
+    EXPECTED=$TIMES
+    [ "$TIMES" -le 5 ] || EXPECTED=5
+    [ "$WARNED" -eq "$EXPECTED" ] || fail "$WARNED warnings for a total of $TIMES times"
+    [ "$TOTAL_MS" -ge "$WARNED_MS" ] || fail "a total of $TOTAL_MS ms, less than the warnings' $WARNED_MS ms"
+    ok "the start did not count; the total as it left ($TIMES, $TOTAL_MS ms) matches the warnings"
     ;;
 
   testbed|testbedsdl)

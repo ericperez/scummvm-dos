@@ -133,6 +133,8 @@ last bytes of a file.
 
 * **Sound Blaster** (`dos-sb.cpp`): Sound Blaster, Pro and 16 through DMA, from the `BLASTER` variable; 22 kHz 16-bit
   stereo on an SB16 (`output_rate`, `sb_bits`, `sb_irq`). `dos-dmaclock.h` follows where the card has got to in its ring.
+  The log warns of the first five times the program fell behind the card (not the silence it plays while the program
+  starts) and gives the total as the program leaves.
 * **OPL** (`dos-opl.cpp`, `opl_driver=dosopl`, the default when a chip answers): the card's real OPL2, dual OPL2 or OPL3.
   An OPL3 is told from an OPL2 by the status register after a timer reset; on an OPL3 a dual-OPL2 request becomes the two
   halves of the one chip. Nuked OPL is left out (far too slow); the DOSBox and MAME emulators are the fallback.

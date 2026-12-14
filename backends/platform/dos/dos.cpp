@@ -206,6 +206,8 @@ OSystem_DOS::~OSystem_DOS() {
 	_eventManager = nullptr;
 	delete _dosEvents;
 	_dosEvents = nullptr;
+	if (_dosMixer)
+		_dosMixer->logUnderruns();
 	// A run that never got as far as initBackend() (--add, --list-games) still has its log
 	openLog();
 	delete _logger;
@@ -501,6 +503,8 @@ void OSystem_DOS::fatalError() {
 
 void OSystem_DOS::leave(int status) {
 	// Clean up and leave through _exit(): exit() would run atexit handlers of unloaded plug-ins
+	if (_dosMixer)
+		_dosMixer->logUnderruns();
 	if (_dosGfx)
 		_dosGfx->restoreTextMode();
 	dosCdShutdown();

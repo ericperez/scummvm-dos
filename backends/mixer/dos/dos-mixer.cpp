@@ -34,7 +34,7 @@
 DOSMixerManager::DOSMixerManager() :
 	MixerManager(),
 	_hardware(false), _rate(22050), _writePos(0), _lastTick(0),
-	_clock(), _writtenAbs(0), _underruns(0),
+	_clock(), _writtenAbs(0), _underruns(0), _underrunFrames(0), _updated(false),
 	_irqSeen(0), _irqSeenAt(0), _irqLost(false) {
 	memset(_mixBuf, 0, sizeof(_mixBuf));
 	memset(_outBuf, 0x80, sizeof(_outBuf));
@@ -191,12 +191,17 @@ void DOSMixerManager::updateHardware() {
 
 	checkIrq();
 
-	// The card ran past everything written (the program was busy): restart just ahead of it
+	// The card ran past everything written (the program was busy): restart just ahead of it. Before the first
+	// update it was playing the silence init() left while the program started, which does not count.
 	if (_writtenAbs < _clock.played) {
-		_underruns++;
-		if (_underruns <= 5)
-			warning("DOS audio: the program fell behind the sound card by about %u ms; resynchronizing",
-			        (unsigned)((_clock.played - _writtenAbs) * 1000 / _rate));
+		if (_updated) {
+			const uint64 behind = _clock.played - _writtenAbs;
+			_underruns++;
+			_underrunFrames += behind;
+			if (_underruns <= 5)
+				warning("DOS audio: the program fell behind the sound card by about %u ms; resynchronizing",
+				        (unsigned)(behind * 1000 / _rate));
+		}
 
 		// Without the interrupt handler working, old sound is still in the ring
 		if (!_sb.isIrqDriven() || _irqLost)
@@ -206,6 +211,7 @@ void DOSMixerManager::updateHardware() {
 		_writePos = (pos + kResyncMargin) % size;
 		_sb.setWriteEnd(_writePos);
 	}
+	_updated = true;
 
 	unsigned ahead = (unsigned)(_writtenAbs - _clock.played);
 
@@ -246,6 +252,12 @@ void DOSMixerManager::updateNull() {
 		produce(chunk, _outBuf);
 		due -= chunk;
 	}
+}
+
+void DOSMixerManager::logUnderruns() {
+	if (_underruns)
+		warning("DOS audio: the program fell behind the sound card %u time%s in all, about %u ms",
+		        _underruns, _underruns == 1 ? "" : "s", (unsigned)(_underrunFrames * 1000 / _rate));
 }
 
 void DOSMixerManager::update() {
