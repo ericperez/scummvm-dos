@@ -39,7 +39,14 @@ public:
 
 	Color(float r_, float g_, float b_) : r(r_), g(g_), b(b_) {}
 
-	static uint8 get8BitColorFrom5Bit(uint8 col5b);
+	static uint8 get8BitColorFrom5Bit(uint8 col5b) {
+		if (col5b > 31) {
+			// A value larger than 31 is invalid (never going to happen for 5bits)
+			// but still catch the case, since the parameter is 8bits
+			return 255;
+		}
+		return map5BitsTo8Bits[col5b];
+	}
 };
 
 #include "common/pack-start.h"

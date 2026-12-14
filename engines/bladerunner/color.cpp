@@ -29,13 +29,4 @@ namespace BladeRunner {
 // map the color, since eg. value 31 would be mapped to 248 instead of 255.
 const uint8 Color::map5BitsTo8Bits[] = {0, 8, 16, 24, 32, 41, 49, 57, 65, 74, 82, 90, 98, 106, 115, 123, 131, 139, 148, 156, 164, 172, 180, 189, 197, 205, 213, 222, 230, 238, 246, 255};
 
-uint8 Color::get8BitColorFrom5Bit(uint8 col5b) {
-	if (col5b > 31) {
-		// A value larger than 31 is invalid (never going to happen for 5bits)
-		// but still catch the case, since the parameter is 8bits
-		return 255;
-	}
-	return map5BitsTo8Bits[col5b];
-}
-	
 } // End of namespace BladeRunner
