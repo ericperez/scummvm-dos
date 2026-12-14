@@ -195,7 +195,8 @@ dos_gui_mode=auto        the Launcher resolution: auto, a size such as
                          of 320x200 games at 320x200)
 dos_gui_max=1024x768     the largest resolution auto chooses
 dos_gui_edid=true        ask the monitor for its resolution
-dos_gui_depth=auto       DOS build: 8 keeps the Launcher in 256 colors
+dos_gui_depth=auto       DOS build: 8 keeps the Launcher and game menus in 256
+                         colors
 dos_16bit=true           DOS build: false turns high and true color modes off
 dos_truecolor=true       DOS build: false turns 24/32-bit true color modes off
 dos_16bit_fallback=true  DOS build: false turns the dithered 256 color

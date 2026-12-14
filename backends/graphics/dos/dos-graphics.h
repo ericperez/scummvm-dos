@@ -175,6 +175,7 @@ private:
 
 	void ensureVideoMode();
 	bool overlayRaisesMode();
+	bool setRaisedOverlayMode();
 	void drawGameIntoOverlay();
 	void createOverlay();
 	void waitRetrace();
@@ -221,6 +222,7 @@ private:
 
 	/** Decide whether the menus use a high color mode of the size already chosen. */
 	void chooseGuiDepth();
+	int findHighColorMode(int width, int height);
 	static Graphics::PixelFormat modeFormat(const VesaDirectMode &m);
 
 	/** The card's mode for a game of this size and format, and the multiple it is shown at (0: no mode holds it). */

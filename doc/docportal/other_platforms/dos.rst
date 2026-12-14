@@ -256,7 +256,7 @@ There are some additional configuration keys for the DOS port. Set them in the :
         dos_gui_mode, string, "The Launcher resolution: ``auto`` (the default), a size such as ``800x600``, or ``320x200`` for the small Launcher, which also keeps the menus of 320x200 games in VGA mode 13h."
         dos_gui_max, string, "The largest resolution ``auto`` chooses for the Launcher. The default is ``1024x768``."
         dos_gui_edid, boolean, "If true (the default), ScummVM asks the monitor for its resolution when choosing the Launcher resolution."
-        dos_gui_depth, string, "DOS build only. The colors of the Launcher: ``auto`` (the default) uses high color if the card has a high color mode of the Launcher's size, ``8`` always uses 256 colors."
+        dos_gui_depth, string, "DOS build only. The colors of the Launcher: ``auto`` (the default) uses high color if the card has a high color mode of the Launcher's size, ``8`` always uses 256 colors. The menus of 320x200 and 320x240 games are shown in 640x480, in high color too unless this is ``8``."
         dos_16bit, boolean, "DOS build only. If false, high color (15/16-bit) and true color (24/32-bit) modes are not used. The default is true."
         dos_truecolor, boolean, "DOS build only. If false, true color (24/32-bit) modes are not used, and true color games are shown in a high color mode. The default is true."
         dos_16bit_fallback, boolean, "DOS build only. If false, a high color game is not shown dithered in 256 colors when the card has no high color mode for it. The default is true."

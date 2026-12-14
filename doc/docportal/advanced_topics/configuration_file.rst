@@ -167,7 +167,7 @@ There are many recognized configuration keys. In the table below, each key is ei
 		dos_16bit,boolean,true,"DOS only. If set to false, high color (15/16-bit) and true color (24/32-bit) VESA modes are not used, and high color games are shown in 256 colors."
 		dos_16bit_fallback,boolean,true,"DOS only. If set to false, a high color game is not shown dithered in 256 colors when the graphics card has no high color mode for it."
 		dos_game_mode,string,auto,"DOS only. ``640x480`` shows 320x200 games centered in a 640x480 VESA mode instead of VGA mode 13h."
-		dos_gui_depth,string,auto,"DOS only. The colors of the Launcher: ``auto`` uses high color if the graphics card has a high color mode of the Launcher's size, ``8`` always uses 256 colors, ``16`` asks for high color."
+		dos_gui_depth,string,auto,"DOS only. The colors of the Launcher: ``auto`` uses high color if the graphics card has a high color mode of the Launcher's size, ``8`` always uses 256 colors, ``16`` asks for high color. The 640x480 menus of 320x200 and 320x240 games follow it too."
 		dos_gui_edid,boolean,true,"DOS only. If set to false, ScummVM does not ask the monitor for its resolution when choosing the Launcher resolution."
 		dos_gui_max,string,1024x768,"DOS only. The largest resolution ``auto`` chooses for the Launcher."
 		dos_gui_mode,string,auto,"DOS only. The Launcher resolution: ``auto``, or a size such as ``800x600``."

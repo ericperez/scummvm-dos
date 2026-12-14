@@ -1747,7 +1747,7 @@ void DOSGraphicsManager::showOverlay(bool inGUI) {
 	if (_raiseOverlay && !_overlayRaised) {
 		_gameModeW = _physW;
 		_gameModeH = _physH;
-		if (setPhysicalMode(kMaxWidth, kMaxHeight)) {
+		if (setRaisedOverlayMode()) {
 			_overlayRaised = true;
 		} else {
 			_raiseOverlay = false;
@@ -1766,6 +1766,19 @@ bool DOSGraphicsManager::overlayRaisesMode() {
 	#endif
 	int guiW, guiH;
 	return lowRes && chooseGuiMode(guiW, guiH);
+}
+
+// 640x480 for a raised overlay: in high color when the card has it, so that the game around the menus keeps its
+// colors (dos_gui_depth=8: 256 colors, through the 3-3-2 palette)
+bool DOSGraphicsManager::setRaisedOverlayMode() {
+	#ifdef USE_RGB_COLOR
+	if (!ConfMan.hasKey("dos_gui_depth") || ConfMan.get("dos_gui_depth") != "8") {
+		const int pick = findHighColorMode(kMaxWidth, kMaxHeight);
+		if (pick >= 0 && setPhysicalDirect(_direct[pick]))
+			return true;
+	}
+	#endif
+	return setPhysicalMode(kMaxWidth, kMaxHeight);
 }
 
 void DOSGraphicsManager::hideOverlay() {
@@ -2339,6 +2352,20 @@ void DOSGraphicsManager::drawCursorDithered(byte *dst, const Common::Rect &clip)
 	}
 }
 
+// The card's high color mode of this size, RGB565 ahead of 555 (the overlay's format: no true color); -1: none
+int DOSGraphicsManager::findHighColorMode(int width, int height) {
+	listDirectModes();
+
+	int pick = -1;
+	for (int i = 0; i < _directCount; i++) {
+		if (_direct[i].width == width && _direct[i].height == height && dosVesaBytesPerPixel(_direct[i].bpp) == 2) {
+			if (pick < 0 || (_direct[i].greenSize == 6 && _direct[pick].greenSize != 6))
+				pick = i;
+		}
+	}
+	return pick;
+}
+
 // Whether the menus get a high color mode, once their size is known
 void DOSGraphicsManager::chooseGuiDepth() {
 	_guiBpp = 8;
@@ -2349,16 +2376,8 @@ void DOSGraphicsManager::chooseGuiDepth() {
 	if (depth == "8")
 		return;
 
-	listDirectModes();
-
-	// The same size as the 256 color menu; RGB565 ahead of 555 (the overlay's format: no true color)
-	int pick = -1;
-	for (int i = 0; i < _directCount; i++) {
-		if (_direct[i].width == _guiW && _direct[i].height == _guiH && dosVesaBytesPerPixel(_direct[i].bpp) == 2) {
-			if (pick < 0 || (_direct[i].greenSize == 6 && _direct[pick].greenSize != 6))
-				pick = i;
-		}
-	}
+	// The same size as the 256 color menu
+	const int pick = findHighColorMode(_guiW, _guiH);
 	if (pick < 0) {
 		if (depth == "16")
 			_modeWarnings.push_back(Common::String::format("DOSGFX: no high color mode of %dx%d; menus use 256 colors", _guiW, _guiH));

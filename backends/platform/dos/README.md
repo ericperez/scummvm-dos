@@ -110,8 +110,9 @@ last bytes of a file.
   up to 1024x768 that the monitor (EDID) and the video memory allow (`dos_gui_mode`, `dos_gui_max`, `dos_gui_edid`,
   `dos_gui_depth`). A game is not scaled: it gets a mode of its own size, else the smallest that holds it, centered. The
   exception is a high or true color game on a card whose smallest such mode is at least twice as wide: it is doubled.
-  A 320x240 game gets a 320x240 VESA mode, else Mode X (planar, not page flipped). 640x480 and smaller are only held to the video memory. `dos_gui_mode=320x200` keeps the menus of
-  a 320x200 game in 13h too.
+  A 320x240 game gets a 320x240 VESA mode, else Mode X (planar, not page flipped). 640x480 and smaller are only held to the video memory. The menus of
+  a 320x200 or 320x240 game are raised to 640x480, in high color when the card has that mode (`dos_gui_depth=8`: 256
+  colors); `dos_gui_mode=320x200` keeps them in the game's mode.
 * **Leaving a VESA mode**: the first page is shown again, and mode 13h is set through VBE function 02h: a GeForce under
   Windows 98 kept the VESA mode's line pitch through the plain BIOS call. Mode 13h from text mode is still the BIOS
   call. Windows 9x is supported in full-screen mode only; windowed mode may or may not work as expected. The VGA
