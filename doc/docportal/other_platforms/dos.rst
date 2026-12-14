@@ -179,7 +179,7 @@ ScummVM always runs full-screen. In the DOS prompt of Windows 9x, ScummVM runs i
 
 The Launcher uses the largest high color mode the graphics card offers, up to 1024x768 or the monitor's own resolution, if the monitor reports it. If the card has no suitable mode, the Launcher runs at 640x480. The Launcher resolution can be changed with the ``dos_gui_mode`` and ``dos_gui_max`` configuration keys; see `Configuration keys`_ below.
 
-On the DOS build, a game is shown at its own size (a small high color game is doubled), and the monitor stretches a 320x200 game to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
+On the DOS build, a game is shown at its own size, never scaled, and the monitor stretches a 320x200 game to 4:3. When the graphics card has room for two screens, the picture is drawn to a hidden display page and shown at the monitor's refresh, so it does not tear. If the card has no high color mode for a high color game, the game is shown dithered in 256 colors.
 
 The SDL3 build offers the scalers and aspect ratio correction in the Graphics tab, and V-Sync, which is on by default.
 

@@ -110,7 +110,6 @@ DOSGraphicsManager::DOSGraphicsManager() :
 	#ifdef USE_RGB_COLOR
 	_physBpp = 1;
 	_physFormat = Graphics::PixelFormat::createFormatCLUT8();
-	_scale = 1;
 	_directCount = 0;
 	_directListed = false;
 	_pendingFormat = Graphics::PixelFormat::createFormatCLUT8();
@@ -211,7 +210,6 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 	_physH = height;
 	#ifdef USE_RGB_COLOR
 	_physBpp = 1;
-	_scale = 1;
 	#endif
 
 	if (_useVesa)
@@ -826,11 +824,7 @@ void DOSGraphicsManager::copyRectToScreen(const void *buf, int pitch, int x, int
 	_screen.copyRectToSurface(buf, pitch, x, y, w, h);
 
 	if (!_overlayVisible)
-	#ifdef USE_RGB_COLOR
-		addDirty(gameRectToPhysical(Common::Rect(x, y, x + w, y + h)));
-	#else
 		addDirty(Common::Rect(x + gameLeft(), y + gameTop(), x + gameLeft() + w, y + gameTop() + h));
-	#endif
 }
 
 Graphics::Surface *DOSGraphicsManager::lockScreen() {
@@ -854,19 +848,11 @@ void DOSGraphicsManager::setShakePos(int shakeXOffset, int shakeYOffset) {
 }
 
 int DOSGraphicsManager::gameLeft() const {
-	#ifdef USE_RGB_COLOR
-	return _offX + _shakeX * _scale;
-	#else
 	return _offX + _shakeX;
-	#endif
 }
 
 int DOSGraphicsManager::gameTop() const {
-	#ifdef USE_RGB_COLOR
-	return _offY + _shakeY * _scale;
-	#else
 	return _offY + _shakeY;
-	#endif
 }
 
 void DOSGraphicsManager::fillScreen(uint32 col) {
@@ -886,13 +872,9 @@ void DOSGraphicsManager::fillScreen(const Common::Rect &r, uint32 col) {
 	_screen.fillRect(r, col);
 
 	if (!_overlayVisible) {
-		#ifdef USE_RGB_COLOR
-		addDirty(gameRectToPhysical(r));
-		#else
 		Common::Rect d = r;
 		d.translate(gameLeft(), gameTop());
 		addDirty(d);
-		#endif
 	}
 }
 
@@ -1770,12 +1752,6 @@ void DOSGraphicsManager::getGameMouse(int &x, int &y) const {
 
 	x -= _offX;
 	y -= _offY;
-	#ifdef USE_RGB_COLOR
-	if (_scale == 2) {
-		x = x < 0 ? 0 : x / 2;
-		y = y < 0 ? 0 : y / 2;
-	}
-	#endif
 	if (x < 0)
 		x = 0;
 	if (y < 0)
@@ -1788,13 +1764,8 @@ void DOSGraphicsManager::getGameMouse(int &x, int &y) const {
 
 void DOSGraphicsManager::warpMouse(int x, int y) {
 	if (!_overlayVisible && _screen.getPixels()) {
-		#ifdef USE_RGB_COLOR
-		x = x * _scale + _offX;
-		y = y * _scale + _offY;
-		#else
 		x += _offX;
 		y += _offY;
-		#endif
 	}
 
 	if (x < 0)
@@ -1849,21 +1820,17 @@ void DOSGraphicsManager::setMouseCursor(const void *buf, uint w, uint h, int hot
 	updateCursorScale();
 }
 
-// As SurfaceSdlGraphicsManager: a cursor scale of 0 keeps the cursor at its own size, any other is
-// relative to the game screen's scale (2 for a small high color game shown doubled, not under the overlay)
+// As SurfaceSdlGraphicsManager: a cursor scale of 0 keeps the cursor at its own size (the game screen is never scaled)
 void DOSGraphicsManager::updateCursorScale() {
 	if (!_cursorSource)
 		return;
 
-	int screenScale = 1;
 	uint bytesPerPixel = 1;
 	#ifdef USE_RGB_COLOR
-	if (!_overlayVisible)
-		screenScale = _scale;
 	bytesPerPixel = _cursorBpp;
 	#endif
-	const frac_t factorX = _cursorScaleX == 0 ? (frac_t)FRAC_ONE : screenScale * _cursorScaleX;
-	const frac_t factorY = _cursorScaleY == 0 ? (frac_t)FRAC_ONE : screenScale * _cursorScaleY;
+	const frac_t factorX = _cursorScaleX == 0 ? (frac_t)FRAC_ONE : _cursorScaleX;
+	const frac_t factorY = _cursorScaleY == 0 ? (frac_t)FRAC_ONE : _cursorScaleY;
 	if (_cursor && factorX == _cursorFactorX && factorY == _cursorFactorY)
 		return;
 
@@ -1903,8 +1870,8 @@ void DOSGraphicsManager::setCursorPalette(const byte *colors, uint start, uint n
 
 #ifdef USE_RGB_COLOR
 
-// High color (15 and 16 bit): a VESA mode with two bytes a pixel, the game doubled
-// when it fits twice. The RGB565 overlay goes straight onto it.
+// High color (15 and 16 bit): a VESA mode with two bytes a pixel.
+// The RGB565 overlay goes straight onto it.
 //
 //   dos_16bit     false turns high color off (256 colors only)
 //   dos_gui_depth auto (default) | 16 | 8: color depth of the menus
@@ -1952,45 +1919,24 @@ void DOSGraphicsManager::listDirectModes() {
 	logModeNotes();
 }
 
-Common::Rect DOSGraphicsManager::gameRectToPhysical(const Common::Rect &r) const {
-	return Common::Rect(r.left * _scale + gameLeft(), r.top * _scale + gameTop(),
-	                    r.right * _scale + gameLeft(), r.bottom * _scale + gameTop());
-}
-
-// A mode of the game's size, else the smallest that holds it doubled, else the smallest
-// that holds it. Modes laid out like the game's pixels are preferred.
-bool DOSGraphicsManager::pickDirectMode(uint gameW, uint gameH, const Graphics::PixelFormat &format,
-                                        VesaDirectMode &best, int &scale) {
+// The smallest mode that holds the game (one of its size if there is one), in the game's own format if possible
+bool DOSGraphicsManager::pickDirectMode(uint gameW, uint gameH, const Graphics::PixelFormat &format, VesaDirectMode &best) {
 	listDirectModes();
 
 	bool found = false;
 	for (int pass = 0; pass < 2 && !found; pass++) {
-		long bestCost = 0;
 		for (int i = 0; i < _directCount; i++) {
 			const VesaDirectMode &m = _direct[i];
 			if (pass == 0 && !(modeFormat(m) == format))
 				continue;
 			if (m.width > kGuiMaxWidth || m.height > kGuiMaxHeight)
 				continue;
+			if (m.width < gameW || m.height < gameH)
+				continue;
 
-			for (int s = 1; s <= 2; s++) {
-				if (m.width < gameW * s || m.height < gameH * s)
-					continue;
-
-				long cost;
-				if (s == 1 && m.width == gameW && m.height == gameH)
-					cost = 0;                                       // exactly the game's size
-				else if (s == 2)
-					cost = (long)m.width * m.height;                // doubled
-				else
-					cost = (long)m.width * m.height + 10000000L;    // centerd, smaller than doubled
-
-				if (!found || cost < bestCost) {
-					found = true;
-					bestCost = cost;
-					best = m;
-					scale = s;
-				}
+			if (!found || (long)m.width * m.height < (long)best.width * best.height) {
+				found = true;
+				best = m;
 			}
 		}
 	}
@@ -2029,7 +1975,6 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 	_physH = m.height;
 	_physBpp = 2;
 	_physFormat = format;
-	_scale = 1;
 	_dither = false;
 
 	debug(1, "DOSGFX: VESA mode %dx%d, %d-bit color (%d-%d-%d), %s", _physW, _physH, m.bpp,
@@ -2070,23 +2015,19 @@ OSystem::TransactionError DOSGraphicsManager::endDeepTransaction() {
 		return OSystem::kTransactionSizeChangeFailed;
 
 	VesaDirectMode mode;
-	int scale = 1;
-	if (!pickDirectMode(_pendingW, _pendingH, _pendingFormat, mode, scale)) {
+	if (!pickDirectMode(_pendingW, _pendingH, _pendingFormat, mode)) {
 		warning("DOSGFX: no high color mode holds %ux%u", _pendingW, _pendingH);
 		return endDitherTransaction();
 	}
 	if (!setPhysicalDirect(mode))
 		return endDitherTransaction();
 
-	_scale = scale;
 	_screen.free();
 	_screen.create(_pendingW, _pendingH, _pendingFormat);
 	memset(_screen.getPixels(), 0, _screen.pitch * _screen.h);
 
-	_offX = (_physW - (int)_pendingW * scale) / 2;
-	_offY = (_physH - (int)_pendingH * scale) / 2;
-	if (scale != 1)
-		debug(1, "DOSGFX: %ux%u game shown doubled", _pendingW, _pendingH);
+	_offX = (_physW - (int)_pendingW) / 2;
+	_offY = (_physH - (int)_pendingH) / 2;
 
 	// The game's pixels onto the card's, when they are laid out differently
 	if (_pendingFormat == _physFormat) {
@@ -2308,8 +2249,8 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 	// A 256 color game screen cannot be shown on a high color one (it is only
 	// there between a menu and the game that replaces it): black
 	const bool haveGame = _screen.getPixels() && _screen.format.bytesPerPixel == 2;
-	const int gameW = haveGame ? _screen.w * _scale : 0;
-	const int gameH = haveGame ? _screen.h * _scale : 0;
+	const int gameW = haveGame ? _screen.w : 0;
+	const int gameH = haveGame ? _screen.h : 0;
 
 	for (int y = r.top; y < r.bottom; y++) {
 		uint16 *d = (uint16 *)(dst + y * rowBytes);
@@ -2331,20 +2272,12 @@ void DOSGraphicsManager::renderRect16(byte *dst, const Common::Rect &r) {
 		if (gx0 > r.left)
 			memset(d + r.left, 0, (size_t)(gx0 - r.left) * 2);
 
-		const uint16 *src = (const uint16 *)_screen.getBasePtr(0, gy / _scale);
-		if (_scale == 1) {
-			const uint16 *s = src + (gx0 - gameLeft());
-			if (!_lutGame) {
-				memcpy(d + gx0, s, (size_t)(gx1 - gx0) * 2);
-			} else {
-				for (int x = gx0; x < gx1; x++)
-					d[x] = _lutGame[s[x - gx0]];
-			}
+		const uint16 *s = (const uint16 *)_screen.getBasePtr(gx0 - gameLeft(), gy);
+		if (!_lutGame) {
+			memcpy(d + gx0, s, (size_t)(gx1 - gx0) * 2);
 		} else {
-			for (int x = gx0; x < gx1; x++) {
-				uint16 p = src[(x - gameLeft()) >> 1];
-				d[x] = _lutGame ? _lutGame[p] : p;
-			}
+			for (int x = gx0; x < gx1; x++)
+				d[x] = _lutGame[s[x - gx0]];
 		}
 
 		if (gx1 < r.right)

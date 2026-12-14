@@ -218,13 +218,10 @@ private:
 	void chooseGuiDepth();
 	static Graphics::PixelFormat modeFormat(const VesaDirectMode &m);
 
-	/** The card's mode for a game of this size and format (doubled when small), or false. */
-	bool pickDirectMode(uint gameW, uint gameH, const Graphics::PixelFormat &format, VesaDirectMode &mode, int &scale);
+	/** The card's mode for a game of this size and format, or false. */
+	bool pickDirectMode(uint gameW, uint gameH, const Graphics::PixelFormat &format, VesaDirectMode &mode);
 	bool setPhysicalDirect(const VesaDirectMode &m);
 	OSystem::TransactionError endDeepTransaction();
-
-	/** A rectangle of the game screen, as it is on the physical screen. */
-	Common::Rect gameRectToPhysical(const Common::Rect &r) const;
 
 	static void buildLut(uint16 *&lut, const Graphics::PixelFormat &from, const Graphics::PixelFormat &to);
 	void renderRect16(byte *dst, const Common::Rect &r);
@@ -341,7 +338,6 @@ private:
 
 	int _physBpp;                       ///< Bytes per physical pixel: 1, or 2 in high color
 	Graphics::PixelFormat _physFormat;  ///< Its pixel format when it is high color
-	int _scale;                         ///< 1, or 2 when a small high color game is shown doubled
 	VesaDirectMode _direct[32];         ///< The card's high color modes
 	int _directCount;
 	bool _directListed;

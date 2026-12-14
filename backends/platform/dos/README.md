@@ -108,8 +108,8 @@ last bytes of a file.
 
 * **Modes**: VGA 13h, and VBE 2.0 modes with a linear framebuffer or banked. The launcher uses the largest high color mode
   up to 1024x768 that the monitor (EDID) and the video memory allow (`dos_gui_mode`, `dos_gui_max`, `dos_gui_edid`,
-  `dos_gui_depth`). A game gets a mode of its own size, else the smallest that holds it doubled, else the smallest that
-  holds it, centered. 640x480 and smaller are only held to the video memory. `dos_gui_mode=320x200` keeps the menus of
+  `dos_gui_depth`). A game is never scaled: it gets a mode of its own size, else the smallest that holds it, centered.
+  640x480 and smaller are only held to the video memory. `dos_gui_mode=320x200` keeps the menus of
   a 320x200 game in 13h too.
 * **Leaving a VESA mode**: the first page is shown again, and mode 13h is set through VBE function 02h: a GeForce under
   Windows 98 kept the VESA mode's line pitch through the plain BIOS call. Mode 13h from text mode is still the BIOS
@@ -122,8 +122,7 @@ last bytes of a file.
   the screen position; `dos_16bit_fallback`). The overlay uses a fixed 3-3-2 palette in 256 color modes.
 * **Page flipping**: in a VESA mode with room for two pages, the picture is drawn to the hidden page and shown at the
   vertical retrace with the new palette (VBE function 07h), so it does not tear (`dos_pageflip`). Mode 13h is not flipped.
-* **Not offered**: scalers, filtering and stretch modes (the game is shown 1:1, a small high color game doubled, and the
-  monitor scales), V-Sync and aspect ratio options (13h is 4:3 on the monitor). OpenGL does not exist on DOS.
+* **Not offered**: scalers, filtering and stretch modes (the game is shown 1:1 and the monitor scales), V-Sync and aspect ratio options (13h is 4:3 on the monitor). OpenGL does not exist on DOS.
 * Screenshots (Alt+S, the Graphics keymap's "Save screenshot") are PNG; without long file names they are `SCUM0000.PNG`...
 
 ## Sound
@@ -206,7 +205,6 @@ backend).
 
 ## What is left
 
-* Software scalers and aspect ratio correction on `--backend=dos`.
 * libvpx, for the VP8/VP9 cutscenes of SLUDGE games (skipped now).
 * Real hardware: tried on a Pentium 200 MMX with an OPL3 Sound Blaster Pro compatible under FreeDOS. Not yet tried on
   real hardware: the joystick, KEYB layouts, MIDI out, a network card, high color games on a real card. CD audio on a real

@@ -114,9 +114,10 @@ the card offers, up to 1024x768 or the monitor's own maximum resolution.
 
 On the DOS build, the picture is drawn to a hidden display page and shown at
 the monitor's refresh so it does not tear. A high color (15/16-bit) game the
-video card has no high color mode for is shown dithered in 256 colors. The
-SDL3 build offers the scalers, aspect ratio correction, and V-Sync in the
-Graphics tab.
+video card has no high color mode for is shown dithered in 256 colors. Games
+are shown at their own size and the monitor scales them; there are no
+scalers. The SDL3 build offers the scalers, aspect ratio correction, and
+V-Sync in the Graphics tab.
 
 There is no OpenGL on DOS: 3D games use the software renderer, which needs a
 fast processor.
