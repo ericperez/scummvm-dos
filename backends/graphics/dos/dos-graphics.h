@@ -176,6 +176,7 @@ private:
 	void ensureVideoMode();
 	bool overlayRaisesMode();
 	void drawGameIntoOverlay();
+	void createOverlay();
 	void waitRetrace();
 	void drawBanner(byte *dst, const Common::Rect &clip);
 	void clearBanner();

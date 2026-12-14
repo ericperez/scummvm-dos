@@ -267,10 +267,8 @@ bool DOSGraphicsManager::setPhysicalMode(int width, int height) {
 		_composite = new byte[_compositeSize];
 	}
 
-	// The overlay is as big as the screen, whatever it showed is gone
-	_overlay.free();
-	_overlay.create(_physW, _physH, getOverlayFormat());
-	memset(_overlay.getPixels(), 0, _overlay.pitch * _overlay.h);
+	// Whatever the overlay showed is gone
+	createOverlay();
 
 	// Reset the mouse driver only now that the mode is set: it adapts its
 	// coordinate range to the mode.
@@ -814,6 +812,8 @@ OSystem::TransactionError DOSGraphicsManager::endTransaction() {
 	// The mode is the new game's: hideOverlay() must not put a 320x200 one back
 	_overlayRaised = false;
 	_raiseOverlay = overlayRaisesMode();
+	if (_overlay.w != getOverlayWidth() || _overlay.h != getOverlayHeight())
+		createOverlay();
 
 	markAllDirty();
 	_cursorDirty = true;
@@ -1786,6 +1786,13 @@ void DOSGraphicsManager::hideOverlay() {
 	}
 }
 
+// At the size the GUI is told: a raised overlay stays 640x480 while it is hidden and the game's mode is set
+void DOSGraphicsManager::createOverlay() {
+	_overlay.free();
+	_overlay.create(getOverlayWidth(), getOverlayHeight(), getOverlayFormat());
+	memset(_overlay.getPixels(), 0, _overlay.pitch * _overlay.h);
+}
+
 Graphics::PixelFormat DOSGraphicsManager::getOverlayFormat() const {
 	return Graphics::PixelFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 }
@@ -1846,9 +1853,9 @@ void DOSGraphicsManager::clearOverlay() {
 }
 
 void DOSGraphicsManager::grabOverlay(Graphics::Surface &surface) const {
-	for (int y = 0; y < _physH && y < surface.h; y++) {
+	for (int y = 0; y < _overlay.h && y < surface.h; y++) {
 		memcpy(surface.getBasePtr(0, y), _overlay.getBasePtr(0, y),
-		       _physW * 2 < surface.pitch ? _physW * 2 : surface.pitch);
+		       _overlay.w * 2 < surface.pitch ? _overlay.w * 2 : surface.pitch);
 	}
 }
 
@@ -2112,9 +2119,7 @@ bool DOSGraphicsManager::setPhysicalDirect(const VesaDirectMode &m) {
 	}
 	memset(_composite, 0, need);
 
-	_overlay.free();
-	_overlay.create(_physW, _physH, getOverlayFormat());
-	memset(_overlay.getPixels(), 0, _overlay.pitch * _overlay.h);
+	createOverlay();
 	// A true color screen converts the overlay with crossBlit()
 	if (_physFormat == getOverlayFormat() || _physBpp != 2) {
 		delete[] _lutOverlay;
