@@ -36,13 +36,17 @@ namespace Sludge {
 
 extern VariableStack *noStack;
 
-int main_loop(Common::String filename) {
+Common::Error main_loop(Common::String filename) {
 
 	if (!initSludge(filename)) {
-		return 0;
+		return Common::kNoError;
 	}
 
 	g_sludge->_gfxMan->initGfx();
+	if (g_system->getScreenFormat() != *g_sludge->getScreenPixelFormat()) {
+		killSludge();
+		return Common::kUnsupportedColorMode;
+	}
 
 	startNewFunctionNum(0, 0, NULL, noStack);
 
@@ -71,10 +75,10 @@ int main_loop(Common::String filename) {
 	if (!g_sludge->launchNext.empty()) {
 		Common::String name = g_sludge->launchNext;
 		g_sludge->launchNext.clear();
-		main_loop(name);
+		return main_loop(name);
 	}
 
-	return (0);
+	return Common::kNoError;
 }
 
 }

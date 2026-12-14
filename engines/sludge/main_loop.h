@@ -21,9 +21,11 @@
 #ifndef SLUDGE_MAIN_LOOP_H
 #define SLUDGE_MAIN_LOOP_H
 
+#include "common/error.h"
+
 namespace Sludge {
 
-int main_loop(Common::String filename);
+Common::Error main_loop(Common::String filename);
 
 } // End of namespace Sludge
 

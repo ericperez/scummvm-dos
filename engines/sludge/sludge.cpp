@@ -196,9 +196,7 @@ Common::Error SludgeEngine::run() {
 	setDebugger(new Debugger(this));
 
 	// debug log
-	main_loop(getGameFile());
-
-	return Common::kNoError;
+	return main_loop(getGameFile());
 }
 
 } // End of namespace Sludge
