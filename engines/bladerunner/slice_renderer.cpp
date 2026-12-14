@@ -553,6 +553,9 @@ void SliceRenderer::drawSlice(int slice, bool advanced, int y, Graphics::Surface
 	uint32 polyCount = READ_LE_UINT32(p);
 	p += 4;
 
+	uint8 *linePtr = (uint8 *)surface.getBasePtr(0, CLIP(y, 0, surface.h - 1));
+	const int bytesPerPixel = surface.format.bytesPerPixel;
+
 	while (polyCount--) {
 		uint32 vertexCount = READ_LE_UINT32(p);
 		p += 4;
@@ -573,24 +576,27 @@ void SliceRenderer::drawSlice(int slice, bool advanced, int y, Graphics::Surface
 
 				if (vertexZ >= 0 && vertexZ < 65536) {
 					uint32 outColor = palette.value[p[2]];
-					if (advanced) {
-						Color256 aescColor = { 0, 0, 0 };
-						_screenEffects->getColor(&aescColor, vertexX, y, vertexZ);
+					// The lit color is only needed if a pixel of the span is visible
+					bool colorPending = advanced;
 
-						Color256 color = palette.color[p[2]];
-						color.r = ((int)(_setEffectColor.r + _lightsColor.r * color.r) / 65536) + aescColor.r;
-						color.g = ((int)(_setEffectColor.g + _lightsColor.g * color.g) / 65536) + aescColor.g;
-						color.b = ((int)(_setEffectColor.b + _lightsColor.b * color.b) / 65536) + aescColor.b;
-						// We need to convert from 5 bits per channel (r,g,b) to 8 bits
-						outColor = _pixelFormat.RGBToColor(Color::get8BitColorFrom5Bit(color.r), Color::get8BitColorFrom5Bit(color.g), Color::get8BitColorFrom5Bit(color.b));
-					}
-
-					for (int x = previousVertexX; x != vertexX; ++x) {
+					int spanEnd = MIN<int>(vertexX, surface.w);
+					for (int x = previousVertexX; x < spanEnd; ++x) {
 						if (vertexZ < zbufferLine[x]) {
-							zbufferLine[x] = (uint16)vertexZ;
+							if (colorPending) {
+								Color256 aescColor = { 0, 0, 0 };
+								_screenEffects->getColor(&aescColor, vertexX, y, vertexZ);
 
-							void *dstPtr = surface.getBasePtr(CLIP(x, 0, surface.w - 1), CLIP(y, 0, surface.h - 1));
-							drawPixel(surface, dstPtr, outColor);
+								Color256 color = palette.color[p[2]];
+								color.r = ((int)(_setEffectColor.r + _lightsColor.r * color.r) / 65536) + aescColor.r;
+								color.g = ((int)(_setEffectColor.g + _lightsColor.g * color.g) / 65536) + aescColor.g;
+								color.b = ((int)(_setEffectColor.b + _lightsColor.b * color.b) / 65536) + aescColor.b;
+								// We need to convert from 5 bits per channel (r,g,b) to 8 bits
+								outColor = _pixelFormat.RGBToColor(Color::get8BitColorFrom5Bit(color.r), Color::get8BitColorFrom5Bit(color.g), Color::get8BitColorFrom5Bit(color.b));
+								colorPending = false;
+							}
+
+							zbufferLine[x] = (uint16)vertexZ;
+							drawPixel(surface, linePtr + x * bytesPerPixel, outColor);
 						}
 					}
 				}
