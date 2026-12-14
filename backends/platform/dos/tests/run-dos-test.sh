@@ -44,7 +44,15 @@
 #   truecolor       a 32-bit game screen (Testbed's TrueColorScreen test, Griffon's format) gets a 32-bit VESA mode;
 #                   video memory matches the picture, and its red, green and blue thirds are those colors
 #                   (notruecolor: with dos_truecolor=false it is converted to a 16-bit mode; truecolor2x:
-#                   on a card with no VESA mode below 640x480, the game is doubled in 640x480)
+#                   on a card with no VESA mode below 640x480, the game is doubled in 640x480; truecolor24: on a card
+#                   with 24-bit modes and no 32-bit ones, the game is converted to a 24-bit mode)
+#   overlaytwice    on a card with no VESA mode below 640x480, a 320x200 game's Global Main Menu, opened twice, is raised
+#                   to 640x480 in high color each time and the game's mode comes back in between (overlaytwice8: the
+#                   same in 256 colors, dos_gui_depth=8)
+#   crash           a crash (SCUMMVM_DOS_CRASHAT) still prints DJGPP's traceback, and leaves the Sound Blaster silent:
+#                   its DMA channel stops
+#   sbsilence       the Sound Blaster left playing by another program (as after a crash) is stopped as the program
+#                   starts, before anything else (--version)
 #   audiolag        the silence the Sound Blaster plays while the program starts is not counted as falling behind it,
 #                   and the times the program did fall behind are totaled as it leaves
 #   drives          above C:\ the file browser lists the drives that have a disk: a floppy drive (A:, not its second
@@ -53,8 +61,8 @@
 #
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
-#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, shake, truecolor, notruecolor, truecolor2x, names,
-#                   nameslfn, joy, joyport, features and drives
+#   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, shake, truecolor, notruecolor, truecolor2x, truecolor24,
+#                   overlaytwice, overlaytwice8, crash, sbsilence, names, nameslfn, joy, joyport, features and drives
 #                   (default: build-dos-testbed)
 #   SDL_BUILD       for sdl, rtlsdl, scalesdl, fillsdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl,
 #                   featuressdl and drivessdl
@@ -70,7 +78,7 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|truecolor|notruecolor|truecolor2x|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|truecolor|notruecolor|truecolor2x|truecolor24|overlaytwice|overlaytwice8|crash|sbsilence|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
   sdl|rtlsdl|scalesdl|fillsdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl)
     DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
@@ -853,7 +861,7 @@ case "$NAME" in
     ok "the shaken screen starts $MOVED_ROWS rows down, the still one $STILL_ROWS"
     ;;
 
-  truecolor|notruecolor|truecolor2x)
+  truecolor|notruecolor|truecolor2x|truecolor24)
     # Testbed's TrueColorScreen test asks for a 320x240 RGBA8888 screen: the card's smallest 32-bit mode that holds it,
     # converted to its ARGB8888; the self-check (--debugflags=ggraphics) compares video memory with the picture.
     # notruecolor leaves the true color modes out: the screen is converted to a 16-bit mode. truecolor2x hides
@@ -862,6 +870,10 @@ case "$NAME" in
     if [ "$NAME" = truecolor2x ]; then
       SCALE=2
       write_conf "$CONF" 64 "$(printf '[video]\nallow low resolution vesa modes=false')"
+    elif [ "$NAME" = truecolor24 ]; then
+      # As a P200's S3 card: 24-bit modes from 640x480 up, no 32-bit ones
+      SCALE=2
+      write_conf "$CONF" 64 "$(printf '[video]\nallow low resolution vesa modes=false\nallow 32bpp vesa modes=false\nallow 24bpp vesa modes=true\nallow explicit 24bpp vesa modes=true')"
     else
       write_conf "$CONF" 64
     fi
@@ -880,6 +892,7 @@ case "$NAME" in
     echo "$LOG" | grep -q "DOSGFX verify: frame" && fail "a frame on the display differs from the picture"
     [ "$RESULT" = Passed ] || fail "Testbed's TrueColorScreen test: $RESULT"
     DEPTH=32
+    [ "$NAME" = truecolor24 ] && DEPTH=24
     if [ "$NAME" = notruecolor ]; then
       DEPTH=16
       echo "$LOG" | grep -q "DOSGFX: VESA mode .*32-bit color" && fail "a 32-bit mode was set"
@@ -906,6 +919,93 @@ case "$NAME" in
       [ "$PIXEL" = "$2 $3 $4" ] || fail "the third at x=$1 is $PIXEL, not $2 $3 $4"
     done
     ok "a $MODE $DEPTH-bit mode, the game at ${SCALE}x, red, green and blue as drawn"
+    ;;
+
+  overlaytwice|overlaytwice8)
+    # The Global Main Menu of a 320x200 game opened twice (SCUMMVM_DOS_MENU), on a card with no VESA mode below
+    # 640x480 as a P200's: raised to 640x480 each time, the game's mode back in between. The second time used to hit an
+    # assertion, the GUI drawing into an overlay left at the game's size. The game: Testbed's interactive
+    # KeyboardEvents test, waiting for keys once its welcome and info dialogs are clicked through
+    DEPTH=16
+    GUIDEPTH=auto
+    if [ "$NAME" = overlaytwice8 ]; then
+      DEPTH=8
+      GUIDEPTH=8
+    fi
+    write_conf "$CONF" 64 "$(printf '[video]\nallow low resolution vesa modes=false\n[dos]\nlfn=true\n')"
+    mkdir -p "$RUN/GAME"
+    : > "$RUN/GAME/TESTBED"
+    {
+      printf '[Global]\r\nisSessionInteractive=true\r\n'
+      for suite in GFX FS Misc Image MIDI SoundSubsystem Networking SaveGames Printing Video; do
+        printf '[%s]\r\nthis=false\r\n' "$suite"
+      done
+      printf '[Events]\r\nthis=true\r\nMouseEvents=false\r\nStaleMousePosition=false\r\nDoubleClickTime=false\r\n'
+      printf 'KeyboardEvents=true\r\nMainmenuEvent=false\r\n'
+    } > "$RUN/GAME/testbed.config"
+    { printf '[scummvm]\r\ndos_gui_depth=%s\r\n\r\n' "$GUIDEPTH"; testbed_target testbed | sed 's/interactive-mode=false/interactive-mode=true/'; } \
+      > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 120 -c "mount c $RUN" -c "mount d $RUN/GAME" -c "c:" -c "set SCUMMVM_DOS_CLICKS=8:261,270;11:261,278" \
+      -c "set SCUMMVM_DOS_MENU=14,17,20,23" -c "set SCUMMVM_DOS_QUITAT=27" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 testbed > OUT.TXT' -c "exit"
+    exited_cleanly
+    LOG=$(program_log)
+    echo "$LOG" | grep -q "DOS scripted click 2 at 261,278 (game 261,278)" || fail "the dialogs before the test were not clicked through"
+    if [ "$DEPTH" = 16 ]; then
+      RAISED="DOSGFX: VESA mode 640x480, 16-bit color"
+    else
+      RAISED="DOSGFX: VESA mode 640x480, linear framebuffer"
+      echo "$LOG" | grep -q "DOSGFX: VESA mode .*-bit color" && fail "a high color mode was set with dos_gui_depth=8"
+    fi
+    # From the first opening on: raised, the game's mode, raised, the game's mode (then the test's last dialog)
+    STEPS=$(echo "$LOG" | sed -n '/DOS test: opening the Global Main Menu/,$p' | grep -e "DOS test: [oc][a-z]* the" -e "DOSGFX: VGA mode 13h" -e "$RAISED" \
+      | sed 's/.*DOS test: \([a-z]*\).*/\1/; s/.*DOSGFX: \([A-Z]*\).*/\1/' | tr -d '\r' | head -8 | tr '\n' ' ')
+    [ "$STEPS" = "opening VESA closing VGA opening VESA closing VGA " ] || fail "the menu opened twice gave: $STEPS"
+    echo "$LOG" | grep -qi "ERROR:\|Assertion" && fail "the log has an error"
+    ok "the menu opened twice in 640x480 $DEPTH-bit color, mode 13h in between"
+    ;;
+
+  crash)
+    # A crash in the launcher, with the Sound Blaster playing: DJGPP still prints its traceback, and DMACHECK.EXE,
+    # run after it, finds the sound card's DMA channels stopped (DJGPP's own handler runs no atexit handlers)
+    write_conf "$CONF" 64 "$(printf '[sblaster]\nsbtype=sb16\n')"
+    mkdir -p "$RUN/GAME"
+    printf '[scummvm]\r\n\r\n' > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    build_dos_program "$TESTS_DIR/dos-programs/dmacheck.c" DMACHECK.EXE
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" -c "set SCUMMVM_DOS_CRASHAT=4" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c 'DMACHECK.EXE >> OUT.TXT' -c "exit"
+    [ -f "$RUN/OUT.TXT" ] || fail "no output from DOSRUN.EXE"
+    OUT=$(tr -d '\r' < "$RUN/OUT.TXT")
+    program_log | grep -q "DOS audio: Sound Blaster at" || fail "the Sound Blaster was not playing"
+    program_log | grep -q "DOS test: crashing" || fail "the program did not crash on cue"
+    echo "$OUT" | grep -q "Exiting due to signal SIGABRT" || fail "no traceback from DJGPP's handler"
+    echo "$OUT" | grep -q "DMACHECK: done" || fail "DMACHECK.EXE did not run after the crash"
+    RUNNING=$(echo "$OUT" | grep "DMACHECK: channel")
+    [ -z "$RUNNING" ] || fail "after the crash: $RUNNING"
+    ok "DJGPP's traceback printed, the sound card's DMA stopped"
+    ;;
+
+  sbsilence)
+    # DMACHECK.EXE start leaves the card playing in auto-init DMA, as a crashed program does; SCUMMVM.EXE --version,
+    # which ends before the backend sets up sound, must still have masked the channel
+    write_conf "$CONF" 64 "$(printf '[sblaster]\nsbtype=sb16\n')"
+    printf '[scummvm]\r\n\r\n' > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dmacheck.c" DMACHECK.EXE
+    run_dosbox "$CONF" 60 -c "mount c $RUN" -c "c:" -c 'DMACHECK.EXE start > OUT.TXT' \
+      -c 'SCUMMVM.EXE --version > VERSION.TXT' -c 'DMACHECK.EXE > AFTER.TXT' -c "exit"
+    [ -f "$RUN/AFTER.TXT" ] || fail "DMACHECK.EXE did not run after SCUMMVM.EXE"
+    BEFORE=$(tr -d '\r' < "$RUN/OUT.TXT")
+    echo "$BEFORE" | grep -q "DMACHECK: channel 5 running" || fail "DMACHECK.EXE start did not leave the card playing: $BEFORE"
+    # DOSBox-X's Sound Blaster stops for an interrupt nobody acknowledges (a real one plays on): the channel's mask
+    # tells whether the program stopped it
+    echo "$BEFORE" | grep -q "DMACHECK: channel 5 unmasked" || fail "DOSBox-X does not report the DMA mask: $BEFORE"
+    grep -qi "scummvm" "$RUN/VERSION.TXT" || fail "SCUMMVM.EXE --version did not run"
+    AFTER=$(tr -d '\r' < "$RUN/AFTER.TXT")
+    echo "$AFTER" | grep -q "DMACHECK: done" || fail "DMACHECK.EXE did not finish"
+    echo "$AFTER" | grep -q "DMACHECK: channel" && fail "the card still plays after SCUMMVM.EXE started: $AFTER"
+    ok "the card left playing was stopped as the program started"
     ;;
 
   audiolag)
