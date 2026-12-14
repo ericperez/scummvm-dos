@@ -242,6 +242,51 @@ inline Graphics::PixelFormat dosVesaModeFormat(const VesaDirectMode &mode) {
 }
 
 /**
+ * The format offered to engines for a direct color mode: a 24-bit mode's as 32 bits (its free byte as alpha), which
+ * the screen is converted from. ScummVM's screenshots and thumbnails take 1, 2 or 4 bytes a pixel, not 3.
+ */
+inline Graphics::PixelFormat dosVesaEngineFormat(const VesaDirectMode &mode) {
+	const Graphics::PixelFormat format = dosVesaModeFormat(mode);
+	if (format.bytesPerPixel != 3 || mode.redSize != 8 || mode.greenSize != 8 || mode.blueSize != 8)
+		return format;
+	return Graphics::PixelFormat(4, 8, 8, 8, 8, mode.redPos, mode.greenPos, mode.bluePos,
+	                             0 + 8 + 16 + 24 - mode.redPos - mode.greenPos - mode.bluePos);
+}
+
+/**
+ * Whether a 32-bit format becomes a 24-bit one by dropping its free byte: the same 8-bit fields at the same places.
+ */
+inline bool dosVesaDrops32To24(const Graphics::PixelFormat &from, const Graphics::PixelFormat &to) {
+	return from.bytesPerPixel == 4 && to.bytesPerPixel == 3 && from.rLoss == 0 && from.gLoss == 0 && from.bLoss == 0 &&
+	       to.rLoss == 0 && to.gLoss == 0 && to.bLoss == 0 &&
+	       from.rShift == to.rShift && from.gShift == to.gShift && from.bShift == to.bShift;
+}
+
+/** Copies 32-bit pixels to 24-bit ones of the same layout (dosVesaDrops32To24()), dropping the free byte. */
+inline void dosVesaCopy32To24(byte *dst, const byte *src, int count) {
+	for (int index = 0; index < count; index++) {
+		dst[index * 3 + 0] = src[index * 4 + 0];
+		dst[index * 3 + 1] = src[index * 4 + 1];
+		dst[index * 3 + 2] = src[index * 4 + 2];
+	}
+}
+
+/**
+ * Where a mode's format comes in the list offered to engines, which take the first one they can use: 32-bit,
+ * 16-bit 565, other 16-bit, then 24-bit (offered as 32 bits), as converting every frame to 24 bits is slow.
+ */
+inline int dosVesaEngineFormatRank(const VesaDirectMode &mode) {
+	switch (dosVesaBytesPerPixel(mode.bpp)) {
+	case 4:
+		return 0;
+	case 2:
+		return mode.greenSize == 6 ? 1 : 2;
+	default:
+		return 3;
+	}
+}
+
+/**
  * The mode for a game screen of a direct color format: the smallest that holds it, first among
  * the modes in the game's own format, then those with as many bytes a pixel, then (for a game of
  * three or four bytes a pixel) the other true color ones, and last the high color ones, which it

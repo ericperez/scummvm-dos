@@ -218,6 +218,52 @@ public:
 		                 Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0));
 	}
 
+	void test_engines_are_offered_32_bits_for_a_24_bit_mode() {
+		TS_ASSERT_EQUALS(dosVesaEngineFormat(directMode(640, 480, 24, 8, 16, 8, 8, 8, 0)),
+		                 Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24));
+		TS_ASSERT_EQUALS(dosVesaEngineFormat(directMode(640, 480, 24, 8, 0, 8, 8, 8, 16)),
+		                 Graphics::PixelFormat(4, 8, 8, 8, 8, 0, 8, 16, 24));
+		// The other depths as the card lays them out
+		TS_ASSERT_EQUALS(dosVesaEngineFormat(directMode(640, 480, 32, 8, 16, 8, 8, 8, 0)),
+		                 Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24));
+		TS_ASSERT_EQUALS(dosVesaEngineFormat(directMode(640, 480, 16, 5, 11, 6, 5, 5, 0)),
+		                 Graphics::PixelFormat(2, 5, 6, 5, 0, 11, 5, 0, 0));
+	}
+
+	void test_engines_are_offered_16_bits_before_a_converted_24_bit_mode() {
+		const int argb32 = dosVesaEngineFormatRank(directMode(640, 480, 32, 8, 16, 8, 8, 8, 0));
+		const int rgb565 = dosVesaEngineFormatRank(directMode(640, 480, 16, 5, 11, 6, 5, 5, 0));
+		const int rgb555 = dosVesaEngineFormatRank(directMode(640, 480, 15, 5, 10, 5, 5, 5, 0));
+		const int rgb24 = dosVesaEngineFormatRank(directMode(640, 480, 24, 8, 16, 8, 8, 8, 0));
+		TS_ASSERT_LESS_THAN(argb32, rgb565);
+		TS_ASSERT_LESS_THAN(rgb565, rgb555);
+		TS_ASSERT_LESS_THAN(rgb555, rgb24);
+		TS_ASSERT_EQUALS(rgb24, 3);
+	}
+
+	void test_32_bit_pixels_are_copied_to_24_bits() {
+		const Graphics::PixelFormat argb(4, 8, 8, 8, 8, 16, 8, 0, 24);
+		const Graphics::PixelFormat rgb24(3, 8, 8, 8, 0, 16, 8, 0, 0);
+		TS_ASSERT(dosVesaDrops32To24(argb, rgb24));
+		TS_ASSERT(!dosVesaDrops32To24(Graphics::PixelFormat(4, 8, 8, 8, 8, 24, 16, 8, 0), rgb24));  // RGBA8888
+		TS_ASSERT(!dosVesaDrops32To24(argb, Graphics::PixelFormat(3, 8, 8, 8, 0, 0, 8, 16, 0)));   // BGR
+		TS_ASSERT(!dosVesaDrops32To24(argb, Graphics::PixelFormat(2, 5, 6, 5, 0, 11, 5, 0, 0)));
+
+		const uint32 pixels[] = { argb.ARGBToColor(255, 0x12, 0x34, 0x56), argb.ARGBToColor(0, 0xFE, 0x01, 0x80) };
+		byte converted[7] = { 0, 0, 0, 0, 0, 0, 0xAA };
+		dosVesaCopy32To24(converted, (const byte *)pixels, 2);
+		for (int index = 0; index < 2; index++) {
+			uint32 color = converted[index * 3] | converted[index * 3 + 1] << 8 | converted[index * 3 + 2] << 16;
+			uint8 red, green, blue, expectedRed, expectedGreen, expectedBlue;
+			rgb24.colorToRGB(color, red, green, blue);
+			argb.colorToRGB(pixels[index], expectedRed, expectedGreen, expectedBlue);
+			TS_ASSERT_EQUALS(red, expectedRed);
+			TS_ASSERT_EQUALS(green, expectedGreen);
+			TS_ASSERT_EQUALS(blue, expectedBlue);
+		}
+		TS_ASSERT_EQUALS(converted[6], 0xAA);  // nothing written past the last pixel
+	}
+
 	void test_a_true_color_game_gets_the_smallest_true_color_mode() {
 		const VesaDirectMode modes[] = {
 			directMode(640, 480, 16, 5, 11, 6, 5, 5, 0),

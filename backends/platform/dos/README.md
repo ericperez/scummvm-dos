@@ -121,7 +121,9 @@ last bytes of a file.
   centered in 640x480 instead, for a card whose 13h does not work.
 * **True color** (24/32-bit): a 24 or 32-bit game gets the card's smallest true color mode that holds it, in the
   game's own format if the card has it, else converted with `crossBlit()` (`dos_truecolor`). A 32-bit mode's free byte
-  counts as alpha, so its format is the usual ARGB8888. With no true color mode that holds it, such a game is converted to the smallest high color mode that does.
+  counts as alpha, so its format is the usual ARGB8888. A 24-bit mode is offered to engines as 32 bits and converted
+  (ScummVM's thumbnails and screenshots take no 3-byte pixels), after the 16-bit formats: a game that takes 16 bits,
+  as Blade Runner, gets a 16-bit mode, without the conversion. With no true color mode that holds it, such a game is converted to the smallest high color mode that does.
 * **High color** (15/16-bit): the card's direct color modes, RGB565 ahead of 555 (`dos_16bit`). When no high color mode
   holds the game, it is dithered into 256 colors (`dos-dither.h`: a fixed 6x7x6 palette and a 4x4 Bayer pattern tied to
   the screen position; `dos_16bit_fallback`). The overlay uses a fixed 3-3-2 palette in 256 color modes.

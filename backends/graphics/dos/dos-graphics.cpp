@@ -656,17 +656,10 @@ Common::List<Graphics::PixelFormat> DOSGraphicsManager::getSupportedFormats() co
 	Common::List<Graphics::PixelFormat> list;
 	for (int pass = 0; pass < 4; pass++) {
 		for (int i = 0; i < _directCount; i++) {
-			const int bytesPerPixel = dosVesaBytesPerPixel(_direct[i].bpp);
-			const bool wanted[] = {
-				bytesPerPixel == 4,
-				bytesPerPixel == 3,
-				bytesPerPixel == 2 && _direct[i].greenSize == 6,
-				bytesPerPixel == 2 && _direct[i].greenSize != 6
-			};
-			if (!wanted[pass])
+			if (dosVesaEngineFormatRank(_direct[i]) != pass)
 				continue;
 
-			Graphics::PixelFormat f = modeFormat(_direct[i]);
+			Graphics::PixelFormat f = dosVesaEngineFormat(_direct[i]);
 			bool seen = false;
 			for (const auto &g : list) {
 				if (g == f)
@@ -2472,6 +2465,9 @@ void DOSGraphicsManager::convertGameRun(byte *dst, const byte *src, int count) {
 			shownPixels[index] = _lutGame[gamePixels[index]];
 	} else if (_screen.format == _physFormat) {
 		memcpy(dst, src, (size_t)count * _physBpp);
+	} else if (dosVesaDrops32To24(_screen.format, _physFormat)) {
+		// crossBlit() takes each pixel apart: about 8 times slower
+		dosVesaCopy32To24(dst, src, count);
 	} else {
 		Graphics::crossBlit(dst, src, count * _physBpp, count * _screen.format.bytesPerPixel, count, 1, _physFormat, _screen.format);
 	}
