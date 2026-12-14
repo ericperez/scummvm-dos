@@ -62,7 +62,8 @@ void Events::runGame() {
 
 	// Main game loop
 	Common::Event e;
-	while (!_views.empty() && !shouldQuit()) {
+	while (!_views.empty()) {
+		// Polled before shouldQuit() is checked: a quit event quitGame() queued left for the launcher would quit it
 		while (g_system->getEventManager()->pollEvent(e)) {
 			if (e.type == Common::EVENT_QUIT ||
 				e.type == Common::EVENT_RETURN_TO_LAUNCHER) {
@@ -73,7 +74,7 @@ void Events::runGame() {
 			processEvent(e);
 		}
 
-		if (_views.empty())
+		if (_views.empty() || shouldQuit())
 			break;
 
 		g_system->delayMillis(10);
