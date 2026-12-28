@@ -51,6 +51,8 @@
 #                   same in 256 colors, dos_gui_depth=8)
 #   crash           a crash (SCUMMVM_DOS_CRASHAT) still prints DJGPP's traceback, and leaves the Sound Blaster silent:
 #                   its DMA channel stops
+#   lowmem          too little RAM, and no swap file: the program ends with a message naming the size it tried to
+#                   allocate and the RAM the system has, not with a crash (lowmemsdl: the same on the SDL3 build)
 #   sbsilence       the Sound Blaster left playing by another program (as after a crash) is stopped as the program
 #                   starts, before anything else (--version)
 #   audiolag        the silence the Sound Blaster plays while the program starts is not counted as falling behind it,
@@ -62,10 +64,10 @@
 # Prints "DOSTEST <name> OK". Environment:
 #   DOS_BUILD       the build whose dist/ is run (default: build-dos-stable)
 #   TESTBED_BUILD   for plugadd, plugsmoke, mpt, mptdxe, nomouse, shot, shake, truecolor, notruecolor, truecolor2x, truecolor24,
-#                   overlaytwice, overlaytwice8, crash, sbsilence, names, nameslfn, joy, joyport, features and drives
+#                   overlaytwice, overlaytwice8, crash, lowmem, sbsilence, names, nameslfn, joy, joyport, features and drives
 #                   (default: build-dos-testbed)
 #   SDL_BUILD       for sdl, rtlsdl, scalesdl, fillsdl, edidsdl, palsdl, mptdxesdl, nomousesdl, shotsdl, namessdl, joysdl,
-#                   featuressdl and drivessdl
+#                   featuressdl, drivessdl and lowmemsdl
 #                   (default: build-dos-sdl-testbed)
 #   KEEP=1          keep the run folder afterwards
 . "$(dirname "$0")/common.sh"
@@ -78,8 +80,8 @@ DOS_BUILD=${DOS_BUILD:-$SRC/build-dos-stable}
 case "$NAME" in
   # These need no game data: the Testbed engine (build-dos-testbed, made with ENGINES_ONLY=testbed) is detected by
   # an empty file called TESTBED
-  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|truecolor|notruecolor|truecolor2x|truecolor24|overlaytwice|overlaytwice8|crash|sbsilence|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
-  sdl|rtlsdl|scalesdl|fillsdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl)
+  plugadd|plugsmoke|mpt|mptdxe|nomouse|shot|shake|truecolor|notruecolor|truecolor2x|truecolor24|overlaytwice|overlaytwice8|crash|lowmem|sbsilence|testbed|config|names|nameslfn|joy|joyport|features|drives) DOS_BUILD=${TESTBED_BUILD:-$SRC/build-dos-testbed} ;;
+  sdl|rtlsdl|scalesdl|fillsdl|edidsdl|palsdl|mptdxesdl|nomousesdl|shotsdl|testbedsdl|configsdl|namessdl|joysdl|featuressdl|drivessdl|lowmemsdl)
     DOS_BUILD=${SDL_BUILD:-$SRC/build-dos-sdl-testbed} ;;
   plug*|pageflip*) DOS_BUILD=${PLUGIN_BUILD:-$SRC/build-dos-stable} ;;
   # The local web server is only in a build made with DOS_NO_NETWORK=0 (build-dos-testbed-net)
@@ -985,6 +987,26 @@ case "$NAME" in
     RUNNING=$(echo "$OUT" | grep "DMACHECK: channel")
     [ -z "$RUNNING" ] || fail "after the crash: $RUNNING"
     ok "DJGPP's traceback printed, the sound card's DMA stopped"
+    ;;
+
+  lowmem|lowmemsdl)
+    # CWSDPMI.EXE is loaded first without its swap file (-s-), which would make up for the missing RAM
+    write_conf "$CONF" 20
+    printf '[scummvm]\r\n\r\n' > "$RUN/SCUMMVM.INI"
+    build_dos_program "$TESTS_DIR/dos-programs/dosrun.c" DOSRUN.EXE
+    run_dosbox "$CONF" 90 -c "mount c $RUN" -c "c:" -c "CWSDPMI.EXE -p -s-" -c "set SCUMMVM_DOS_QUITAT=12" \
+      -c 'DOSRUN.EXE SCUMMVM.EXE -d1 > OUT.TXT' -c "exit"
+    [ -f "$RUN/OUT.TXT" ] || fail "no output from DOSRUN.EXE"
+    OUT=$(tr -d '\r' < "$RUN/OUT.TXT")
+    echo "$OUT" | grep -q "Exiting due to signal" && fail "the program crashed"
+    echo "$OUT" | grep -q "DOSRUN: exit status 1$" || fail "the program did not end with status 1"
+    [ "$(echo "$OUT" | grep -c "ScummVM ran out of memory")" = 1 ] || fail "not one out of memory message"
+    TRIED=$(echo "$OUT" | sed -n 's/^It tried to allocate \([0-9]*\) KB more, .*/\1/p')
+    [ "${TRIED:-0}" -gt 0 ] || fail "the message does not say how much was asked for"
+    INSTALLED=$(echo "$OUT" | sed -n 's/^This system has \([0-9]*\) KB of RAM.*/\1/p')
+    [ "${INSTALLED:-0}" -gt 16384 ] && [ "$INSTALLED" -le 20480 ] || fail "the message says ${INSTALLED:-no} KB of RAM, not about 20 MB"
+    program_log | grep -q "ScummVM ran out of memory" || fail "the message is not in the log"
+    ok "it tried to allocate $TRIED KB on a system with $INSTALLED KB"
     ;;
 
   sbsilence)

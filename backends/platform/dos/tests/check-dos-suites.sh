@@ -22,6 +22,7 @@ blaster.h  DosBlasterTestSuite  17 platform/dos/dos-blaster.h
 vesa.h     DosVesaTestSuite     26 graphics/dos/dos-vesainfo.h
 dmaclock.h DosDmaClockTestSuite 20 mixer/dos/dos-dmaclock.h
 drives.h   DosDrivesTestSuite   7  platform/dos/dos-drives.h
+memory.h   DosMemoryTestSuite   6  platform/dos/dos-memory.h
 "
 
 grep -q 'test/backends/dos/\*\.h' "$SRC/test/module.mk" || fail "test/module.mk does not list test/backends/dos/*.h"
