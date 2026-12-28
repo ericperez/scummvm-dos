@@ -27,6 +27,7 @@
 
 #include <sys/nearptr.h>
 
+#include "backends/platform/dos/dos-memory.h"
 #include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/sdl/dos/dos.h"
 #include "base/main.h"
@@ -39,6 +40,7 @@ int main(int argc, char *argv[]) {
 	// SDL's DOS video and audio drivers reach the screen and the DMA buffers
 	// through the flat data segment (SDL_main.h does this when it provides main())
 	__djgpp_nearptr_enable();
+	dosReserveMemory();
 
 	g_system = new OSystem_SDL_DOS();
 	assert(g_system);

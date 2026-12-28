@@ -23,6 +23,7 @@ video, input and PCM; SDL3's DOS support is still pre-alpha, so that build is op
 | Savegames | `backends/saves/dos/dos-saves.cpp` | same |
 | Local web server (Watt-32) | `backends/platform/dos/dos-net.cpp` | same |
 | Plug-ins (DXE3) | `backends/plugins/dos/` | same |
+| Out of memory | `backends/platform/dos/dos-memory.cpp` | same |
 
 The parts that are arithmetic or byte layouts are kept in headers with no DOS calls in them (`dos-keymap.h`,
 `dos-scancodes.h`, `dos-cd.h`, `dos-blaster.h`, `dos-dmaclock.h`, `dos-vesainfo.h`, `dos-dither.h`, `dos-modes.h`,
@@ -153,6 +154,15 @@ last bytes of a file.
   `AudioCDManager::isAudioDiscInDrive()` (a new call, false elsewhere) lets engines skip the "rip your tracks" dialog
   when a disc with music is in the drive. The drive plays into the sound card's CD input, so when `BLASTER` names an SB16
   or SB Pro with that input muted, it is raised while CD audio plays and put back on exit.
+
+## Out of memory
+
+A failed `malloc()`, `calloc()`, `realloc()` or `new` leaves the program with status 1 and a message: the size asked for,
+what is in use, and the RAM the system has (`dos-memory.cpp`). The linker's `--wrap` (`module.mk`) catches the calls of
+the program, its libraries and the plug-ins, so code that would carry on after a failed allocation does not get to.
+Sizes of 2 GB or more, which only a bug or a damaged file asks for, still fail as usual. With less than about 13 MB
+free (SDL3 build: 15 MB) and no swap file the program does not load at all: DJGPP's loader says `Load error: no DPMI
+memory`, or nothing if only the stack does not fit.
 
 ## Input
 

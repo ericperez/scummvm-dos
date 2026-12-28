@@ -64,6 +64,7 @@
 #include "backends/platform/dos/dos-backend.h"
 #include "backends/events/dos/dos-keyboard.h"
 #include "backends/mixer/dos/dos-mixer.h"
+#include "backends/platform/dos/dos-memory.h"
 #include "backends/platform/dos/dos-mousecheck.h"
 #include "backends/platform/dos/dos-openmpt.h"
 #include "backends/platform/dos/dos-testing.h"
@@ -596,7 +597,7 @@ void OSystem_DOS::logMessage(LogMessageType::Type type, const char *message) {
 	// Text printed in a graphics mode shows as garbage
 	const bool graphics = _dosGfx && _dosGfx->isGraphicsMode();
 
-	if (type == LogMessageType::kError) {
+	if (graphics && type == LogMessageType::kError) {
 		strncpy(_lastError, message, sizeof(_lastError) - 1);
 		_lastError[sizeof(_lastError) - 1] = '\0';
 	}
@@ -662,6 +663,7 @@ bool OSystem_DOS::hasFeature(Feature feature) {
 int main(int argc, char *argv[]) {
 	// Before anything else: a crash may have left the Sound Blaster playing
 	dosSoundBlasterSilence();
+	dosReserveMemory();
 
 	g_system = new OSystem_DOS();
 	assert(g_system);

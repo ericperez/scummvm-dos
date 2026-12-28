@@ -4,6 +4,7 @@ ifdef DOS_SDL
 # --backend=sdl: SDL3 does video, input and PCM output (backends/platform/sdl/dos); the rest comes from here
 MODULE_OBJS := \
 	dos-files.o \
+	dos-memory.o \
 	dos-mousecheck.o \
 	dos-opl.o \
 	dos-testing.o
@@ -14,10 +15,14 @@ else
 MODULE_OBJS := \
 	dos.o \
 	dos-files.o \
+	dos-memory.o \
 	dos-mousecheck.o \
 	dos-opl.o \
 	dos-testing.o
 endif
+
+# Failed allocations end the program with a message (dos-memory.cpp)
+LDFLAGS += -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc
 
 # Plug-ins: the export table made by dos.mk, linked ahead of the libraries so what it names is taken from them;
 # and the program's side of OPENMPT.DXE (libopenmpt as a module of its own, dos.mk)

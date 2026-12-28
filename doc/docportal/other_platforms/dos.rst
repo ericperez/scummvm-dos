@@ -272,6 +272,7 @@ There are some additional configuration keys for the DOS port. Set them in the :
 Known Limitations
 =================
 
+- If the computer runs out of memory, ScummVM exits with a message that says how much memory it tried to allocate and how much the computer has. ``Load error: no DPMI memory`` means that there is not even enough memory to load the program.
 - "Cloud" functionality is not supported on ScummVM for DOS. The local web server works with a network card (running a DOS packet driver), in a build made with networking (see `Network`_).
 - Hpl1, Thimbleweed Park and The Watchmaker are not included because they need OpenGL. Macs2 is not included, because it needs a debugger that cannot run on DOS.
 - Cutscenes in the VP8 or VP9 video formats, used by some SLUDGE games, are skipped.
