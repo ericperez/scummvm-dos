@@ -85,6 +85,7 @@ public:
 	void processTimeAndDate(TimeDate &td, bool skipRecord);
 	void processMillis(uint32 &millis, bool skipRecord);
 	void processScreenUpdate();
+	bool shouldSkipFrame() const;
 	void processGameDescription(const ADGameDescription *desc);
 	bool processAutosave();
 	Common::SeekableReadStream *processSaveStream(const Common::String & fileName);
@@ -240,6 +241,7 @@ private:
 	NullMixerManager *_fakeMixerManager;
 	GUI::OnScreenDialog *_controlPanel;
 	Common::RecorderEvent _nextEvent;
+	uint _repeatedMillis;	// Requests of the time since the last recorded event was used
 
 	void setFileHeader();
 	void setGameMd5(const ADGameDescription *gameDesc);
@@ -262,13 +264,18 @@ private:
 
 	bool checkForKeyCode(const Common::Event &event);
 	/**
-	 * @return false because we don't want to remap the given event again. This already happened on
-	 * recording the event. We record the custom events already, not the raw backend events.
+	 * Recorded events were mapped when they were recorded and must not be mapped again.
+	 * Raw input added to a record file has not been mapped yet.
 	 */
-	bool allowMapping() const override { return false; }
+	bool allowMapping() const override { return _deliveringRawInput; }
+	bool _deliveringRawInput = false;
 
 	volatile uint32 _lastMillis;
 	uint32 _lastMixerTime;
+	uint32 _lastPresentTime = 0;
+	uint32 _idleClock = 0;
+	uint32 _idleSince = 0;
+	uint32 _idlePolls = 0;
 	uint32 _lastScreenshotTime;
 	uint32 _screenshotPeriod;
 	Common::PlaybackFile *_playbackFile;

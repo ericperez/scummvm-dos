@@ -19,6 +19,9 @@
  *
  */
 
+#include "common/algorithm.h"
+
+#include "engines/nancy/cursor.h"
 #include "engines/nancy/nancy.h"
 #include "engines/nancy/resource/iff.h"
 #include "engines/nancy/input.h"
@@ -110,10 +113,10 @@ void SceneStream::processRecords() {
 	_actionManager.processActionRecords();
 }
 
-void SceneStream::onSave() {
+void SceneStream::onSave(const Common::String &saveName) {
 #ifdef ENABLE_NANCY_V4
 	if (_scriptScene) {
-		_scriptScene->onSave();
+		_scriptScene->onSave(saveName);
 	}
 #endif
 }
@@ -188,7 +191,17 @@ bool SceneStream::loadScriptedScene() {
 		return false;
 	}
 
+	// The outgoing scene goes before the script of the new one runs
 	beginScene();
+
+	NancySceneState.getStreams().beginSceneLoad(scriptScene);
+	const bool isActive = scriptScene->activate();
+	NancySceneState.getStreams().endSceneLoad();
+
+	if (!isActive) {
+		error("Stream %s: scene %s has no summary", _name.c_str(), _sceneName.c_str());
+	}
+
 	_scriptScene = scriptScene;
 
 	Script::SummaryRecord *summary = _scriptScene->getSummary();
@@ -220,6 +233,8 @@ void SceneStream::beginScene() {
 
 	_sceneName = _nextSceneName;
 	_sceneInfo.frameID = _nextFrameID;
+	_backgroundName.clear();
+	_sceneStartTime = g_nancy->getTotalPlayTime();
 
 	// Numbered scenes are named after their number
 	_sceneInfo.sceneID = kNoSceneID;
@@ -232,6 +247,10 @@ void SceneStream::beginScene() {
 	if (NancySceneState.getNDUI()) {
 		NancySceneState.getNDUI()->requestAutosave();
 	}
+}
+
+uint32 SceneStream::getSceneTime() const {
+	return g_nancy->getTotalPlayTime() - _sceneStartTime;
 }
 
 void SceneStream::loadBackground(const Common::Path &videoFile) {
@@ -281,6 +300,7 @@ bool SceneStream::loadScene() {
 
 	beginScene();
 
+	_backgroundName = videoFile;
 	if (!videoFile.empty() && !videoFile.equalsIgnoreCase("NO_BG")) {
 		loadBackground(videoFile);
 	}
@@ -535,6 +555,9 @@ void SceneStreamManager::begin(const Common::String &name, const Common::String 
 
 	SceneStream *stream = new SceneStream(name, flags, zOffset);
 	stream->changeScene(sceneName, frameID);
+#ifdef ENABLE_NANCY_V4
+	stream->setInputOrder(takeRecordOrder());
+#endif
 
 	if (flags.runsFirst) {
 		_streams.insert_at(0, stream);
@@ -580,6 +603,18 @@ void SceneStreamManager::loadNow(const Common::String &name) {
 	SceneStream *running = _running;
 	_running = stream;
 	stream->loadNextScene();
+	_running = running;
+}
+
+void SceneStreamManager::runNow(const Common::String &name) {
+	SceneStream *stream = find(name);
+	if (!stream) {
+		return;
+	}
+
+	SceneStream *running = _running;
+	_running = stream;
+	stream->update();
 	_running = running;
 }
 
@@ -674,14 +709,26 @@ void SceneStreamManager::changeScene(const Common::String &name, const Common::S
 	SceneStream *stream = name.empty() ? _running : find(name);
 	if (stream) {
 		stream->changeScene(sceneName, frameID);
-#ifdef ENABLE_NANCY_V4
 	} else if (name.empty() || name.equalsIgnoreCase(getMainStreamName())) {
-		// Nancy20 has scenes of the main stream that go by name
 		SceneStream *running = _running;
 		_running = nullptr;
-		NancySceneState.changeScene(sceneName, frameID);
-		_running = running;
+#ifdef ENABLE_NANCY_V4
+		// Nancy20 has scenes of the main stream that go by name
+		if (g_nancy->getGameType() >= kGameTypeNancy19) {
+			NancySceneState.changeScene(sceneName, frameID);
+			_running = running;
+			return;
+		}
 #endif
+
+		// Nancy17-18 number the scenes of the main stream
+		SceneChangeDescription scene;
+		if (parseSceneName(sceneName, scene.sceneID)) {
+			scene.frameID = frameID;
+			NancySceneState.changeScene(scene);
+		}
+
+		_running = running;
 	} else if (!hasJustEnded(name)) {
 		// A stream can end itself and change its scene in the same frame, like
 		// Dossier1 scene 1003 when its phone message is done
@@ -691,6 +738,13 @@ void SceneStreamManager::changeScene(const Common::String &name, const Common::S
 
 Common::String SceneStreamManager::getSceneName(const Common::String &name) const {
 	if (name.equalsIgnoreCase(getMainStreamName())) {
+#ifdef ENABLE_NANCY_V4
+		// Nancy22's managers run before the scene of a saved game loads, and
+		// wait for one to be there
+		if (g_nancy->getGameType() >= kGameTypeNancy19 && !findScriptScene(name)) {
+			return Common::String();
+		}
+#endif
 		return NancySceneState.getMainSceneName();
 	}
 
@@ -723,7 +777,13 @@ double SceneStreamManager::getSceneTime(const Common::String &name) const {
 	}
 #endif
 
-	return -1.0;
+	// Nancy17-18
+	const SceneStream *stream = find(name);
+	if (stream) {
+		return stream->getSceneTime() / 1000.0;
+	}
+
+	return name.equalsIgnoreCase(getMainStreamName()) ? NancySceneState._timers.sceneTime.getTotalMilliseconds() / 1000.0 : -1.0;
 }
 
 int SceneStreamManager::getSceneFrame(const Common::String &name) const {
@@ -734,7 +794,52 @@ int SceneStreamManager::getSceneFrame(const Common::String &name) const {
 	}
 #endif
 
-	return -1;
+	// Nancy17-18
+	SceneStream *stream = find(name);
+	if (stream) {
+		return stream->getSceneInfo().frameID;
+	}
+
+	return name.equalsIgnoreCase(getMainStreamName()) ? NancySceneState.getMainSceneInfo().frameID : -1;
+}
+
+Common::String SceneStreamManager::getBackgroundName(const Common::String &name) const {
+#ifdef ENABLE_NANCY_V4
+	const Script::SceneContext *scene = findScriptScene(name);
+	if (scene && scene->getSummary()) {
+		return scene->getSummary()->getBackgroundName();
+	}
+#endif
+
+	// Nancy17-18
+	const SceneStream *stream = find(name);
+	if (stream) {
+		return stream->getBackgroundName().toString();
+	}
+
+	return name.equalsIgnoreCase(getMainStreamName()) ? NancySceneState.getSceneSummary().videoFile.toString() : Common::String();
+}
+
+Common::String SceneStreamManager::getCreatorName(const Common::String &name) const {
+	for (const SceneStream::Child &child : _mainStreamChildren) {
+		if (child.name.equalsIgnoreCase(name)) {
+			return getMainStreamName();
+		}
+	}
+
+	for (const SceneStream *stream : _streams) {
+		if (!stream || stream->isEnded()) {
+			continue;
+		}
+
+		for (const SceneStream::Child &child : stream->_children) {
+			if (child.name.equalsIgnoreCase(name)) {
+				return stream->getName();
+			}
+		}
+	}
+
+	return Common::String();
 }
 
 // Nancy17 to Nancy25 take an item out of the inventory while its scene is up, in
@@ -886,6 +991,177 @@ bool SceneStreamManager::handleInput(NancyInput &input, bool beforeMainStream) {
 	return false;
 }
 
+#ifdef ENABLE_NANCY_V4
+
+// A record of one of the streams, or with no record, a stream that keeps the
+// input from the ones behind it. That stream comes just behind its scene.
+struct ScriptInputEntry {
+	Script::Record *record;
+	SceneStream *stream;
+	double z;
+	uint32 order;
+};
+
+// The frontmost first; at the same z, the one that came last
+static bool isScriptInputInFront(const ScriptInputEntry &a, const ScriptInputEntry &b) {
+	return a.z != b.z ? a.z > b.z : a.order > b.order;
+}
+
+// Only clicks can be taken by a record; the rest goes to every record in front
+// of a stream that keeps the input, and past it when a button comes up
+static void sendScriptMouseEvent(const Common::Array<ScriptInputEntry> &entries, int event, const Common::Point32 &point, bool inViewport, SceneStream *&running) {
+	const bool canBeTaken = event == Script::kEventLeftClick || event == Script::kEventRightClick;
+	const bool isRelease = event == Script::kEventLeftUp || event == Script::kEventRightUp;
+
+	for (const ScriptInputEntry &entry : entries) {
+		if (!entry.record) {
+			if (isRelease) {
+				continue;
+			}
+
+			break;
+		}
+
+		running = entry.stream;
+		if (entry.record->sendMouseEvent((Script::RecordEvent)event, point, inViewport) && canBeTaken) {
+			break;
+		}
+	}
+
+	running = nullptr;
+}
+
+// Each event is passed to the records from front to back, until one of them
+// handles it. A stream that captures the input stops every event except button
+// and key releases, so the records behind it don't get them. Mouse movement only
+// reaches the records in front of such a stream. The cursor comes from the first
+// record that sets one; when a capturing stream is reached first, it is the
+// normal cursor.
+void SceneStreamManager::handleScriptInput(NancyInput &input) {
+	Script::SceneContext *mainScene = NancySceneState.getScriptScene();
+	if (!mainScene) {
+		return;
+	}
+
+	Common::Array<ScriptInputEntry> entries;
+	for (SceneStream *stream : _streams) {
+		Script::SceneContext *scene = stream ? stream->getScriptScene() : mainScene;
+		if (!scene || (stream && stream->isEnded())) {
+			continue;
+		}
+
+		const int32 zOffset = scene->getZOffset();
+		for (Script::Record *record : scene->getInputOrder()) {
+			const ScriptInputEntry entry = { record, stream, record->getZ() + zOffset, record->getDrawOrder() };
+			entries.push_back(entry);
+		}
+
+		// The stream is just behind its scene, whose background is at -1
+		if (stream && stream->getFlags().capturesInput) {
+			const ScriptInputEntry entry = { nullptr, stream, zOffset - 1.0, stream->getInputOrder() };
+			entries.push_back(entry);
+		}
+	}
+
+	Common::sort(entries.begin(), entries.end(), isScriptInputInFront);
+
+	Common::Point32 point;
+	const bool inViewport = Script::SceneContext::getViewportMouse(input, point);
+
+	for (const ScriptInputEntry &entry : entries) {
+		if (!entry.record) {
+			break;
+		}
+
+		_running = entry.stream;
+		entry.record->sendMouseMove(point, inViewport);
+	}
+
+	// The UI that took the mouse already picked the cursor
+	if (input.mousePos.x >= 0) {
+		for (const ScriptInputEntry &entry : entries) {
+			if (!entry.record) {
+				g_nancy->_cursor->setCursorType(CursorManager::kNormal);
+				break;
+			}
+
+			uint cursorType = 0;
+			bool isHot = false;
+			_running = entry.stream;
+			if (entry.record->sendChangeCursor(point, inViewport, cursorType, isHot)) {
+				g_nancy->_cursor->setCursorType((CursorManager::CursorType)cursorType, true, isHot);
+				break;
+			}
+		}
+	}
+
+	if (input.input & NancyInput::kLeftMouseButtonDown) {
+		sendScriptMouseEvent(entries, Script::kEventLeftDown, point, inViewport, _running);
+	}
+
+	// A click goes out before the release of the button, as in the original
+	if (input.input & NancyInput::kLeftMouseButtonUp) {
+		sendScriptMouseEvent(entries, Script::kEventLeftClick, point, inViewport, _running);
+		sendScriptMouseEvent(entries, Script::kEventLeftUp, point, inViewport, _running);
+	}
+
+	if (input.input & NancyInput::kRightMouseButtonDown) {
+		sendScriptMouseEvent(entries, Script::kEventRightDown, point, inViewport, _running);
+	}
+
+	if (input.input & NancyInput::kRightMouseButtonUp) {
+		sendScriptMouseEvent(entries, Script::kEventRightClick, point, inViewport, _running);
+		sendScriptMouseEvent(entries, Script::kEventRightUp, point, inViewport, _running);
+	}
+
+	// Every record tracks mouse wheel events, one notch at a time; up is 1
+	if (input.input & NancyInput::kMouseWheel) {
+		const int notches = (input.input & NancyInput::kMouseWheelUp) ? 1 : -1;
+		for (const ScriptInputEntry &entry : entries) {
+			if (!entry.record) {
+				break;
+			}
+
+			_running = entry.stream;
+			entry.record->sendMouseScroll(point, inViewport, notches);
+		}
+	}
+
+	// The keys are the ones the main scene keeps track of
+	Common::Array<Script::SceneContext::KeyEvent> keyEvents;
+	mainScene->takeKeyEvents(input, keyEvents);
+	for (const Script::SceneContext::KeyEvent &keyEvent : keyEvents) {
+		for (const ScriptInputEntry &entry : entries) {
+			if (!entry.record) {
+				if (keyEvent.event == Script::kEventKeyUp) {
+					continue;
+				}
+
+				break;
+			}
+
+			_running = entry.stream;
+			if (entry.record->sendKeyEvent((Script::RecordEvent)keyEvent.event, keyEvent.key) && keyEvent.event == Script::kEventKey) {
+				break;
+			}
+		}
+	}
+
+	_running = nullptr;
+}
+
+bool SceneStreamManager::hasCapturingStream() const {
+	for (const SceneStream *stream : _streams) {
+		if (stream && !stream->isEnded() && stream->getFlags().capturesInput) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+#endif
+
 void SceneStreamManager::clear() {
 	for (SceneStream *stream : _streams) {
 		delete stream;
@@ -1016,7 +1292,7 @@ void SceneStreamManager::store() {
 				continue;
 			}
 
-			stream->onSave();
+			stream->onSave(g_nancy->getSaveName());
 			saved.name = stream->getName();
 			saved.lifetime = stream->getFlags().lifetime;
 			saved.capturesInput = stream->getFlags().capturesInput;
@@ -1066,6 +1342,9 @@ void SceneStreamManager::restore() {
 
 		SceneStream *stream = new SceneStream(saved.name, flags, saved.zOffset);
 		stream->changeScene(saved.sceneName, saved.frameID);
+#ifdef ENABLE_NANCY_V4
+		stream->setInputOrder(takeRecordOrder());
+#endif
 		stream->_children = saved.children;
 		_streams.push_back(stream);
 	}

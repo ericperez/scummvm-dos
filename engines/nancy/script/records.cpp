@@ -265,10 +265,11 @@ Common::Rect RecordGraphic::getDrawArea() {
 	return Common::Rect(viewport->screenPosition.width(), viewport->screenPosition.height());
 }
 
-void RecordGraphic::setScriptZ(double z, const SceneContext &context, uint32 recordOrder) {
+void RecordGraphic::setScriptZ(double z, const SceneContext &context, uint32 recordOrder, uint8 partOrder) {
 	const uint32 tieOrder = g_nancy->getGameType() < kGameTypeNancy26 ? recordOrder : 0;
-	if (tieOrder != getTieOrder()) {
+	if (tieOrder != getTieOrder() || partOrder != getPartOrder()) {
 		setTieOrder(tieOrder);
+		setPartOrder(partOrder);
 		g_nancy->_graphics->reorderObject(this);
 	}
 
@@ -304,6 +305,68 @@ Common::Rect getTransformedDest(const ScriptRect &dest, const ScriptMatrix &tran
 }
 
 static const uint32 kNoModColor = 0xFFFFFFFF;
+
+// Turns a part of an image into 32-bit ARGB texels. Pixels in the color that
+// stands for see-through become see-through black, as in the textures the
+// original makes from such images.
+static void makeTexels(const Graphics::ManagedSurface &image, const Common::Rect &region, bool hasAlpha, uint32 transColor, Common::Array<uint32> &texels) {
+	const uint32 colorMask = ~(uint32)(image.format.aMax() << image.format.aShift);
+
+	texels.resize(region.width() * region.height());
+	uint32 *texel = texels.data();
+	for (int y = region.top; y < region.bottom; ++y) {
+		for (int x = region.left; x < region.right; ++x, ++texel) {
+			const uint32 pixel = image.getPixel(x, y);
+			if (!hasAlpha && (pixel & colorMask) == transColor) {
+				*texel = 0;
+				continue;
+			}
+
+			byte a, r, g, b;
+			image.format.colorToARGB(pixel, a, r, g, b);
+			if (!hasAlpha) {
+				a = 0xFF;
+			}
+
+			*texel = ((uint32)a << 24) | ((uint32)r << 16) | ((uint32)g << 8) | b;
+		}
+	}
+}
+
+// Mixes the four texels nearest to a position where texel centers are at .5,
+// like a Direct3D sampler with linear filtering. The position is never left
+// of or above the first texel center by more than half a texel.
+static uint32 sampleBilinear(const uint32 *texels, int width, int height, double x, double y) {
+	// In 1/256 of a texel, and one texel further, so that the values stay positive
+	const int fixedX = (int)((x + 0.5) * 256.0);
+	const int fixedY = (int)((y + 0.5) * 256.0);
+	const int x0 = (fixedX >> 8) - 1;
+	const int y0 = (fixedY >> 8) - 1;
+	const uint32 fx = fixedX & 0xFF;
+	const uint32 fy = fixedY & 0xFF;
+
+	const int left = CLIP<int>(x0, 0, width - 1);
+	const int right = CLIP<int>(x0 + 1, 0, width - 1);
+	const uint32 *top = texels + CLIP<int>(y0, 0, height - 1) * width;
+	const uint32 *bottom = texels + CLIP<int>(y0 + 1, 0, height - 1) * width;
+
+	// The weights add up to 65536
+	const uint32 weightTopLeft = (256 - fx) * (256 - fy);
+	const uint32 weightTopRight = fx * (256 - fy);
+	const uint32 weightBottomLeft = (256 - fx) * fy;
+	const uint32 weightBottomRight = fx * fy;
+
+	uint32 result = 0;
+	for (int shift = 0; shift < 32; shift += 8) {
+		const uint32 sum = ((top[left] >> shift) & 0xFF) * weightTopLeft +
+			((top[right] >> shift) & 0xFF) * weightTopRight +
+			((bottom[left] >> shift) & 0xFF) * weightBottomLeft +
+			((bottom[right] >> shift) & 0xFF) * weightBottomRight;
+		result |= ((sum + 32768) >> 16) << shift;
+	}
+
+	return result;
+}
 
 // Shows a part of an image where the transform of its record puts it. A transform
 // that turns or resizes the picture has it drawn anew, into the area its corners
@@ -401,9 +464,52 @@ void placePicture(RecordGraphic &graphic, Graphics::ManagedSurface &image, const
 
 	// A picture in the format drawn into, which keeps its colors, gets copied
 	// as it is
-	const bool isCopied = image.format == out.format && modColor == kNoModColor;
 	const uint32 colorMask = ~(uint32)(image.format.aMax() << image.format.aShift);
 	const uint32 transColor = g_nancy->_graphics->getTransColor() & colorMask;
+
+	// The games set linear filtering after beginning their D3DX sprite, so a
+	// picture that is resized or turned is smoothed. The cards of the Raid game
+	// in Nancy24 are unreadable without it.
+	const bool isFiltered = !isMovedOnly;
+	const bool isCopied = image.format == out.format && modColor == kNoModColor && !isFiltered;
+
+	// Filtering mixes in the pixels around the part shown, like a texture of the
+	// whole image would
+	Common::Rect texelArea(source.left - 1, source.top - 1, source.right + 1, source.bottom + 1);
+	texelArea.clip(Common::Rect(image.w, image.h));
+
+	// Only the part of the picture the area drawn shows needs its texels, with
+	// the ones around it that filtering mixes in. The 16 tiles of Nancy25's map
+	// are 1000x1000, and the viewport shows a small part of them as it zooms.
+	if (canDraw && isFiltered) {
+		double minX = rowStartX;
+		double maxX = rowStartX;
+		double minY = rowStartY;
+		double maxY = rowStartY;
+		for (int corner = 1; corner < 4; ++corner) {
+			const double across = (corner & 1) ? out.w : 0.0;
+			const double down = (corner & 2) ? out.h : 0.0;
+			const double x = rowStartX + across * stepXAcross + down * stepXDown;
+			const double y = rowStartY + across * stepYAcross + down * stepYDown;
+			minX = MIN(minX, x);
+			maxX = MAX(maxX, x);
+			minY = MIN(minY, y);
+			maxY = MAX(maxY, y);
+		}
+
+		texelArea.clip(Common::Rect(
+			source.left + CLIP<int>((int)floor(minX) - 2, -kLimit, kLimit),
+			source.top + CLIP<int>((int)floor(minY) - 2, -kLimit, kLimit),
+			source.left + CLIP<int>((int)ceil(maxX) + 2, -kLimit, kLimit),
+			source.top + CLIP<int>((int)ceil(maxY) + 2, -kLimit, kLimit)));
+	}
+
+	const double texelOffsetX = source.left - texelArea.left;
+	const double texelOffsetY = source.top - texelArea.top;
+	Common::Array<uint32> texels;
+	if (canDraw && isFiltered) {
+		makeTexels(image, texelArea, hasAlpha, transColor, texels);
+	}
 
 	// A picture that is only moved gets copied with its tint by a faster way,
 	// when its pixel format allows: the intro of Resorting to Danger fades many
@@ -447,6 +553,16 @@ void placePicture(RecordGraphic &graphic, Graphics::ManagedSurface &image, const
 			}
 
 			if (sourceX < 0 || sourceX >= source.width() || sourceY < 0 || sourceY >= source.height()) {
+				continue;
+			}
+
+			if (isFiltered) {
+				const uint32 texel = sampleBilinear(texels.data(), texelArea.width(), texelArea.height(), texelOffsetX + pictureX, texelOffsetY + pictureY);
+				const uint alpha = texel >> 24;
+				if (alpha != 0) {
+					outRow[x] = out.format.ARGBToColor(alpha * modA / 255, ((texel >> 16) & 0xFF) * modR / 255, ((texel >> 8) & 0xFF) * modG / 255, (texel & 0xFF) * modB / 255);
+				}
+
 				continue;
 			}
 
@@ -906,7 +1022,9 @@ void NavLogicRecord::readCursor(int valueIndex) {
 void NavLogicRecord::readRef(int valueIndex) {
 	lua_State *L = getLua();
 
-	_ref = lua_isnil(L, valueIndex) ? nullptr : getContext().loadRef(luaL_checkstring(L, valueIndex));
+	// Recycled hotspots set an empty name to drop their Ref
+	const char *name = lua_isnil(L, valueIndex) ? "" : luaL_checkstring(L, valueIndex);
+	_ref = *name ? getContext().loadRef(name) : nullptr;
 }
 
 void NavLogicRecord::readTable(int tableIndex) {
@@ -1170,6 +1288,20 @@ OverrideRecord::~OverrideRecord() {
 	delete _canvas;
 }
 
+// OnSave(this, saveName), with nil for no name. Nancy21's ScriptingShortcuts_SC
+// writes down the puzzle scene being saved, so that loading it doesn't count
+// the puzzle twice.
+void OverrideRecord::onSave(const Common::String &saveName) {
+	lua_State *L = getLua();
+	if (saveName.empty()) {
+		lua_pushnil(L);
+	} else {
+		lua_pushstring(L, saveName.c_str());
+	}
+
+	callFunction("OnSave", 1);
+}
+
 bool OverrideRecord::setMessagingName(const Common::String &name, bool takeOver) {
 	if (name.equalsIgnoreCase(_messagingName) && !name.empty()) {
 		return true;
@@ -1211,6 +1343,27 @@ void OverrideRecord::readTable(int tableIndex) {
 
 		lua_pop(L, 1);
 	}
+}
+
+// The picture stories of the Dossier games (ARx.ActionPanel) play along a
+// timeline. A skipped one runs to the end of it, as the skip button of
+// Dossier2's does.
+bool OverrideRecord::isSkippable() const {
+	const GameType gameType = g_nancy->getGameType();
+	if ((gameType != kGameTypeNancyDossier1 && gameType != kGameTypeNancyDossier2) ||
+			!isActive() || !hasStarted() || isDone() || isStreamPaused()) {
+		return false;
+	}
+
+	lua_State *L = getLua();
+	OverrideRecord *record = const_cast<OverrideRecord *>(this);
+	record->pushStoredValue("objList");
+	record->pushStoredValue("length");
+	record->pushStoredValue("cTime");
+	const bool isPanel = lua_istable(L, -3) && lua_isnumber(L, -2) && lua_isnumber(L, -1);
+	const bool isPlaying = isPanel && lua_tonumber(L, -1) < lua_tonumber(L, -2);
+	lua_pop(L, 3);
+	return isPlaying;
 }
 
 bool OverrideRecord::hasMessagingName(const Common::String &name) {
@@ -1336,9 +1489,15 @@ void OverrideRecord::updateGraphics() {
 		memcpy(shown.getPixels(), _renderSurface.getPixels(), shown.pitch * shown.h);
 		_canvas->addChangedArea(changed);
 		_canvas->setNeedsRedraw(true);
+
+		const GraphicsManager::AlphaCoverage coverage = GraphicsManager::getAlphaCoverage(shown);
+		_isCanvasClear = coverage == GraphicsManager::kCoversNothing;
+		_canvas->setOpaque(coverage == GraphicsManager::kCoversAll);
 	}
 
-	_canvas->setVisible(true, false);
+	// The faders of Nancy24 stay up when they are done, the ones that fade in
+	// with nothing to see
+	_canvas->setVisible(!_isCanvasClear, false);
 }
 
 // this:Done()
@@ -1534,8 +1693,11 @@ void OverlayRecord::readTable(int tableIndex) {
 	Common::String treeName;
 	readField(L, tableIndex, "tree", treeName);
 
+	// A missing camera picture leaves the overlay empty until the script picks
+	// one: the credits of Nancy21 (scene s6410) start with a name that isn't one
 	Common::Rect defaultDest;
-	if (!loadCachedImage(imageName, treeName, _cachedImage, _image, &defaultDest)) {
+	if (!loadCachedImage(imageName, treeName, _cachedImage, _image, &defaultDest) &&
+			!treeName.equalsIgnoreCase(kPictureTreeName)) {
 		luaL_error(L, "Could not load overlay %s", imageName.c_str());
 	}
 
@@ -1951,6 +2113,18 @@ static int overlayDefaultRects(lua_State *L) {
 }
 
 #ifdef ENABLE_NANCY_V5
+// ar:Draw(table), Nancy26's Draw:OVL, e.g. for the contacts of the phone
+static int overlayDraw(lua_State *L) {
+	OverlayRecord *overlay = dynamic_cast<OverlayRecord *>(checkRecord(L, 1));
+	if (!overlay) {
+		return luaL_typerror(L, 1, "ND.Overlay");
+	}
+
+	luaL_checktype(L, 2, LUA_TTABLE);
+	overlay->drawCopy(2);
+	return 0;
+}
+
 // Returns the index of the copy, counting from 0
 int OverlayRecord::addCopy() {
 	Copy copy;
@@ -2127,6 +2301,8 @@ bool OverlayRecord::getField(const Common::String &key) {
 	} else if (key == "DefaultRects") {
 		lua_pushcfunction(L, overlayDefaultRects);
 #ifdef ENABLE_NANCY_V5
+	} else if (key == "Draw") {
+		lua_pushcfunction(L, overlayDraw);
 	} else if (key == "Copy") {
 		lua_pushcfunction(L, overlayCopy);
 	} else if (key == "DeleteCopy") {
@@ -2363,9 +2539,18 @@ void AnimOverlayRecord::updateEndTime() {
 	_endTime = getContext().getTime() + (_isHeld ? 0.0 : getNumSteps() * (1.0 - _progress) / _framesPerSecond);
 }
 
+// Nancy19 and Dossier1 start over from the first frame. Nancy20 goes on from
+// the frame it shows, which the scripts can set before it runs: the photo
+// counter of Nancy21's cell phone camera, a paused AnimOverlay per digit.
 void AnimOverlayRecord::runOnce() {
 	_numLoopsDone = 0;
-	beginLoop();
+	if (g_nancy->getGameType() < kGameTypeNancy20) {
+		beginLoop();
+		return;
+	}
+
+	updateProgress();
+	updateEndTime();
 }
 
 void AnimOverlayRecord::run(double sceneTime, double elapsedTime) {
@@ -2797,13 +2982,7 @@ void SoundRecord::run(double sceneTime, double elapsedTime) {
 	const bool hasPlayedThrough = _endTime <= sceneTime && !(_isLooping && g_nancy->getGameType() >= kGameTypeNancyDossier2);
 
 	if (hasPlayedThrough || _wasPreempted) {
-		// The caption goes with the sound, unless another one has replaced it
-		UI::NDUI::Manager *ui = NancySceneState.getNDUI();
-		if (!_caption.empty() && ui && ui->getCaption() == _caption) {
-			ui->setCaption(Common::String());
-		}
-
-		_caption.clear();
+		clearCaption();
 #ifdef ENABLE_NANCY_V5
 		if (_hasSentCaption) {
 			sendCaption(false);
@@ -2815,11 +2994,29 @@ void SoundRecord::run(double sceneTime, double elapsedTime) {
 }
 
 bool SoundRecord::prepareReset() {
+	clearCaption();
 	_endTime = 0.0;
 	_wasPreempted = false;
 	_isPlaying = false;
 	pickVariation();
 	return true;
+}
+
+// The caption also goes when the record is reset, or taken down with its scene,
+// even if the record isn't active anymore: the ring of a call from Nancy21's cell
+// phone stops when the call starts
+void SoundRecord::onDie() {
+	clearCaption();
+	Record::onDie();
+}
+
+void SoundRecord::clearCaption() {
+	UI::NDUI::Manager *ui = NancySceneState.getNDUI();
+	if (!_caption.empty() && ui && ui->getCaption() == _caption) {
+		ui->setCaption(Common::String());
+	}
+
+	_caption.clear();
 }
 
 // Scripts hand a record other sounds, or move it to another channel, and then
@@ -3199,6 +3396,8 @@ bool TextRecord::setField(const Common::String &key) {
 		applyDest();
 	} else if (key == "text") {
 		setText(luaL_checkstring(L, 3));
+	} else if (key == "useAutotext") {
+		_usesAutotext = lua_toboolean(L, 3) != 0;
 	} else if (key == "yOffset") {
 		_yOffset = -luaL_checknumber(L, 3);
 		_isDirty = true;
@@ -3347,6 +3546,10 @@ void MovieRecord::applyPosition() {
 			surface.clear(0);
 			_player.drawFrame(surface, source, Common::Point(0, 0));
 			_isFrameDrawn = true;
+
+			// The cinematics of Nancy24 come with alpha, and cover what is behind
+			// them: blending them over it every frame made them choppy
+			_graphic.setOpaque(GraphicsManager::getAlphaCoverage(surface) == GraphicsManager::kCoversAll);
 		}
 
 		_graphic.setTransparent(false);
@@ -3370,6 +3573,7 @@ void MovieRecord::applyPosition() {
 	Common::Rect clipped = source;
 	clipped.clip(Common::Rect(_frame.w, _frame.h));
 	placePicture(_graphic, _frame, clipped, _dest, transform, modColor);
+	_graphic.setOpaque(false);
 }
 
 void MovieRecord::runOnce() {
@@ -3630,7 +3834,7 @@ bool MovieRecord::setField(const Common::String &key) {
 	} else if (key == "visible") {
 		_isVisible = lua_toboolean(L, 3) != 0;
 	} else if (key == "frame") {
-		_player.goToFrame(clipFrame(luaL_checkint(L, 3)));
+		_player.seekInRange(clipFrame(luaL_checkint(L, 3)));
 		drawFrame();
 	} else {
 		return false;

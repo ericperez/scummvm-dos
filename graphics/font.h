@@ -22,6 +22,7 @@
 #ifndef GRAPHICS_FONT_H
 #define GRAPHICS_FONT_H
 
+#include "common/array.h"
 #include "common/str.h"
 #include "common/ustr.h"
 #include "common/rect.h"
@@ -75,6 +76,24 @@ enum WordWrapMode {
 TextAlign convertTextAlignH(TextAlign alignH, bool rtl);
 
 /**
+ * A point of the outline of a glyph, in pixels. The origin is on the baseline,
+ * and y goes up.
+ */
+struct GlyphPoint {
+	enum Type {
+		kOnCurve,
+		kConic,	/*!< Control point. Between two of them is a point on the curve, in the middle. */
+		kCubic	/*!< Control point, there are always two of them. */
+	};
+
+	float x, y;
+	Type type;
+};
+
+/** A closed line of a glyph, the first point follows the last one. */
+typedef Common::Array<GlyphPoint> GlyphContour;
+
+/**
  * Instances of this class represent a distinct font, with a built-in renderer.
  *
  * @todo Maybe move the high-level methods (drawString etc.) to a separate
@@ -124,6 +143,14 @@ public:
 	virtual int getFontLeading() const;
 
 	/**
+	 * Return the place of the underline of the font.
+	 *
+	 * @param offset     Pixels between the first row below the baseline and the underline.
+	 * @param thickness  Height of the underline in pixels.
+	 */
+	virtual void getUnderline(int &offset, int &thickness) const;
+
+	/**
 	 * Return the maximum width of the font.
 	 *
 	 * @return Maximum font width in pixels.
@@ -150,6 +177,13 @@ public:
 	virtual int getKerningOffset(uint32 left, uint32 right) const;
 
 	/**
+	 * Query the kerning offset between two characters without rounding.
+	 *
+	 * @return The horizontal displacement in 1/65536 pixels.
+	 */
+	virtual int getExactKerningOffset(uint32 left, uint32 right) const { return getKerningOffset(left, right) * 65536; }
+
+	/**
 	 * Calculate the bounding box of a character.
 	 *
 	 * It is assumed that the character shall be drawn at position (0, 0).
@@ -166,6 +200,16 @@ public:
 	 * @return The bounding box of the drawn glyph.
 	 */
 	virtual Common::Rect getBoundingBox(uint32 chr) const;
+
+	/**
+	 * Return the outline of a character.
+	 *
+	 * @param chr     The character to query.
+	 * @param outline The contours, there are none for a space.
+	 *
+	 * @return False if the font has no outlines, or not this character.
+	 */
+	virtual bool getGlyphOutline(uint32 chr, Common::Array<GlyphContour> &outline) const { return false; }
 
 	/**
 	 * Return the bounding box of a string drawn with drawString.
@@ -337,6 +381,8 @@ public:
 	 * line in lines contains a splitted word.
 	 */
 	int wordWrapText(const Common::U32String &str, int maxWidth, Common::Array<Common::U32String> &lines, Common::Array<bool> &lineContinuation, int initWidth = 0, uint32 mode = kWordWrapOnExplicitNewLines) const;
+	/** @overload */
+	int wordWrapText(const Common::String &str, int maxWidth, Common::Array<Common::String> &lines, Common::Array<bool> &lineContinuation, int initWidth = 0, uint32 mode = kWordWrapOnExplicitNewLines) const;
 
 	/**
 	 * Scales the single gylph at @p chr the given the @p scale and the pointer @p grayScaleMap to the grayscale array. It fills @p scaleSurface surface 

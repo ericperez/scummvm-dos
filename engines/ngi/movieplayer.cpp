@@ -43,21 +43,16 @@ MoviePlayer::~MoviePlayer() {
 	stop();
 }
 
-// CMoviePlayer::Render (1261B0)
+// CMoviePlayer::Render (1261B0): PP_Video_Render; ModalVideoPlayer draws the whole movie
 void MoviePlayer::render() {
-	warning("STUB/untested: PP_Video_Render");
 }
 
-// CMoviePlayer::Pause (1261BA)
+// CMoviePlayer::Pause (1261BA): PP_video_Pause, the modal player is not interrupted by the focus
 void MoviePlayer::pause() {
-	if (_playing && !_starting)
-		warning("STUB/untested: PP_video_Pause");
 }
 
-// CMoviePlayer::Resume (1261CE)
+// CMoviePlayer::Resume (1261CE): PP_video_Play, see Pause
 void MoviePlayer::resume() {
-	if (_playing && !_starting)
-		warning("STUB/untested: PP_video_Play");
 }
 
 // CMoviePlayer::FreeInterfaces (1261E2): PP_video_FreeInterfaces is the platform layer
@@ -73,7 +68,7 @@ bool MoviePlayer::initPlaying() {
 	const float volume = static_cast<float>(g_ngi->getSoundSetting());
 
 	// PP_Video_InitPlaying(path, volume, dontStretch): the movie code of the engine plays it whole
-	warning("STUB/untested: PP_Video_InitPlaying %s (volume %g, dontStretch %d): the AVI player of the engine plays it", path.toString().c_str(), volume, _dontStretch);
+	warning("STUB/untested: PP_Video_InitPlaying %s (volume %g, dontStretch %d): the AVI player of the engine plays it", transCyrillic(path.toString()), volume, _dontStretch);
 	if (!SearchMan.hasFile(path))
 		return false;
 
@@ -105,7 +100,7 @@ bool MoviePlayer::playMovie(const Common::String &name, bool dontStretch) {
 void MoviePlayer::stop() {
 	if (_playing && !_starting) {
 		g_ngi->_soundManager.resumeInScene(g_ngi->getCurrentScene()->_sceneId);
-		warning("STUB/untested: PP_video_Stop");
+		// PP_video_Stop: the modal player has ended already
 		freeInterfaces();
 		_playing = false;
 		_starting = false;

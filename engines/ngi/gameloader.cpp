@@ -28,9 +28,9 @@
 #include "ngi/statics.h"
 #include "ngi/interaction.h"
 #include "ngi/motion.h"
-#include "ngi/fullpipe/constants.h"
-#include "ngi/fullpipe/scenes.h"
-#include "ngi/fullpipe/floaters.h"
+#include "ngi/adv/fullpipe/constants.h"
+#include "ngi/adv/fullpipe/scenes.h"
+#include "ngi/adv/fullpipe/floaters.h"
 
 namespace NGI {
 
@@ -39,7 +39,7 @@ Inventory2 *getGameLoaderInventory() {
 }
 
 static MotionController *getMotionControllerBySceneId(int16 sceneId) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		Scene *scene = g_ngi->findScene(sceneId);
 		return scene ? scene->_motionController.get() : nullptr;
 	}
@@ -75,18 +75,18 @@ InteractionController *getGameLoaderInteractionController() {
 }
 
 GameLoader::GameLoader() {
-	_interactionController = new InteractionController();
-	_inputController = new CursorController();
+	_interactionController = g_ngi->_game->createInteractionController();
+	_inputController = g_ngi->_game->createInputController();
 
 	// the queues of the 2015 build run their commands themselves (CMessageQueue::Execute), no handlers
-	if (g_ngi->_gameVersion < 201509) {
+	if (g_ngi->_gameVersion < 201501) {
 		addMessageHandlerByIndex(global_messageHandler2, 0, 0);
-		insertMessageHandler(global_messageHandler3, 0, 128);
+		insertMessageHandler(g_ngi->_game->messageHandler3(), 0, 128);
 		insertMessageHandler(global_messageHandler4, 0, 1);
 	}
 
 	_heroId = 0;
-	_field_F8 = 0;
+	_heroSceneId = 0;
 	_sceneSwitcher = nullptr;
 	_preloadCallback = nullptr;
 	_savegameCallback = nullptr;
@@ -111,7 +111,7 @@ bool GameLoader::load(MfcArchive &file) {
 	debugC(1, kDebugLoading, "GameLoader::load()");
 
 	_gameName = file.readPascalString();
-	debugC(1, kDebugLoading, "_gameName: %s", _gameName.c_str());
+	debugC(1, kDebugLoading, "_gameName: %s", transCyrillic(_gameName));
 
 	_gameProject.reset(new GameProject());
 
@@ -125,7 +125,7 @@ bool GameLoader::load(MfcArchive &file) {
 	}
 
 	_gameName = file.readPascalString();
-	debugC(1, kDebugLoading, "_gameName: %s", _gameName.c_str());
+	debugC(1, kDebugLoading, "_gameName: %s", transCyrillic(_gameName));
 
 	_inventory.load(file);
 
@@ -141,7 +141,7 @@ bool GameLoader::load(MfcArchive &file) {
 
 		snprintf(tmp, 11, "%04d.sc2", it->_sceneId);
 
-		debugC(1, kDebugLoading, "sc: %s", tmp);
+		debugC(1, kDebugLoading, "sc: %s", transCyrillic(tmp));
 
 		_sc2array[i].loadFile(tmp);
 	}
@@ -149,9 +149,9 @@ bool GameLoader::load(MfcArchive &file) {
 	_preloadItems.load(file);
 
 	_heroId = file.readUint16LE();
-	_field_F8 = file.readUint16LE();
+	_heroSceneId = file.readUint16LE();
 
-	debugC(1, kDebugLoading, "_heroId: %d\n_field_F8: %d", _heroId, _field_F8);
+	debugC(1, kDebugLoading, "_heroId: %d\n_heroSceneId: %d", _heroId, _heroSceneId);
 
 	_gameVar = file.readClass<GameVar>();
 
@@ -184,7 +184,7 @@ bool GameLoader::loadScene(int sceneId) {
 	return false;
 }
 
-bool GameLoader::setScene(int sceneId, int entranceId) {
+bool GameLoader::setScene(int sceneId, int entranceId, bool fromSave) {
 	const bool xmlEntrances = g_ngi->usesXMLProject();
 	Scene *scene;
 	const Common::Array<Entrance> *entrances;
@@ -206,6 +206,17 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 		}
 	}
 
+	if (g_ngi->_gameVersion >= 201501) {
+		// CGame::DoSetScene (FE430) takes the entrance id as it is, CScene::Entrance (1225FA) looks it up
+		// in the scene and does nothing when it is not there
+		if (!g_ngi->doSetScene(Entrance(sceneId, entranceId, 0, 0)))
+			return false;
+		debugC(1, kDebugSceneLogic, "Entered scene %d through entrance %d", sceneId, entranceId);
+		scene->entrance();
+		_preloadEntranceId = 0;
+		return true;
+	}
+
 	// XML projects may name a start scene without specifying an entrance.
 	const Entrance defaultEntrance = {sceneId, 0, 0, 0};
 	const Entrance *entrance = xmlEntrances && !entranceId ? &defaultEntrance : nullptr;
@@ -221,8 +232,9 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 
 	if (_gameVar) {
 		GameVar *states = _gameVar->getSubVarByName("OBJSTATES");
-		GameVar *sg = states->getSubVarByName("SAVEGAME");
-		if (sg || (sg = states->addSubVarAsInt("SAVEGAME", 0)) != nullptr)
+		// guard: the original lookups accept a null node, pilot7.gam has no OBJSTATES
+		GameVar *sg = states ? states->getSubVarByName("SAVEGAME") : nullptr;
+		if (sg || (states && (sg = states->addSubVarAsInt("SAVEGAME", 0)) != nullptr))
 			sg->setSubVarAsInt("Entrance", entranceId);
 	}
 
@@ -231,11 +243,8 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 
 	g_ngi->_currentScene = scene;
 	if (xmlEntrances) {
-		if (g_ngi->_gameVersion >= 201509) {
-			scene->entrance();
-		} else if (entrance->_queueId && !scene->runQueue(entrance->_queueId, 2, true)) {
+		if (entrance->_queueId && !scene->runQueue(entrance->_queueId, 2, true))
 			return false;
-		}
 		debugC(1, kDebugSceneLogic, "Entered scene %d through entrance %d, queue %d", sceneId, entranceId, entrance->_queueId);
 		return true;
 	}
@@ -250,7 +259,7 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 
 		AniObject *stobj = g_ngi->_currentScene->findAniObjectByCopy(_heroId);
 		if (stobj) {
-			stobj->_flags &= 0x100;
+			stobj->_flags |= 0x100;
 
 			Command *ex = new Command(stobj->_id, kCmdSetFlags, 256, 0, 0, 0, 1, 0, 0, 0);
 
@@ -326,14 +335,14 @@ bool preloadCallback(WinPreloadItem &pre, int flag) {
 				g_ngi->_scene3 = nullptr;
 			}
 		} else {
-			scene19_setMovements(g_ngi->findScene(pre.preloadId1), pre.param);
+			Fullpipe::scene19_setMovements(g_ngi->findScene(pre.preloadId1), pre.param);
 
 			g_vars->scene18_inScene18p1 = true;
 
 			if (pre.preloadId1 == SC_18) {
 				g_ngi->_gameLoader->saveScenePicAniInfos(SC_18);
 
-				scene18_preload();
+				Fullpipe::scene18_preload();
 			}
 		}
 
@@ -384,7 +393,7 @@ bool GameLoader::preloadScene(int sceneId, int entranceId) {
 
 	// XML entrances identify their destination directly. The frame loop commits
 	// the pending change once the current dialog has closed.
-	if (g_ngi->_gameVersion >= 201509 || _preloadSceneId != sceneId || _preloadEntranceId != entranceId) {
+	if (g_ngi->_gameVersion >= 201501 || _preloadSceneId != sceneId || _preloadEntranceId != entranceId) {
 		_preloadSceneId = sceneId;
 		_preloadEntranceId = entranceId;
 		return true;
@@ -458,6 +467,21 @@ bool GameLoader::unloadScene(int sceneId) {
 }
 
 int GameLoader::getSceneTagBySceneId(int sceneId, SceneTag **st) {
+	// the projects of the 1997 and 2000 builds have no files with the state of the scenes
+	if (g_ngi->usesEngine1997() || g_ngi->usesEngine2000()) {
+		int num = 0;
+
+		for (SceneTagList::iterator s = _gameProject->_sceneTagList->begin(); s != _gameProject->_sceneTagList->end(); ++s, num++) {
+			if (s->_sceneId == sceneId) {
+				*st = &(*s);
+				return num;
+			}
+		}
+
+		*st = nullptr;
+		return -1;
+	}
+
 	if (_sc2array.size() > 0 && _gameProject->_sceneTagList->size() > 0) {
 		for (uint i = 0; i < _sc2array.size(); i++) {
 			if (_sc2array[i]._sceneId == sceneId) {
@@ -474,6 +498,16 @@ int GameLoader::getSceneTagBySceneId(int sceneId, SceneTag **st) {
 
 	*st = nullptr;
 	return -1;
+}
+
+// GameLoader_getSc2BySceneId (4472C0)
+Sc2 *GameLoader::getSc2BySceneId(int sceneId) {
+	for (uint i = 0; i < _sc2array.size(); i++) {
+		if (_sc2array[i]._sceneId == static_cast<int16>(sceneId))
+			return &_sc2array[i];
+	}
+
+	return nullptr;
 }
 
 void GameLoader::applyPicAniInfos(Scene *sc, const PicAniInfoList &picAniInfo) {
@@ -561,10 +595,12 @@ PicAniInfoList GameLoader::savePicAniInfos(Scene *sc, int flag1, int flag2) {
 	PicAniInfoList res;
 	res.reserve(numInfos);
 
-	for (uint i = 0; i < sc->_pictureObjects.size(); i++) {
+	// GameLoader_savePicAniInfos (44A490): the list starts at the second picture
+	for (uint i = g_ngi->_gameVersion < 200408 ? 1 : 0; i < sc->_pictureObjects.size(); i++) {
 		PictureObject *obj = sc->_pictureObjects[i];
 
-		if (obj && ((obj->_flags & flag1) == flag1) && ((obj->_objectFlags & flag2) == flag2)) {
+		// GameLoader_savePicAniInfos (4410D0, 200601): every picture is saved, the masks are for the anis
+		if (obj && (g_ngi->usesEngine2006() || (((obj->_flags & flag1) == flag1) && ((obj->_objectFlags & flag2) == flag2)))) {
 			res.push_back(PicAniInfo());
 			obj->getPicAniInfo(res.back());
 		}
@@ -587,7 +623,7 @@ PicAniInfoList GameLoader::savePicAniInfos(Scene *sc, int flag1, int flag2) {
 
 // CGame::UpdateContent (FCB24); the result (redraw) is ours, the analytics update is D43
 bool GameLoader::updateContent(int counterdiff) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		g_ngi->_soundManager.update();
 		bool changed = false;
 		Scene *scene = g_ngi->getCurrentScene();

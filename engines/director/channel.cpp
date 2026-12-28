@@ -102,6 +102,7 @@ Channel& Channel::operator=(const Channel &channel) {
 
 	_startFrame = channel._startFrame;
 	_endFrame = channel._endFrame;
+	_xtraData = channel._xtraData;
 
 	return *this;
 }
@@ -140,8 +141,9 @@ DirectorPlotData Channel::getPlotData() {
 		// Add override flag for 1-bit images
 		pd.oneBitImage = true;
 	}
-	// Videos are rendered as an overlay, ink doesn't affect them.
-	if (_sprite->_cast && _sprite->_cast->_type == kCastDigitalVideo) {
+	// Videos and 3D worlds are rendered as an overlay, ink doesn't affect them.
+	bool isOverlay = _sprite->_cast && (_sprite->_cast->_type == kCastDigitalVideo || _sprite->_cast->_type == kCastXtra);
+	if (isOverlay) {
 		pd.ink = kInkTypeCopy;
 	}
 
@@ -149,8 +151,8 @@ DirectorPlotData Channel::getPlotData() {
 		// Shapes come colourized from macDrawPixel
 		pd.ms = _sprite->getShape();
 		pd.applyColor = false;
-	// Disable custom fgColor/bgColor blits for videos
-	} else if (_sprite->_cast && _sprite->_cast->_type == kCastDigitalVideo) {
+	// Disable custom fgColor/bgColor blits for them
+	} else if (isOverlay) {
 		pd.applyColor = false;
 	} else {
 		pd.setApplyColor();
@@ -461,11 +463,8 @@ void Channel::updateVideoTime() {
 		_movieTime = ((DigitalVideoCastMember *)_sprite->_cast)->getMovieCurrentTime();
 }
 
-bool Channel::isVideoDirectToStage() {
-	if (!_sprite->_cast || _sprite->_cast->_type != kCastDigitalVideo)
-		return false;
-
-	return ((DigitalVideoCastMember *)_sprite->_cast)->_directToStage;
+bool Channel::isDirectToStage() {
+	return _sprite->_cast && _sprite->_cast->isDirectToStage();
 }
 
 void Channel::setCast(CastMemberID memberID) {
@@ -667,6 +666,9 @@ void Channel::replaceSprite(Sprite *nextSprite) {
 		}
 	}
 
+	if (_startFrame != nextSprite->_spriteInfo.startFrame || _sprite->_castId != nextSprite->_castId)
+		_xtraData = Datum();
+
 	_sprite->replaceFrom(nextSprite);
 
 	// TODO: auto expand text size is meaning less for us, not all text
@@ -740,7 +742,13 @@ void Channel::replaceWidget(CastMemberID previousCastId, bool force) {
 		return;
 	}
 
+	int cursor = -1;
 	if (_widget) {
+		// The cursor stays where it is when the text is changed, only Director 5 and 6 select everything
+		const int version = g_director->getVersion();
+		if ((version < 500 || version >= 700) && _sprite && _sprite->_castId == previousCastId && _widget->isEditable())
+			if (Graphics::MacText *text = dynamic_cast<Graphics::MacText *>(_widget))
+				cursor = text->getCursorIndex();
 		delete _widget;
 		_widget = nullptr;
 	}
@@ -764,6 +772,8 @@ void Channel::replaceWidget(CastMemberID previousCastId, bool force) {
 		_widget = _sprite->_cast->createWidget(bbox, this, _sprite->_spriteType);
 		if (_widget) {
 			_widget->_priority = _priority;
+			if (cursor != -1 && _sprite->_cast->_type == kCastText && _widget->_active)
+				((Graphics::MacText *)_widget)->setCursorIndex(cursor);
 			_widget->draw();
 
 			// Only auto-expanding text (and buttons) size the sprite from the widget:

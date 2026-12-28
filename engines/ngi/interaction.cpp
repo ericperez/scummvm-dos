@@ -47,7 +47,7 @@ bool canInteractAny(VisibleObject *obj1, VisibleObject *obj2, int invId) {
 
 	InteractionController *intC = getGameLoaderInteractionController();
 
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// no counterpart in the original: the interactions of the object are looked up by key like
 		// FindInteraction does, CanRun decides (D56, goes away with D02)
 		if (!obj2)
@@ -94,7 +94,7 @@ void InteractionController::addInteract(const XmlNode &node, Scene *scene) {
 // CInteractionController::AddInteract(CInteract *) (107988)
 void InteractionController::addInteract(Interact *interaction) {
 	_interactions.push_back(interaction);
-	if (g_ngi->_gameVersion < 201509)
+	if (g_ngi->_gameVersion < 201501)
 		return;
 
 	uint sceneIndex = 0;
@@ -170,7 +170,7 @@ bool InteractionController::compareInteractions(const Interact *i1, const Intera
 
 // CInteractionController::OnStartQueue (105C18)
 void InteractionController::onStartQueue() {
-	if (!_snapshotTaken && g_ngi->_gameVersion >= 201509)
+	if (!_snapshotTaken && g_ngi->_gameVersion >= 201501)
 		saveXml(true);
 	_snapshotTaken = true;
 }
@@ -178,11 +178,35 @@ void InteractionController::onStartQueue() {
 void InteractionController::sortInteractions(int sceneId) {
 	static_compSceneId = sceneId;
 
-	Common::sort(_interactions.begin(), _interactions.end(), InteractionController::compareInteractions);
+	if (g_ngi->_gameVersion >= 201501) {
+		Common::sort(_interactions.begin(), _interactions.end(), InteractionController::compareInteractions);
+		return;
+	}
+
+	// InteractionController_sortInteractions (453710): a stable bubble sort of a copy
+	Common::Array<Interact *> sorted;
+	for (Interact *interact : _interactions)
+		sorted.push_back(interact);
+
+	bool swapped;
+	do {
+		swapped = false;
+
+		for (uint i = 0; i + 1 < sorted.size(); i++) {
+			if (!compareInteractions(sorted[i], sorted[i + 1])) {
+				SWAP(sorted[i], sorted[i + 1]);
+				swapped = true;
+			}
+		}
+	} while (swapped);
+
+	_interactions.clear();
+	for (Interact *interact : sorted)
+		_interactions.push_back(interact);
 }
 
 bool InteractionController::handleInteraction(AniObject *subj, VisibleObject *obj, int invId) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// original: FindInteraction(objects) in the stacked scene, then TryStartInteract (GO_MCTL walk)
 		if (!obj)
 			return false;
@@ -264,13 +288,14 @@ bool InteractionController::handleInteraction(AniObject *subj, VisibleObject *ob
 		if (obj->_objtype == kObjTypeStaticANIObject) {
 			AniObject *ani = static_cast<AniObject *>(obj);
 
-			if (inter->_flags & 1) {
-				if (!ani->isIdle())
-					return false;
+			// InteractionController_handleInteraction (452790): the object must be idle in any case
+			if (!ani->isIdle())
+				return false;
 
-				if (ani->_flags & 0x100)
-					return false;
-			} else if (inter->_objectStaticId != 0) {
+			if (ani->_flags & 0x100)
+				return false;
+
+			if (inter->_objectStaticId != 0 && (inter->_flags & 1)) {
 				if (ani->currMovement() || ani->currStatics() == nullptr || ani->currStatics()->_id != inter->_objectStaticId) {
 					mq = ani->moveToStatic(inter->_objectStaticId);
 					if (!mq)
@@ -585,7 +610,7 @@ Interact::Interact(Scene *scene, const XmlNode &node, int cursor) {
 
 Interact::~Interact() {
 	// the queue of an Android interaction belongs to its scene (CScene::AddInteractionQueue)
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return;
 
 	if (_messageQueue) {
@@ -615,6 +640,14 @@ bool Interact::load(MfcArchive &file) {
 	_messageQueue = file.readClass<MessageQueue>();
 
 	return true;
+}
+
+static int stateOfObject(VisibleObject *object) {
+	// guard: the original reads the name of the object without a test
+	if (!object)
+		return 0;
+
+	return g_ngi->_game->stateOfObject(object->getName());
 }
 
 bool Interact::canRun(VisibleObject *obj1, VisibleObject *obj2, int invId) {
@@ -651,22 +684,27 @@ bool Interact::canRun(VisibleObject *obj1, VisibleObject *obj2, int invId) {
 	if ((_cursorObjectId != invId && _cursorObjectId != -1 && _cursorObjectId != -2) || (!invId && _cursorObjectId == -2))
 		return false;
 
+	// Interact_canRun (451D20): the states of the 2005 build are logic variables of the object names
 	if (_objectState1) {
+		const int state = stateOfObject(obj1);
+
 		if (_flags & 0x10) {
-			if ((g_ngi->getStateId(obj1->getName()) & _objectState1) == 0)
+			if ((state & _objectState1) == 0)
 				return false;
 		} else {
-			if (g_ngi->getStateId(obj1->getName()) != _objectState1)
+			if (state != _objectState1)
 				return false;
 		}
 	}
 
 	if (_objectState2) {
+		const int state = stateOfObject(obj2);
+
 		if (_flags & 0x10) {
-			if ((g_ngi->getStateId(obj2->getName()) & _objectState2) == 0)
+			if ((state & _objectState2) == 0)
 				return false;
 		} else {
-			if (g_ngi->getStateId(obj2->getName()) != _objectState2)
+			if (state != _objectState2)
 				return false;
 		}
 	}
@@ -728,7 +766,7 @@ bool Entrance::load(MfcArchive &file) {
 
 // CInteract::GetObject (105A84)
 VisibleObject *Interact::getObject() {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		if (!_object)
 			_object = _scene->findVisibleObject(_objectId, _copy);
 		return _object;
@@ -760,7 +798,7 @@ bool Interact::canBeRunNow(bool checkItem) {
 
 // the CScene +176 list in 201509, the objects of the scene by kind before
 static Common::Array<VisibleObject *> sceneObjects(Scene *scene) {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return scene->_renderables;
 	Common::Array<VisibleObject *> objects;
 	for (PictureObject *picture : scene->_pictureObjects)
@@ -801,7 +839,7 @@ void InteractionController::getAllRunnableInteractions(Scene *scene, Common::Arr
 
 // CInteractionController::FindInteraction(name, 0, 0) (106F58): scene, object, vector order
 Interact *InteractionController::findInteractionByName(const Common::String &name) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		for (const SceneInteractions &scene : _scenes) {
 			for (const ObjectInteractions &object : scene._objects) {
 				for (Interact *interaction : object._interacts) {
@@ -822,7 +860,7 @@ Interact *InteractionController::findInteractionByName(const Common::String &nam
 
 // the first interaction of the name; the scene and the object key narrow the maps
 Interact *InteractionController::findNamedInteraction(const Common::String &name, int sceneId, int objectKey) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		for (const SceneInteractions &scene : _scenes) {
 			if (sceneId && scene._sceneId != sceneId)
 				continue;
@@ -939,7 +977,7 @@ Vector2 Interact::getHeroPos() {
 	hero->setCenterF(base.x + _heroX, base.y + _heroY);
 	const Vector2 result = hero->getCenterF();
 	debugC(2, kDebugInfo, "INFO t %u GetHeroPos %s: the object %d at %g,%g (statics %d), the hero at %d,%d size %d,%d, offset %d,%d, hero center %g,%g", g_system->getMillis(),
-		_actionName.c_str(), _objectId, base.x, base.y, _objectStaticId, static_cast<int>(hero->getPositionF().x), static_cast<int>(hero->getPositionF().y), static_cast<int>(hero->getSizeF().x), static_cast<int>(hero->getSizeF().y), static_cast<int>(_heroX), static_cast<int>(_heroY),
+		transCyrillic(_actionName), _objectId, base.x, base.y, _objectStaticId, static_cast<int>(hero->getPositionF().x), static_cast<int>(hero->getPositionF().y), static_cast<int>(hero->getSizeF().x), static_cast<int>(hero->getSizeF().y), static_cast<int>(_heroX), static_cast<int>(_heroY),
 		result.x, result.y);
 	hero->setStatic(heroStatics, heroMirror);
 	hero->setCenterF(heroCenter.x, heroCenter.y);
@@ -963,7 +1001,7 @@ void Interact::run(Scene *scene) {
 			// a running movement is stopped and restarted at its frame as the first command
 			const int curFrame = ani->getCurFrame();
 			Movement *movement = ani->currMovement();
-			debugC(1, kDebugInfo, "INFO t %u INTERACTION %s: the movement %d of %d runs (frame %d of %d) at %d,%d, center %g,%g", g_system->getMillis(), _actionName.c_str(), movement->_id, ani->_id,
+			debugC(1, kDebugInfo, "INFO t %u INTERACTION %s: the movement %d of %d runs (frame %d of %d) at %d,%d, center %g,%g", g_system->getMillis(), transCyrillic(_actionName), movement->_id, ani->_id,
 				curFrame, (int)movement->_phases.size(), ani->pivotX(), ani->pivotY(), ani->getCenterF().x, ani->getCenterF().y);
 			fromStatics = movement->_nextStatic->_id;
 			ani->stopMovementToPrev(false);
@@ -979,7 +1017,7 @@ void Interact::run(Scene *scene) {
 
 		MessageQueue *linked = ani->getLinkedMovements(fromStatics, _objectStaticId);
 		debugC(1, kDebugInfo, "INFO t %u INTERACTION %s runs: the object %d stands at %d,%d (center %g,%g) in the statics %d, wants %d, restart %d, %d linked movements", g_system->getMillis(),
-			_actionName.c_str(), ani->_id, ani->pivotX(), ani->pivotY(), ani->getCenterF().x, ani->getCenterF().y, ani->getStaticsId(), _objectStaticId, restart != nullptr, (int)linked->getCount());
+			transCyrillic(_actionName), ani->_id, ani->pivotX(), ani->pivotY(), ani->getCenterF().x, ani->getCenterF().y, ani->getStaticsId(), _objectStaticId, restart != nullptr, (int)linked->getCount());
 		if (linked->getCount() != 0 || restart) {
 			MessageQueue *queue = scene->addInteractionQueue(linked, this);
 			if (restart)
@@ -1144,11 +1182,18 @@ int InteractionController::getCursorType() {
 	return interact ? interact->_cursor : 0;
 }
 
+// CInteractionController::SaveXml (C38C0)
+void InteractionController::saveXml(bool temp) {
+	GObject::saveXml(temp);
+	if (g_ngi->_gameVersion >= 202104 && !temp)
+		_interacted = false;
+}
+
 // CInteractionController::TryStartInteract (106780)
 bool InteractionController::tryStartInteract(Scene *scene, Interact *interact) {
 	if (!_enabled)
 		return false;
-	debugC(1, kDebugInfo, "INFO t %u TryStartInteract %s in the scene %d", g_system->getMillis(), interact->_actionName.c_str(), scene->_sceneId);
+	debugC(1, kDebugInfo, "INFO t %u TryStartInteract %s in the scene %d", g_system->getMillis(), transCyrillic(interact->_actionName), scene->_sceneId);
 	if (interact->_type == kInteractHero) {
 		// the hero is part of the interaction: the queues of the scene must let him go
 		if (!scene->canInterruptQueues())
@@ -1156,6 +1201,8 @@ bool InteractionController::tryStartInteract(Scene *scene, Interact *interact) {
 		scene->tryInterruptQueues();
 	}
 	interact->run(scene);
+	if (g_ngi->_gameVersion >= 202104)
+		_interacted = true;
 	return true;
 }
 
@@ -1287,7 +1334,7 @@ void InteractionController::create(const XmlNode &node) {
 void InteractionController::initFromFile(const Common::String &name) {
 	Common::ScopedPtr<XmlNode> document(loadXmlDocument(PathManager::resFilePath(name, false)));
 	if (!document) {
-		warning("Could not read the quest file %s", name.c_str());
+		warning("Could not read the quest file %s", transCyrillic(name));
 		return;
 	}
 

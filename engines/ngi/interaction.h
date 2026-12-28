@@ -68,7 +68,7 @@ class Interact : public CObject {
 	Common::String _actionName;
 	float _activity = 1.0f; // CInteract act: below 0.9999 the interaction cannot run
 
-	// CInteract fields at _gameVersion >= 201509; _messageQueue (+24) belongs to the scene
+	// CInteract fields at _gameVersion >= 201501; _messageQueue (+24) belongs to the scene
 	/** +12: child DESCRIPTION of the XML node */
 	Common::String _description;
 	/** +20: cursor type (attribute "cursor", else the controller's) */
@@ -101,7 +101,7 @@ class Interact : public CObject {
 
 	bool load(MfcArchive &file) override;
 	bool canRun(VisibleObject *obj1, VisibleObject *obj2, int invId);
-	/** CInteract::CanRun (105E48), _gameVersion >= 201509: the item is the cursor controller's */
+	/** CInteract::CanRun (105E48), _gameVersion >= 201501: the item is the cursor controller's */
 	bool canRun();
 	bool isOverlapping(AniObject *subj, VisibleObject *obj);
 	/** CInteract::GetObject (105A84): the object, looked up in its scene (FindVis) */
@@ -145,17 +145,20 @@ struct SceneInteractions {
 class InteractionController : public GObject {
 	friend struct LoadDump;
 	friend struct XmlCheck;
+	friend struct SceneDesignAccess;
 	friend void checkOnShow();
 	friend bool canInteractAny(VisibleObject *obj1, VisibleObject *obj2, int invId);
 
 public:
 	typedef ObList<Interact> InteractionList;
 	bool _enabled;
+	/** CInteractionController +7 (202104): an interaction has run, the scenes save the game on show */
+	bool _interacted = false;
 
  private:
 	InteractionList _interactions;
 	static bool compareInteractions(const Interact *i1, const Interact *i2);
-	/** CInteractionController +8 (_gameVersion >= 201509): map<scene, map<object key, vector>> */
+	/** CInteractionController +8 (_gameVersion >= 201501): map<scene, map<object key, vector>> */
 	Common::Array<SceneInteractions> _scenes;
 	SceneInteractions *findSceneInteractions(int sceneId);
 	ObjectInteractions *findObjectInteractions(int sceneId, int objectKey);
@@ -165,11 +168,17 @@ public:
 	~InteractionController() override;
 
 	bool load(MfcArchive &file) override;
+	/** CInteractionController::SaveXml (C38C0, 202104): a real save clears _interacted */
+	void saveXml(bool temp) override;
 
 	/** CInteractionController::AddInteract (107988): into the map of its scene and object */
 	void addInteract(Interact *interaction);
 	/** CInteractionController::AddInteract(node, scene) (107BFC) */
 	void addInteract(const XmlNode &node, Scene *scene);
+	/** +32 (the 2005 build): nDefaultHeroId of the XML */
+	int16 _defaultHeroId = 0;
+	/** The XML interactions of the 2005 build are appended in the order of the file */
+	void addInteractWin(Interact *interaction) { _interactions.push_back(interaction); }
 	void enable() { _enabled = true; }
 	void disable() { _enabled = false; }
 	/** +40: cursor type of an interaction whose XML node has none (root attribute "cursor", 1) */
@@ -177,7 +186,9 @@ public:
 	/** +32: the FILE names of the project node (quest files) */
 	Common::Array<Common::String> _files;
 
-	void sortInteractions(int sceneId);
+	virtual void sortInteractions(int sceneId);
+	/** the list of the Windows games, for the popovich code */
+	InteractionList &interactions() { return _interactions; }
 
 	/** CInteractionController::OnStartQueue (105C18) / OnStopQueue (105C30): flag +5 */
 	void onStartQueue();
@@ -188,7 +199,7 @@ public:
 	void setXmlData(const XmlNode &node) override;
 
 	/** _gameVersion >= 201509: FindInteraction(objects) plus TryStartInteract; not in the original */
-	bool handleInteraction(AniObject *subj, VisibleObject *obj, int invId);
+	virtual bool handleInteraction(AniObject *subj, VisibleObject *obj, int invId);
 
 	Interact *findInteraction(int obId, int obId2, int obId3);
 	/** CInteractionController::FindInteraction(name, 0, 0): the first interaction with that name */
@@ -244,6 +255,8 @@ struct Entrance : public GameObject {
 	int32 _sceneId;
 	int32 _queueId;
 	int32 _heroId;
+	/** dobrynya +12 nIdFromSaveQueue: the queue that runs when the scene comes from a save */
+	int32 _fromSaveQueueId = 0;
 
 	Entrance();
 	Entrance(int32 sceneId, int32 id, int32 queueId, int32 heroId);

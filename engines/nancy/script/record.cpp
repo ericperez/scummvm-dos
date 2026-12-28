@@ -84,6 +84,10 @@ Common::Rect Record::getScreenClip() const {
 	return Common::Rect();
 }
 
+bool Record::isInClip(const Common::Point32 &) const {
+	return true;
+}
+
 uint32 Record::applyAlpha(uint32 modColor) const {
 	return modColor;
 }
@@ -315,6 +319,12 @@ void Record::render() {
 	}
 }
 
+void Record::onDie() {
+	if (g_nancy->getGameType() >= kGameTypeNancy26) {
+		callFunction("OnDie");
+	}
+}
+
 double Record::getZ() const {
 #ifdef ENABLE_NANCY_V5
 	if (_nodeState && _nodeState->drawRank >= 0) {
@@ -425,7 +435,7 @@ static const char *const kEventFunctionNames[kNumRecordEvents] = {
 };
 
 // The functions for what the player does, which scripts can give a record as
-// well. The Nancy23 and Nancy24 exes only have the ones of the scripts.
+// well. From Nancy21 on, records only have the ones of the scripts.
 static bool isEventFunctionName(const Common::String &key) {
 	if (key == "OnMouseMove" || key == "ChangeCursor") {
 		return true;
@@ -645,7 +655,7 @@ bool Record::sendKeyEvent(RecordEvent event, Common::KeyCode key) {
 	_hasStarted = true;
 
 	lua_State *L = getLua();
-	pushKey(L, key);
+	pushKeyEvent(L, key);
 	if (!callFunction(kEventFunctionNames[event], 1, 1)) {
 		return false;
 	}
@@ -962,10 +972,14 @@ void registerRecordAPI(lua_State *L) {
 			lua_pushboolean(L, true);
 			lua_setfield(L, -2, kRecordMarker);
 
-			for (int event = 0; event < kNumRecordEvents; ++event) {
-				lua_pushinteger(L, event);
-				lua_pushcclosure(L, event >= kEventKeyDown ? recordOnKeyEvent : recordOnMouseEvent, 1);
-				lua_setfield(L, -2, kEventFunctionNames[event]);
+			// Only the Nancy19 and Nancy20 scripts call these. Nancy24's master
+			// lock puzzle checks for them, and must not find them.
+			if (g_nancy->getGameType() <= kGameTypeNancy20) {
+				for (int event = 0; event < kNumRecordEvents; ++event) {
+					lua_pushinteger(L, event);
+					lua_pushcclosure(L, event >= kEventKeyDown ? recordOnKeyEvent : recordOnMouseEvent, 1);
+					lua_setfield(L, -2, kEventFunctionNames[event]);
+				}
 			}
 		}
 

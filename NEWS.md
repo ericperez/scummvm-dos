@@ -10,6 +10,19 @@ For a more comprehensive changelog of the latest experimental code, see:
    - Added support for Uninvited.
    - Added support for The Colony.
    - Added support for the CD-i version of Cartoon Carnival.
+   - Added support for Nancy Drew: The White Wolf of Icicle Creek.
+   - Added support for Nancy Drew: Legend of the Crystal Skull.
+   - Added support for Nancy Drew: The Phantom of Venice.
+   - Added support for Nancy Drew: The Haunting of Castle Malloy
+   - Added support for Nancy Drew: Ransom of the Seven Ships
+   - Added support for Nancy Drew: Warnings at Waverly Academy
+   - Added support for Nancy Drew: Trail of the Twister
+   - Added support for Nancy Drew: Secrets Can Kill Remastered
+   - Added support for Nancy Drew: Shadow at the Water's Edge
+   - Added support for Nancy Drew: The Captive Curse
+   - Added support for Nancy Drew: Alibi in Ashes
+   - Added support for Nancy Drew Dossier: Lights, Camera, Curses!
+   - Added support for Nancy Drew Dossier: Resorting to Danger
 
  General:
    - Improved GUI accessibility.
@@ -29,6 +42,12 @@ For a more comprehensive changelog of the latest experimental code, see:
 
  MADS:
    - MT32 crash fixes for Dragonsphere.
+   - Fix crash talking to auxiliary power in Rex Nebular room 103.
+   - Fix crash talking to the monkey in Rex Nebular room 209.
+   - Fix prisoner speech line count in Rex Nebular room 307.
+   - Fix crash entering the elevator in Rex Nebular room 701.
+   - Fix text spacing on platforms where char is unsigned.
+   - Add upper bound check for save slots.
 
  MM:
    - Integrated Dragoo84's M&M1 Bugfix and Enhanced Mode improvements pack
@@ -47,9 +66,15 @@ For a more comprehensive changelog of the latest experimental code, see:
    - Spell behaviour corrected.
    - Fixed several tavern bugs.
 
+ NGI:
+  - Multiple fixes to the Full Pipe logic and gameplay.
+  - Added support for Android and iOS releases of Full Pipe.
+
  SCUMM:
    - Added optional hotspot highlighting with object names.
    - Various fixes to Full Throttle bike fights.
+   - Fixed rendering accuracy issues in the TurboGrafx-16 version of Loom, such
+     as at the twisted stairs and at the entrance of the forge.
 
  Sherlock:
    - Improved resource handling by not keeping entire resource files in memory at all times.

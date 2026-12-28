@@ -216,7 +216,7 @@ PhysObjParams::PhysObjParams() {
 static int findObjectId(const Common::String &name) {
 	uint32 id = 0;
 	if (!g_ngi->_gameProject->_objectIds.findId(name, id))
-		warning("Unknown object id '%s'", name.c_str());
+		warning("Unknown object id '%s'", transCyrillic(name));
 	return id;
 }
 
@@ -705,7 +705,7 @@ void PhysListener::init(const XmlNode &node) {
 			g_ngi->physMaterials().setMaterials(node[i]);
 	}
 
-	_field188 = false;
+	_unused188 = false;
 	_gravity.x = 0.0f;
 	_gravity.y = 10.0f;
 	_velocityIterations = 8;
@@ -740,8 +740,7 @@ PhysicalObject *PhysListener::createObject(const XmlNode &node) {
 
 void PhysListener::createObjects(const XmlNode &node) {
 	for (uint i = 0; i < node.childCount(); i++) {
-		if (!createObject(node[i]) && node[i].name() != "MATERIALS")
-			warning("STUB: XML <%s> inside <PHYSICS>", node[i].name().c_str());
+		createObject(node[i]); // other tags make no object (no PHYSICS in the data of any build)
 	}
 }
 
@@ -913,6 +912,7 @@ void PhysListener::checkOutworldObjects() {
 		_scene->_controller->outWorldObjects(outside);
 }
 
+// CPhysListener::DoStep (119854); the controller tests are crash guards (D1032)
 void PhysListener::doStep() {
 	const float step = 1.0f / _fps;
 	const uint32 elapsed = static_cast<uint32>(step * 1000.0f);
@@ -945,7 +945,7 @@ void PhysListener::doStep() {
 	checkOutworldObjects();
 }
 
-// the accumulator runs in milliseconds against half the frame rate, as the original
+// CPhysListener::Update (1199C8): the accumulator runs in milliseconds against half the frame rate
 void PhysListener::update(uint32 elapsed) {
 	if (_world && !_paused) {
 		_accumulator += static_cast<float>(elapsed);

@@ -37,6 +37,7 @@ class MessageQueue;
 class Interact;
 class GameProject;
 class BehaviorController;
+class DialogController;
 class DialogPart;
 class MctlCompound;
 class PhysListener;
@@ -61,6 +62,23 @@ struct RoamingObjectParam {
 struct RoamingParamItem {
 	uint _key;
 	RoamingObjectParam _param;
+};
+
+/** The .FA file of a scene: animations of other scenes that it takes over (Fa, 36 bytes) */
+class Fa : public CObject {
+public:
+	/** The animation of a scene (the 4 byte entries of the list) */
+	struct Entry {
+		uint16 _sceneId;
+		uint16 _aniId;
+	};
+
+	/** Fa_ctorFromArchive (47C220) */
+	bool load(MfcArchive &file) override;
+
+	uint16 _id = 0;
+	Common::String _title;
+	Common::Array<Entry> _entries;
 };
 
 class Scene : public Background {
@@ -111,8 +129,9 @@ class Scene : public Background {
 	void removeRoamingObjectAnyCopies(uint id);
 	uint loadMovement(int aniId, int movementId);
 	uint unloadMovement(int aniId, int movementId);
-	uint loadAdditional();
-	uint unloadAdditional();
+	/** CScene::LoadAdditonal (11F484) and UnloadAdditonal (11F496), vtable slots 54 and 55 */
+	virtual uint loadAdditional();
+	virtual uint unloadAdditional();
 	Common::Array<Entrance> _entrances;
 	int16 _heroId = 0;
 	/** CScene +388: the hero, found at Init (own animations, then the roaming map) */
@@ -169,10 +188,17 @@ class Scene : public Background {
 	float _textOnCursorOfsY = 0.0f;
 	/** CScene +392 (GetCurrentEntranceId): the entrance the scene was shown through, 0 if none */
 	int _currentEntranceId = 0;
+	/** CScene +304 (>= 201501): the "entrance" attribute of SCENE, taken by SetCurrentEntranceId(0) */
+	int _defaultEntranceId = 0;
+	/** CScene::SetCurrentEntranceId (11F6E0) */
+	void setCurrentEntranceId(uint id);
 	/** CScene +308 (IsSoundPaused): PopScene does not resume the sounds of a scene with this set */
 	bool _soundPaused = false;
 	bool isSoundPaused() const { return _soundPaused; }
 	void setSoundPause(bool paused) { _soundPaused = paused; }
+	/** CScene::OnResetRender (11F784) and OnLostDevice (11F790): the controller's slots */
+	void onResetRender();
+	void onLostDevice();
 	/** CScene::Suspend (11FF76), Resume (120E84) */
 	void suspend();
 	void resume();
@@ -218,12 +244,14 @@ class Scene : public Background {
 	bool isTalked(uint partId) const;
 	uint getCurTalkId() const;
 	DialogPart *findDialogPart(uint partId) const;
+	/** CScene +208 (200502): the dialogs of the scene, owned, null without them */
+	DialogController *_dialogs = nullptr;
 	void onGuiEvent(const Common::String &id, const Common::String &event);
-	// CScene +212: the XML queues, owned. From >= 201509 they run in place and Update polls them;
-	// the queues of SC_COMMON are copied in by CFPController::OnSceneInit (shared before 201509)
+	// CScene +212: the XML queues, owned. From >= 201501 they run in place and Update polls them;
+	// the queues of SC_COMMON are copied in by CFPController::OnSceneInit (shared before 201501)
 	Common::Array<MessageQueue *> _messageQueues;
 	Scene *_commonQueueScene = nullptr;
-	/** Queues made by the code (CScene::AddQueue), owned, polled like _messageQueues (>= 201509) */
+	/** Queues made by the code (CScene::AddQueue), owned, polled like _messageQueues (>= 201501) */
 	Common::Array<MessageQueue *> _madeQueues;
 	/** Made queues whose key was taken: the original's map did not take them, they are never polled */
 	Common::Array<MessageQueue *> _unmappedQueues;
@@ -241,7 +269,7 @@ class Scene : public Background {
 	MessageQueue *nextQueueByKey(bool first, uint &key) const;
 	bool isEnteredQueue(const MessageQueue *queue) const;
 	void insertQueue(MessageQueue *queue, uint key);
-	/** CScene +236 (>= 201509): the interaction queues (AddInteractionQueue), owned, polled too */
+	/** CScene +236 (>= 201501): the interaction queues (AddInteractionQueue), owned, polled too */
 	Common::Array<MessageQueue *> _interactionQueues;
 	/** CScene +260: key of the next interaction queue (AddInteractionQueue), 0 after CScene::Init */
 	uint _interactionQueueCounter = 0;
@@ -253,7 +281,8 @@ class Scene : public Background {
 	Common::Array<MessageQueue *> _deleteAfterQueues;
 	/** The scene is being deleted: its queues do not look for animations pointing to them */
 	bool _destroying = false;
-	// PtrList _faObjectList; // not used
+	/** CScene +144: the .FA lists of the scene (2000 builds), owned */
+	Common::Array<Fa *> _faObjects;
 	Common::ScopedPtr<Shadows> _shadows;
 	Common::ScopedPtr<SoundList> _soundList;
 	Common::ScopedPtr<BehaviorController> _behaviorController;
@@ -261,7 +290,7 @@ class Scene : public Background {
 	int16 _sceneId;
 	Common::String _sceneName;
 	int _field_BC;
-	Common::ScopedPtr<NGIArchive> _libHandle;
+	Common::ScopedPtr<Common::Archive> _libHandle;
 
   public:
 	Scene();
@@ -272,9 +301,15 @@ class Scene : public Background {
 	bool load(MfcArchive &file) override;
 
 	void initStaticANIObjects();
+	/** Scene_load (40E590): the shadows of the files of the scene */
+	virtual void loadShadows();
 	using GameObject::init;
 	void init();
 	virtual void render(bool clear = true);
+	/** Scene_draw (43D5D0, slot 5), 200408: render without the scrolling update */
+	virtual void draw();
+	/** The objects of the Windows render, in z order (Scene_draw, Scene_render after the scrolling) */
+	void drawObjects();
 	void renderMiddleLayer();
 	void renderShown(VisibleObject *object);
 	/** CScene::RenderDbg: outlines, enabled with --debugflags=bounds */
@@ -364,7 +399,8 @@ class Scene : public Background {
 	void addGameObject(Entrance &entrance);
 	uint _objectOrder = 0;
 
-	void setPictureObjectsFlag4();
+	/** Scene_setPictureObjectsFlag4 (403F20): the pictures are shown (200408 hides them with false) */
+	void setPictureObjectsFlag4(bool visible = true);
 	PictureObject *findPictureObjectById(int objId, int flags);
 	/** CScene::GetFirstPictureObject (11F79C), GetNextPictureObject (11F7B8): in map order */
 	PictureObject *getFirstPictureObject() const;
@@ -386,10 +422,12 @@ class Scene : public Background {
 	void getVisObjsVHitInteract(Common::Array<VisibleObject *> &result, float x, float y);
 	/** CScene::GetVisObjVHitInteract (11FE6C): the first of them */
 	VisibleObject *getVisObjVHitInteract(int x, int y);
-	/** CScene::GetVisObjVHit (11FDE0) */
-	VisibleObject *getVisObjVHit(float x, float y);
+	/** CScene::GetVisObjVHit (11FDE0): int points; the hit mask a4 is read by no Hit */
+	VisibleObject *getVisObjVHit(int x, int y);
 	/** CScene::FindAniObject (11F8A8): the hit object of the lowest z, no flag test */
 	VisibleObject *findAniObjectAt(float x, float y);
+	/** CScene::FindPictureObject (11F94C): the hit object of the lowest z, no flag test */
+	VisibleObject *findPictureObjectAt(float x, float y);
 	AniObject *findAniObjectAtPos(int x, int y);
 	PictureObject *findPictureObjectAtPos(int x, int y);
 	int getPictureObjectIdAtPos(int x, int y);
@@ -441,6 +479,8 @@ class SceneTag : public CObject {
 
  public:
 	SceneTag();
+	/** SceneTag_ctor (42DC40, 200502): the tag of a scene that is made */
+	explicit SceneTag(Scene *scene);
 	~SceneTag() override;
 
 	bool load(MfcArchive &file) override;

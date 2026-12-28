@@ -249,6 +249,8 @@ void HotspotRecord::onDie() {
 	if (_isMouseOver) {
 		sendTooltip(false);
 	}
+
+	Record::onDie();
 }
 
 bool HotspotRecord::pressRegion(int button) {
@@ -520,7 +522,8 @@ bool HotspotRecord::setField(const Common::String &key) {
 	} else if (key == "dragOffCursor") {
 		readCursorField(3, _dragOffCursor);
 	} else if (key == "ref") {
-		_ref = lua_isnil(L, 3) ? nullptr : getContext().loadRef(luaL_checkstring(L, 3));
+		const char *name = lua_isnil(L, 3) ? "" : luaL_checkstring(L, 3);
+		_ref = *name ? getContext().loadRef(name) : nullptr;
 	} else if (key == "refColor") {
 		_hasRefColor = !lua_isnil(L, 3);
 		if (_hasRefColor) {
@@ -534,7 +537,14 @@ bool HotspotRecord::setField(const Common::String &key) {
 			sendTooltip(false);
 		}
 
-		(key == "tooltip" ? _tooltip : _tooltipManager) = luaL_checkstring(L, 3);
+		// Nancy26's inventory takes the tooltip of the item in the hand away
+		// with nil
+		if (key == "tooltip") {
+			_tooltip = lua_isnil(L, 3) ? "" : luaL_checkstring(L, 3);
+		} else {
+			_tooltipManager = luaL_checkstring(L, 3);
+		}
+
 		if (_isMouseOver) {
 			sendTooltip(true);
 		}

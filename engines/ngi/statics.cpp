@@ -25,6 +25,7 @@
 
 #include "ngi/objects.h"
 #include "ngi/ngiarchive.h"
+#include "ngi/ngi32.h"
 #include "ngi/statics.h"
 #include "ngi/sceneobjects.h"
 #include "ngi/behavior.h"
@@ -37,10 +38,18 @@
 #include "ngi/xmlnode.h"
 #include "ngi/xmlwriter.h"
 
-#include "ngi/fullpipe/constants.h"
-#include "ngi/fullpipe/objectnames.h"
+#include "ngi/adv/fullpipe/constants.h"
+#include "ngi/adv/fullpipe/objectnames.h"
 
 namespace NGI {
+
+// The movement is mirrored: the original tests _currMovement, the 2004 engine also its id
+static bool isMirrored(const Movement *mov) {
+	if (!mov->_currMovement)
+		return false;
+
+	return !g_ngi->usesEngine2004() || mov->_currMovement->_id;
+}
 
 StepArray::StepArray() {
 	_currPointIndex = 0;
@@ -104,7 +113,7 @@ AniObject::AniObject() {
 void AniObject::initAni() {
 	_shadowsOn = 1;
 	_encodedRotation = 0;
-	_field_34 = 1;
+	_queueReleaseMode = 1;
 	_initialCounter = 0;
 	_messageQueueId = 0;
 	_animExFlag = 0;
@@ -169,9 +178,9 @@ void AniObject::init(const XmlNode &node) {
 			movement->_prevStatic = getStatic(movement->_prevStaticId);
 			movement->_nextStatic = getStatic(movement->_nextStaticId);
 			if (!movement->_prevStatic || !movement->_nextStatic)
-				error("Missing statics for movement '%s' of %s", movement->_title.c_str(), _title.c_str());
+				error("Missing statics for movement '%s' of %s", transCyrillic(movement->_title), transCyrillic(_title));
 			// the Windows layout: the end statics closes the phases and its step the offsets
-			if (g_ngi->_gameVersion < 201509) {
+			if (g_ngi->_gameVersion < 201501) {
 				movement->_phases.push_back(movement->_nextStatic);
 				movement->_framePosOffsets.push_back(Common::Point(movement->_nextStepX, movement->_nextStepY));
 			}
@@ -181,7 +190,7 @@ void AniObject::init(const XmlNode &node) {
 		}
 	}
 	if (_staticsList.empty())
-		error("Missing initial statics for animation %s", _title.c_str());
+		error("Missing initial statics for animation %s", transCyrillic(_title));
 	// +160 = 0: no movement runs
 	const bool mirror = (_flags & 8) != 0;
 	if (node.checkAttr("static"))
@@ -193,7 +202,7 @@ void AniObject::init(const XmlNode &node) {
 	else
 		_lastMovementId = static_cast<uint16>(_movements[0]->_id);
 	if (!currStatics())
-		error("Missing initial statics for animation %s", _title.c_str());
+		error("Missing initial statics for animation %s", transCyrillic(_title));
 }
 
 // CAniObject::SetXmlData (F2CC8), COldAniObject::SetXmlData (161DD0)
@@ -270,15 +279,17 @@ AniObject::~AniObject() {
 	Common::for_each(_staticsList.begin(), _staticsList.end(), Common::DefaultDeleter<Statics>());
 	Common::for_each(_movements.begin(), _movements.end(), Common::DefaultDeleter<Movement>());
 	// CAniObject::~CAniObject (F0AEC) leaves the shared handler alone
-	if (g_ngi->_gameVersion < 201509)
+	if (g_ngi->_gameVersion < 201501)
 		g_ngi->_aniHandler->detachAllObjects();
 }
 
 // CAniObject::CAniObject (F2818)
 AniObject::AniObject(AniObject *src) : VisibleObject(src) {
+	_scale = src->_scale;
+	_scaleMode = src->_scaleMode;
 	_shadowsOn = src->_shadowsOn;
 	_encodedRotation = src->_encodedRotation;
-	_field_34 = 1;
+	_queueReleaseMode = 1;
 	_initialCounter = 0;
 
 	_field_32 = 0;
@@ -290,7 +301,7 @@ AniObject::AniObject(AniObject *src) : VisibleObject(src) {
 	_counter = 0;
 	_targetFrame = -1;
 	_sceneId = src->_sceneId;
-	_oldAni = src->_oldAni;
+	_oldAni = false; // CAniObject::CAniObject(CAniObject *) (F2818) makes a plain animation
 	_callback1 = src->_callback1;
 	_callback2 = src->_callback2;
 	_objtype = kObjTypeStaticANIObject;
@@ -302,13 +313,13 @@ AniObject::AniObject(AniObject *src) : VisibleObject(src) {
 	setCurStatics(nullptr);
 	_lastMovementId = src->_lastMovementId; // F2818 copies +168
 	// F2818: the copy keeps +164 of the source
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		_staticsId = src->_staticsId;
 
 	for (uint i = 0; i < src->_movements.size(); i++) {
 		Movement *newmov;
 
-		if (src->_movements[i]->_currMovement) {
+		if (g_ngi->_gameVersion < 201501 && isMirrored(src->_movements[i])) {
 			// This is weird code. Logically it should be
 			newmov = new Movement(getMovement(src->getMovementIdById(src->_movements[i]->_id)), this);
 			newmov->_id = src->_movements[i]->_id;
@@ -316,7 +327,28 @@ AniObject::AniObject(AniObject *src) : VisibleObject(src) {
 			newmov = new Movement(src->_movements[i], nullptr, -1, this);
 		}
 
+		if (g_ngi->usesEngine2002())
+			newmov->_scale = static_cast<float>(_scale);
+
 		_movements.push_back(newmov);
+	}
+}
+
+// AniObject_setScale (10037100)
+void AniObject::setScaleFactor(float scale) {
+	_scale = scale;
+
+	for (uint i = 0; i < _movements.size(); i++) {
+		Movement *movement = _movements[i];
+
+		movement->_scale = scale;
+		movement->_nextStepX = static_cast<int>(movement->_nextStepX * static_cast<double>(scale));
+		movement->_nextStepY = static_cast<int>(movement->_nextStepY * static_cast<double>(scale));
+		movement->_prevStepX = static_cast<int>(movement->_prevStepX * static_cast<double>(scale));
+		movement->_prevStepY = static_cast<int>(movement->_prevStepY * static_cast<double>(scale));
+
+		if (!movement->_currMovement)
+			movement->scaleOffsets();
 	}
 }
 
@@ -346,12 +378,21 @@ bool AniObject::load(MfcArchive &file) {
 
 		Common::ScopedPtr<Common::SeekableReadStream> f(g_ngi->_currArchive->createReadStreamForMember(movname));
 
+		// guard: the exe shows "Can't open file" and goes on
+		if (!f) {
+			warning("AniObject::load: can't open file %s", transCyrillic(movname.toString()));
+			continue;
+		}
+
 		Movement *mov = new Movement();
-		_movements.push_back(mov);
 
 		MfcArchive archive(f.get());
 
 		mov->load(archive, this);
+
+		// AniObject::load (43ADD0): a movement is kept with both statics (1997 and 2000: all)
+		if (g_ngi->_gameVersion >= 200408 || g_ngi->usesEngine1997() || g_ngi->usesEngine2000() || (mov->_prevStatic && mov->_nextStatic))
+			_movements.push_back(mov);
 	}
 
 	Common::Point pt;
@@ -379,44 +420,44 @@ Common::Point AniObject::pivotAnchor() const {
 }
 
 Common::Point AniObject::topLeft() const {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return Common::Point(static_cast<int>(_x), static_cast<int>(_y));
 	return Common::Point(static_cast<int>(_x), static_cast<int>(_y)) - pivotAnchor();
 }
 
 int AniObject::pivotX() const {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return static_cast<int>(_x + pivotAnchor().x);
 	return static_cast<int>(_x);
 }
 
 int AniObject::pivotY() const {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return static_cast<int>(_y + pivotAnchor().y);
 	return static_cast<int>(_y);
 }
 
 float AniObject::pivotXF() const {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return _x + pivotAnchor().x;
 	return _x;
 }
 
 float AniObject::pivotYF() const {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return _y + pivotAnchor().y;
 	return _y;
 }
 
 void AniObject::setPivotX(int x) {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		_x = x - pivotAnchor().x;
 	else
 		_x = x;
 }
 
 void AniObject::setPivotY(int y) {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		_y = y - pivotAnchor().y;
 	else
 		_y = y;
@@ -432,21 +473,29 @@ void AniObject::storeTopLeft(float x, float y) {
 }
 
 void AniObject::setTopLeft(Common::Point topLeft) {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		storeTopLeft(topLeft.x, topLeft.y);
 	else
 		VisibleObject::setTopLeft(topLeft);
 }
 
 void AniObject::setTopLeftF(float x, float y) {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		storeTopLeft(x, y);
 	else
 		VisibleObject::setTopLeftF(x, y);
 }
 
+// Statics_getMirrorBaseId (4363C0)
+int16 Statics::getMirrorBaseId() const {
+	if (!(_id & 0x4000))
+		return 0;
+
+	return static_cast<int16>(static_cast<uint16>(_id) & ~0x4000);
+}
+
 void AniObject::setPos(int x, int y) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		const Common::Point anchor = pivotAnchor();
 		storeTopLeft(x - anchor.x, y - anchor.y);
 		return;
@@ -460,7 +509,7 @@ void AniObject::setPos(int x, int y) {
 }
 
 void AniObject::setPosF(float x, float y) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		const Common::Point anchor = pivotAnchor();
 		storeTopLeft(x - anchor.x, y - anchor.y);
 		return;
@@ -473,9 +522,9 @@ void AniObject::setPosF(float x, float y) {
 void AniObject::setOldAniPos(float x, float y, float z) {
 	const Vector2 topLeft = getPositionF();
 	_z = z;
-	if (g_ngi->_gameVersion >= 201509 ? (_x == x && _y == y) : (topLeft.x == x && topLeft.y == y))
+	if (g_ngi->_gameVersion >= 201501 ? (_x == x && _y == y) : (topLeft.x == x && topLeft.y == y))
 		return;
-	if (g_ngi->_gameVersion < 201509) {
+	if (g_ngi->_gameVersion < 201501) {
 		if (currMovement())
 			setTopLeft(Common::Point(static_cast<int>(x), static_cast<int>(y)));
 		else
@@ -525,7 +574,7 @@ void AniObject::setFlags40(bool state) {
 
 // CVisibleObject::StopQueue (EF19A)
 void AniObject::stopQueue() {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		if (_queue)
 			_queue->stop(false);
 		return;
@@ -543,8 +592,9 @@ void AniObject::stopQueue() {
 }
 
 // CVisibleObject::SetQueue (126E70): the behavior controller stops what it started
+// AniObject_setQueue (43C0D0): 0 when the object is not idle
 bool AniObject::setQueue(MessageQueue *mq) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		_queue = mq;
 		Scene *scene = g_ngi->getCurrentScene();
 		if (scene && scene->_behaviorController)
@@ -552,34 +602,35 @@ bool AniObject::setQueue(MessageQueue *mq) {
 		return true;
 	}
 
+	if (!isIdle())
+		return false;
+
 	if (_flags & 0x80)
 		return false;
 
-	if (isIdle()) {
-		stopQueue();
+	stopQueue();
+	_messageQueueId = 0;
+	_messageNum = 0;
+
+	if (_flags & 2)
+		_flags ^= 2;
+
+	if (mq) {
+		_animExFlag = 0;
+		if (currMovement())
+			_messageQueueId = mq->_listId;
+		else
+			mq->next();
+	} else {
 		_messageQueueId = 0;
-		_messageNum = 0;
-
-		if (_flags & 2)
-			_flags ^= 2;
-
-		if (mq) {
-			_animExFlag = 0;
-			if (currMovement())
-				_messageQueueId = mq->_listId;
-			else
-				mq->next();
-		} else {
-			_messageQueueId = 0;
-		}
 	}
 
 	return true;
 }
 
 void AniObject::restartMessageQueue(MessageQueue *mq) {
-	if (g_ngi->_gameVersion >= 201509) {
-		warning("STUB/untested: AniObject::restartMessageQueue is a function of the Windows scene code (scene 25)");
+	if (g_ngi->_gameVersion >= 201501) {
+		// a function of the Windows scene code (scene 25)
 		return;
 	}
 	Command *ex = mq->getCommandByIndex(0);
@@ -605,7 +656,7 @@ void AniObject::restartMessageQueue(MessageQueue *mq) {
 }
 
 MessageQueue *AniObject::getMessageQueue() {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return _queue; // CVisibleObject +104
 
 	if (this->_messageQueueId <= 0)
@@ -615,8 +666,8 @@ MessageQueue *AniObject::getMessageQueue() {
 }
 
 bool AniObject::trySetMessageQueue(int msgNum, int qId) {
-	if (g_ngi->_gameVersion >= 201509) {
-		warning("STUB/untested: SET_ANI_QUEUE (AniObject::trySetMessageQueue) is a command of the Windows scene code: the queue would wait for a tick counter that the Android build does not have");
+	if (g_ngi->_gameVersion >= 201501) {
+		// SET_ANI_QUEUE is a command of the Windows queues (no data of the Android builds has it)
 		return false;
 	}
 	if (_messageQueueId || !msgNum) {
@@ -633,7 +684,7 @@ bool AniObject::trySetMessageQueue(int msgNum, int qId) {
 }
 
 void AniObject::startMQIfIdle(int qId, int flag) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// the queue of the scene runs for the object when it is not busy (CScene::RunQueueByIdWithAni)
 		if (isIdle() && !(_flags & 0x100))
 			g_ngi->_currentScene->runQueueWithAni(qId, this, 4);
@@ -673,7 +724,7 @@ void AniObject::startMQIfIdle(int qId, int flag) {
 bool AniObject::isIdle() {
 	assert(_objtype == kObjTypeStaticANIObject);
 
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return !_queue || _queue->_state == 0;
 
 	if (_messageQueueId) {
@@ -729,7 +780,7 @@ void AniObject::setCurMovement(Movement *movement) {
 
 Statics *AniObject::getStaticsByName(const Common::String &name) {
 	for (uint i = 0; i < _staticsList.size(); i++)
-		if (_staticsList[i]->_title == name)
+		if (_staticsList[i]->_title.equalsIgnoreCase(name))
 			return _staticsList[i];
 
 	return nullptr;
@@ -792,7 +843,9 @@ Texture *AniObject::getTexture() const {
 
 // CAniObject::Copy (F2960)
 AniObject *AniObject::copy() {
-	return new AniObject(this);
+	AniObject *ani = new AniObject(this);
+	ani->_oldAni = _oldAni; // COldAniObject::Copy (161A34)
+	return ani;
 }
 
 // CAniObject::RemoveThis (EEB54)
@@ -820,7 +873,7 @@ int AniObject::getMovementIdById(int itemId) const {
 
 Movement *AniObject::getMovementByName(const Common::String &name) {
 	for (uint i = 0; i < _movements.size(); i++)
-		if (_movements[i]->_title == name)
+		if (_movements[i]->_title.equalsIgnoreCase(name))
 			return _movements[i];
 
 	return nullptr;
@@ -830,7 +883,7 @@ bool AniObject::hit(int x, int y) {
 	if (g_ngi->usesXMLProject()) {
 		if (_hitregion)
 			return _hitregion->hit((float)x, (float)y);
-		if (g_ngi->_gameVersion >= 201509)
+		if (g_ngi->_gameVersion >= 201501)
 			return hitTextureRect(x, y);
 		Phase *phase = currMovement() ? currMovement()->_curPhase : currStatics();
 		if (!phase)
@@ -854,7 +907,7 @@ bool AniObject::getPixelAtPos(int x, int y, uint32 *pixel, bool hitOnly) {
 	int oxani, oyani;
 
 	if (currMovement())
-		ongoing = currMovement()->_currMovement != nullptr;
+		ongoing = isMirrored(currMovement());
 	else
 		ongoing = currStatics()->_id & 0x4000;
 
@@ -883,8 +936,15 @@ bool AniObject::getPixelAtPos(int x, int y, uint32 *pixel, bool hitOnly) {
 	pic->_x = 0;
 	pic->_y = 0;
 
-	if (hitOnly)
-		return pic->hit(xtarget, ytarget);
+	if (hitOnly) {
+		const bool hit = pic->hit(xtarget, ytarget);
+
+		// AniObject_getPixelAtPos (43C7C0): the position of the picture is put back
+		pic->_x = x;
+		pic->_y = y;
+
+		return hit;
+	}
 
 	if (pic->hit(xtarget, ytarget)) {
 		*pixel = pic->getColor(xtarget, ytarget);
@@ -901,6 +961,16 @@ bool AniObject::getPixelAtPos(int x, int y, uint32 *pixel, bool hitOnly) {
 
 void Movement::draw(bool flipFlag, int angle) {
 	debugC(3, kDebugDrawing, "Movement::draw(%d, %d)", flipFlag, angle);
+
+	if (g_ngi->usesEngine2005()) {
+		draw(flipFlag, angle, 1.0, 2);
+		return;
+	}
+
+	if (g_ngi->usesEngine1997()) {
+		draw1997(flipFlag);
+		return;
+	}
 
 	Common::Point point = getCurrDynamicPhaseXY();
 
@@ -927,7 +997,11 @@ void Movement::draw(bool flipFlag, int angle) {
 		bmp->putDib(x, y, _curPhase->getPaletteData(), _curPhase->getAlpha());
 	}
 
-	if (_curPhase->_rect.top) {
+	if (g_ngi->usesScreen16()) {
+		// Movement_draw (434DC0): the second picture of the phase
+		if (_curPhase->getOverlayAlpha())
+			_curPhase->drawOverlay(x, y, _currMovement != nullptr);
+	} else if (_curPhase->_rect.top) {
 		if (!_curPhase->getConvertedBitmap()) {
 			//v12 = Picture_getPixelData(v5);
 			//v13 = Bitmap_convertTo16Bit565(v12, (unsigned int *)&_curPhase->rect);
@@ -948,6 +1022,40 @@ void Movement::draw(bool flipFlag, int angle) {
 			}
 		}
 	}
+}
+
+// Movement_draw (412360), 199705: the corner of the first picture is added, the white is the key
+void Movement::draw1997(bool flipFlag) {
+	const Common::Point point = getCurrDynamicPhaseXY();
+	int x = _x - point.x;
+	int y = _y - point.y;
+	const Scene *scene = g_ngi->_currentScene;
+
+	if (scene && !scene->_pictureObjects.empty()) {
+		x += scene->_pictureObjects[0]->_x;
+		y += scene->_pictureObjects[0]->_y;
+	}
+
+	Common::ScopedPtr<Bitmap> bmp(_curPhase->getPixelData()->reverseImage(_currMovement != nullptr));
+
+	if (flipFlag) {
+		Common::ScopedPtr<Bitmap> flipped(bmp->flipVertical());
+
+		flipped->putDib8(x, y + _curPhase->getDimensions().y + 10, -1, ngiGetFadeTable(0.3f));
+		return;
+	}
+
+	// gfx_putDib (417910): the white of a plain picture is not drawn
+	int white = 0;
+
+	for (int i = 0; i < 256; i++) {
+		if ((g_ngi->_globalPalette->pal[i] & 0xFFFFFF) == 0xFFFFFF) {
+			white = i;
+			break;
+		}
+	}
+
+	bmp->putDib8(x, y, white);
 }
 
 uint AniObject::loadMovements() {
@@ -1030,7 +1138,7 @@ Statics *AniObject::addReverseStatics(Statics *st) {
 
 void AniObject::render(Common::Point scroll) {
 	// no CAniObject::Render in the original: CVisibleObject::Render with GetTexture (F146A)
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		if (_flags & 4)
 			VisibleObject::render(scroll);
 		return;
@@ -1040,6 +1148,10 @@ void AniObject::render(Common::Point scroll) {
 		return;
 
 	debugC(6, kDebugDrawing, "AniObject::render() (%s) [%d] [%g, %g]", transCyrillic(_title), _id, _x, _y);
+
+	// AniObject_render (435010) of dobrynya: the animations of the perspective grid
+	if (g_ngi->_game->renderAniObject(this))
+		return;
 
 	if (_shadowsOn && g_ngi->_currentScene && g_ngi->_currentScene->_shadows
 		&& (getFullSize().x != 1.0f || getFullSize().y != 1.0f)) {
@@ -1086,6 +1198,11 @@ void AniObject::render(Common::Point scroll) {
 			angle = -(_encodedRotation ^ 0x8000);
 		else
 			angle = _encodedRotation ^ 0x4000;
+	}
+
+	if (g_ngi->usesEngine2005()) {
+		renderScaled(angle);
+		return;
 	}
 
 	if (!currMovement() || (_flags & 0x20)) {
@@ -1185,7 +1302,7 @@ Vector2 AniObject::getFullSize() const {
 	float width = 0.0f;
 	float height = 0.0f;
 	const Movement *mov = currMovement();
-	if (mov && g_ngi->_gameVersion >= 201509) {
+	if (mov && g_ngi->_gameVersion >= 201501) {
 		// CMovement::GetTexture (EED6C): the frame +88, nothing outside
 		mov->getTextureSize(width, height);
 	} else {
@@ -1211,13 +1328,14 @@ Common::Point AniObject::getSomeXY() const {
 	if (currStatics())
 		return currStatics()->getSomeXY();
 
-	error("No someXY found");
+	// AniObject_getSomeXY (43C770)
+	return Common::Point(0, 0);
 }
 
 // CAniObject::Update (F2D7C): afterwards the object lets go of a stopped queue
 // COldAniObject::Update (161DF0) around CAniObject::Update
 bool AniObject::update(int counterdiff) {
-	if (g_ngi->_gameVersion < 201509)
+	if (g_ngi->_gameVersion < 201501)
 		return updateAnimation(counterdiff);
 
 	if (_oldAni)
@@ -1304,7 +1422,7 @@ bool AniObject::updateAnimation(int counterdiff) {
 				if (ex && ex->_cmd != kCmdSound) {
 					newex = ex->createClone();
 					newex->_excFlags |= 2;
-					if (newex->_cmd == kCmdMessage) {
+					if (newex->_cmd == kCmdMessage || (g_ngi->usesEngine2004() && newex->_cmd == kCmdPostQueueHead)) {
 						newex->_parentId = _id;
 						newex->_param = _copyId;
 					}
@@ -1331,12 +1449,20 @@ bool AniObject::updateAnimation(int counterdiff) {
 				setPos(currMovement()->_x, currMovement()->_y);
 				_counter = _initialCounter;
 
+				// AniObject_update (4355E0, 200502): the phase after setNext, the sound knows its animation
+				if (g_ngi->usesEngine2005())
+					dyn = currMovement()->_curPhase;
+
 				if (dyn->_delay == dyn->_countdown) {
 					ex = dyn->getCommand();
 					if (ex) {
 						if (ex->_cmd == kCmdSound) {
 							newex = ex->createClone();
 							newex->_excFlags |= 2;
+							if (g_ngi->usesEngine2005()) {
+								newex->_sceneClickX = _id;
+								newex->_sceneClickY = _copyId;
+							}
 							newex->sendMessage();
 						}
 					}
@@ -1345,9 +1471,12 @@ bool AniObject::updateAnimation(int counterdiff) {
 			if (!currMovement())
 				return true;
 
-			const Common::Point point = _stepArray.getCurrPoint();
-			setPos(point.x + _x, point.y + _y);
-			_stepArray.gotoNextPoint();
+			// AniObject_update (434CD0, 200601): the step is taken once the frame has caught up with it
+			if (!g_ngi->usesEngine2006() || _stepArray.getCurrPointIndex() <= currMovement()->_curFrame) {
+				const Common::Point point = _stepArray.getCurrPoint();
+				setPos(point.x + _x, point.y + _y);
+				_stepArray.gotoNextPoint();
+			}
 			if (_targetFrame == currMovement()->_curFrame)
 				adjustSomeXY();
 		} else if (_flags & 0x20) {
@@ -1444,7 +1573,7 @@ Vector2 AniObject::getMovementSizeLeft() {
 }
 
 void AniObject::stopMovement(bool keepSounds) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		stopMovementAndroid(keepSounds);
 		return;
 	}
@@ -1502,10 +1631,13 @@ L12:
 		oid = currMovement()->_id;
 		setCurMovement(nullptr);
 
-		Command *ex = new Command(_id, kCmdMessage, kMsgAniMovementEnded, 0, 0, 0, 1, 0, 0, 0);
-		ex->_param = _copyId;
-		ex->_excFlags = 2;
-		ex->postMessage();
+		// AniObject_stopMovement (41C120): lostpilots does not post the end of the movement
+		if (!g_ngi->usesEngine2006()) {
+			Command *ex = new Command(_id, kCmdMessage, kMsgAniMovementEnded, 0, 0, 0, 1, 0, 0, 0);
+			ex->_param = _copyId;
+			ex->_excFlags = 2;
+			ex->postMessage();
+		}
 	}
 
 	int mqid = _messageQueueId;
@@ -1516,7 +1648,7 @@ L12:
 	} else {
 		if (_messageQueueId == oldmqid) {
 			_messageQueueId = 0;
-			if (_field_34 == 1)
+			if (_queueReleaseMode == 1)
 				updateGlobalMessageQueue(mqid, _id);
 		}
 	}
@@ -1569,7 +1701,7 @@ bool AniObject::isSlidingEnd(float endX, float endY) const {
 	return currMovement()->isSlidingEnd(_x, _y, endX, endY);
 }
 
-// CMovement +92 before 201509: the last phase (reverse: the first) unless _targetFrame is set
+// CMovement +92 before 201501: the last phase (reverse: the first) unless _targetFrame is set
 int AniObject::movementStopFrame() const {
 	const int last = (int)currMovement()->_phases.size() - 1;
 	if (_targetFrame >= 0)
@@ -1579,7 +1711,7 @@ int AniObject::movementStopFrame() const {
 
 // CAniObject::SetReverse (F10BE)
 void AniObject::setReverse(bool reverse) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		if (!currMovement())
 			return;
 
@@ -1599,7 +1731,7 @@ void AniObject::setReverse(bool reverse) {
 
 // CAniObject::StopMovement(uint) (EEB6A)
 void AniObject::stopMovementById(uint movementId) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		if (currMovement() && static_cast<uint>(_lastMovementId) == movementId)
 			stopMovement(false);
 		return;
@@ -1611,7 +1743,7 @@ void AniObject::stopMovementById(uint movementId) {
 
 // CAniObject::StopMovementToPrev (F10F4): the movement runs the other way to its start
 void AniObject::stopMovementToPrev(bool keepSounds) {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// IsReverse (F1098) is 0 without a movement
 		setReverse(!(currMovement() && currMovement()->_reverse));
 		stopMovement(keepSounds);
@@ -1628,6 +1760,8 @@ void AniObject::stopMovementToPrev(bool keepSounds) {
 
 void AniObject::adjustSomeXY() {
 	if (currMovement()) {
+		const int queueId = _messageQueueId;
+
 		Common::Point point;
 
 		point = currMovement()->getMovementSize(0, -1);
@@ -1636,7 +1770,7 @@ void AniObject::adjustSomeXY() {
 
 		point = currMovement()->getMovementSize(1, -1);
 
-		if (g_ngi->_gameVersion >= 201509) {
+		if (g_ngi->_gameVersion >= 201501) {
 			// the pivot moves, then the object stands in the next statics
 			const int pivotX = this->pivotX() + (diff > 0 ? point.x : 0);
 			const int pivotY = this->pivotY() + (diff > 0 ? 0 : point.y);
@@ -1655,6 +1789,14 @@ void AniObject::adjustSomeXY() {
 		setCurStatics(currMovement()->_nextStatic);
 		setCurMovement(nullptr);
 		_targetFrame = -1;
+
+		// the 2004 engine releases the queue that waits for the movement
+		if (g_ngi->usesEngine2004()) {
+			_messageQueueId = 0;
+
+			if (_queueReleaseMode == 1)
+				updateGlobalMessageQueue(queueId, _id);
+		}
 	}
 }
 
@@ -1693,13 +1835,13 @@ void AniObject::setStatic(int objId, bool mirror) {
 }
 
 void AniObject::setStatic(int objId, bool mirror, bool useMirror) {
-	if (g_ngi->_gameVersion < 201509) {
+	if (g_ngi->_gameVersion < 201501) {
 		_animExFlag = 0;
 
 		stopQueue();
 	}
 
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// CAniObject::SetStatic (F22BC): the top left moves by the offset difference of the two
 		// statics, turned and mirrored about the center of the old texture
 		if (currMovement())
@@ -1735,13 +1877,18 @@ void AniObject::setStatic(int objId, bool mirror, bool useMirror) {
 			}
 		}
 	} else if (currMovement() || currStatics()) {
-		g_ngi->_aniHandler->attachObject(_id);
+		// the 2006 build: AniHandler_attachObject (42D770) takes the object itself
+		if (g_ngi->usesEngine2006())
+			g_ngi->_aniHandler->attachObject(this);
+		else
+			g_ngi->_aniHandler->attachObject(_id);
+
 		g_ngi->_aniHandler->putObjectToStatic(this, objId);
 	} else {
 		setCurStatics(getStatic(objId));
 	}
 
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		_movementTime = 0;
 		return;
 	}
@@ -1756,7 +1903,7 @@ void AniObject::setStatic(int objId, bool mirror, bool useMirror) {
 
 // CAniObject +168: the last started movement, also when over (first: the lowest id)
 int AniObject::getLastMovementId() const {
-	if (_lastMovementId && g_ngi->_gameVersion >= 201509)
+	if (_lastMovementId && g_ngi->_gameVersion >= 201501)
 		return _lastMovementId;
 	int first = 0;
 	for (const Movement *movement : _movements) {
@@ -1787,7 +1934,7 @@ bool AniObject::fastStartMovement(int movementId, bool reverse) {
 	int frame = 0;
 	if (!reverse) {
 		Movement *movement = currMovement();
-		if (g_ngi->_gameVersion >= 201509)
+		if (g_ngi->_gameVersion >= 201501)
 			frame = (int)movement->_phases.size() - 1;
 		else
 			frame = (int)(movement->_currMovement ? movement->_currMovement->_phases.size() : movement->_phases.size()) - 1;
@@ -1971,7 +2118,7 @@ void AniObject::moveToStaticChain(int staticsId) {
 
 void AniObject::hide() {
 	// CMessageQueue::ExecuteCmdHide hides the object whatever it does
-	if (g_ngi->_gameVersion >= 201509 || !_messageQueueId) {
+	if (g_ngi->_gameVersion >= 201501 || !_messageQueueId) {
 		if (_flags & 4)
 			_flags ^= 4;
 	}
@@ -1981,7 +2128,7 @@ void AniObject::show1(float x, float y, int movId, int mqId) {
 	debugC(6, kDebugAnimation, "AniObject::show1(%g, %g, %d, %d)", x, y, movId, mqId);
 
 	// CMessageQueue::ExecuteCmdShow (10CE00): the object is shown whatever its queue does
-	if (_messageQueueId && g_ngi->_gameVersion < 201509)
+	if (_messageQueueId && g_ngi->_gameVersion < 201501)
 		return;
 
 	if (movId == -1) {
@@ -2004,7 +2151,7 @@ void AniObject::show1(float x, float y, int movId, int mqId) {
 	setCurStatics(mov->_prevStatic);
 
 	// the Android SetStatic reads Statics::_x/_y as offsets: ExecuteCmdShow does not write them
-	if (g_ngi->_gameVersion < 201509) {
+	if (g_ngi->_gameVersion < 201501) {
 		const Common::Point point = mov->_prevStatic->getSomeXY();
 		currStatics()->_x = static_cast<int>(x) - point.x;
 		currStatics()->_y = static_cast<int>(y) - point.y;
@@ -2015,7 +2162,7 @@ void AniObject::show1(float x, float y, int movId, int mqId) {
 	_flags |= 4;
 	setCurMovement(nullptr);
 
-	if (mov->_currMovement)
+	if (isMirrored(mov))
 		_flags |= 8;
 	else if (_flags & 8)
 		_flags ^= 8;
@@ -2026,13 +2173,46 @@ void AniObject::show1(float x, float y, int movId, int mqId) {
 	setPosF(x, y);
 
 	// ExecuteCmdShow does not tie the object to a queue
-	if (g_ngi->_gameVersion < 201509)
+	if (g_ngi->_gameVersion < 201501)
 		_messageQueueId = mqId;
 }
 
 void AniObject::show2(int x, int y, int movementId, int mqId) {
 	if (movementId == -1) {
 		_flags |= 4u;
+		return;
+	}
+
+	// AniObject_show2 (413100, 199705): the object stands on the first statics of the movement
+	if (g_ngi->usesEngine1997()) {
+		Movement *mov = getMovement(movementId);
+
+		if (_messageQueueId || !mov || !mov->_prevStatic)
+			return;
+
+		_x = x;
+		_y = y;
+
+		if (currMovement()) {
+			currMovement()->_x = x;
+			currMovement()->_y = y;
+		}
+
+		setCurStatics(mov->_prevStatic);
+
+		const Common::Point point = currStatics()->getSomeXY();
+
+		setCurMovement(nullptr);
+		currStatics()->_x = x - point.x;
+		currStatics()->_y = y - point.y;
+		_flags |= 4;
+
+		if (mov->_currMovement)
+			_flags |= 8;
+		else
+			_flags &= ~8;
+
+		_flags &= ~1;
 		return;
 	}
 
@@ -2056,12 +2236,12 @@ void AniObject::show2(int x, int y, int movementId, int mqId) {
 			_flags |= 4;
 			const float posX = currStatics()->_x + point.x;
 			const float posY = currStatics()->_y + point.y;
-			if (g_ngi->_gameVersion < 201509) {
+			if (g_ngi->_gameVersion < 201501) {
 				_x = posX;
 				_y = posY;
 			}
 
-			if (mov->_currMovement) {
+			if (isMirrored(mov)) {
 				_flags |= 8;
 			} else {
 				if (_flags & 8)
@@ -2072,7 +2252,7 @@ void AniObject::show2(int x, int y, int movementId, int mqId) {
 				_flags ^= 1;
 
 			_flags |= 0x20;
-			if (g_ngi->_gameVersion >= 201509)
+			if (g_ngi->_gameVersion >= 201501)
 				setPos(posX, posY);
 		}
 	}
@@ -2150,6 +2330,10 @@ bool AniObject::startMovementAndroid(int movementId, int stopFrame, bool mirror,
 void AniObject::startSliding(int movementId, int messageQueueId, int x, int y, const PointList &points, int someDynamicPhaseIndex, bool mirror, bool cycled) {
 	Movement *mov = nullptr;
 
+	// AniObject_startSliding (43BA10): with the flag 0x80 nothing happens
+	if (g_ngi->_gameVersion < 200408 && (_flags & 0x80))
+		return;
+
 	if (!(_flags & 0x80)) {
 		if (!_messageQueueId)
 			for (uint i = 0; i < _movements.size(); i++) {
@@ -2199,6 +2383,11 @@ void AniObject::startSliding(int movementId, int messageQueueId, int x, int y, c
 					Command *newEx = ex->createClone();
 
 					newEx->_excFlags |= 2u;
+					// AniObject_startSliding (434E50, 200502): the sound knows its animation
+					if (g_ngi->usesEngine2005()) {
+						newEx->_sceneClickX = _id;
+						newEx->_sceneClickY = _copyId;
+					}
 					newEx->sendMessage();
 				}
 			}
@@ -2220,11 +2409,14 @@ void AniObject::startSliding(int movementId, int messageQueueId, int x, int y, c
 	_counter = _initialCounter;
 	_targetFrame = someDynamicPhaseIndex;
 
-	Command *ex = new Command(_id, kCmdMessage, kMsgAniMovementStarted, 0, 0, movementId, 1, 0, 0, 0);
+	// AniObject_startSliding (41BEF0): lostpilots does not post the start of the movement
+	if (!g_ngi->usesEngine2006()) {
+		Command *ex = new Command(_id, kCmdMessage, kMsgAniMovementStarted, 0, 0, movementId, 1, 0, 0, 0);
 
-	ex->_param = _copyId;
-	ex->_excFlags = 2;
-	ex->postMessage();
+		ex->_param = _copyId;
+		ex->_excFlags = 2;
+		ex->postMessage();
+	}
 }
 
 bool AniObject::startAnimEx(int movid, int parId, int flag1, int flag2) {
@@ -2238,7 +2430,7 @@ bool AniObject::startAnimEx(int movid, int parId, int flag1, int flag2) {
 
 bool AniObject::startMovement(int movementId, int messageQueueId, int dynPhaseIdx, bool mirror, bool cycled, bool reverse, int startFrame, bool silent) {
 	// the Android StartMovement ignores the queue of the object
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return startMovementAndroid(movementId, dynPhaseIdx, mirror, cycled, reverse, startFrame, silent);
 
 	if (_flags & 0x80)
@@ -2267,6 +2459,13 @@ bool AniObject::startMovement(int movementId, int messageQueueId, int dynPhaseId
 	int newx = _x;
 	int newy = _y;
 	Common::Point point;
+
+	// AniObject_startMovement (434B00): the position through the vtable slot 9, AniObject_getPos
+	if (g_ngi->usesEngine2005()) {
+		point = getPos();
+		newx = point.x;
+		newy = point.y;
+	}
 
 	// a reverse movement starts from its next statics
 	reverse = (_flags & 0x40) != 0;
@@ -2311,7 +2510,14 @@ bool AniObject::startMovement(int movementId, int messageQueueId, int dynPhaseId
 				if (ex->_cmd == kCmdSound) {
 					Command *newex = ex->createClone();
 					newex->_excFlags |= 2;
-					newex->sendMessage();
+					// AniObject_startMovement (434B00, 200502): the sound knows its animation, no queue
+					if (g_ngi->usesEngine2005()) {
+						newex->_sceneClickX = _id;
+						newex->_sceneClickY = _copyId;
+						newex->handleMessage();
+					} else {
+						newex->sendMessage();
+					}
 				}
 			}
 		}
@@ -2340,12 +2546,15 @@ bool AniObject::startMovement(int movementId, int messageQueueId, int dynPhaseId
 	debugC(1, kDebugAnimation, "movement start: t %u ani %d copy %d movement %d pos %g,%g topleft %d,%d flags %x mirror %d frame %d", g_system->getMillis(), _id, _copyId, movementId, _x, _y,
 		static_cast<int>(getPositionF().x), static_cast<int>(getPositionF().y), _flags, mirror, currMovement()->_curFrame);
 
-	Command *newex = new Command(_id, kCmdMessage, kMsgAniMovementStarted, 0, 0, movementId, 1, 0, 0, 0);
+	// AniObject_startMovement (41BC10): lostpilots does not post the start of the movement
+	if (!g_ngi->usesEngine2006()) {
+		Command *newex = new Command(_id, kCmdMessage, kMsgAniMovementStarted, 0, 0, movementId, 1, 0, 0, 0);
 
-	newex->_param = _copyId;
-	newex->_excFlags = 2;
+		newex->_param = _copyId;
+		newex->_excFlags = 2;
 
-	newex->postMessage();
+		newex->postMessage();
+	}
 
 	return true;
 }
@@ -2388,7 +2597,7 @@ Statics::Statics(Scene *scene, int aniId) : GameObject(scene) {
 void Statics::init(const XmlNode &node) {
 	GameObject::init(node);
 	const Common::Path path = PathManager::makeStaticsPath(_scene->_sceneId, _aniId, _id, _locale);
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		_texture = createTexture(path);
 	else
 		createTexture(*this, path);
@@ -2431,7 +2640,7 @@ bool Statics::load(MfcArchive &file) {
 }
 
 void Statics::init() {
-	Texture::init();
+	Phase::init();
 
 	if (_id & 0x4000) {
 		_bitmap.reset(_bitmap->reverseImage());
@@ -2439,10 +2648,19 @@ void Statics::init() {
 }
 
 Common::Point Statics::getSomeXY() const {
+	if (g_ngi->usesEngine1997())
+		return getBottomThirdXY();
+
+	if (g_ngi->usesEngine2005())
+		return const_cast<Statics *>(this)->getDefXY();
+
 	return Common::Point(_someX, _someY);
 }
 
 Common::Point Statics::getCenter() const {
+	if (g_ngi->usesEngine2005())
+		const_cast<Statics *>(this)->getRect();
+
 	Common::Rect rect(_rect);
 
 	if (_id & 0x4000) {
@@ -2524,7 +2742,7 @@ void Movement::init(const XmlNode &node) {
 	_timerRuns = true;
 	_slideX = 0.0f;
 	_slideY = 0.0f;
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		_curFrame = -1;
 		_stopFrame = static_cast<int>(_phases.size()) - 1;
 		// the pointer cache of the phase has a value before the first frame
@@ -2534,7 +2752,7 @@ void Movement::init(const XmlNode &node) {
 }
 
 Movement::~Movement() {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// CMovement::~CMovement (EEC7C): the movement owns its phases only
 		for (uint i = 0; i < _phases.size(); i++)
 			delete _phases[i];
@@ -2626,7 +2844,7 @@ Movement::Movement(Movement *src, int *oldIdxs, int newSize, AniObject *ani) : G
 	_flipFlag = src->_flipFlag;
 	_currMovement = nullptr;
 
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		copyAndroid(src, ani);
 		return;
 	}
@@ -2726,12 +2944,16 @@ Common::String Movement::toXML() {
 		g_ngi->gameIdToStr(_id).c_str(), transCyrillic(_title), _x, _y, _z, _objectFlags);
 }
 
+// no caller: the movements are loaded with their animation (below)
 bool Movement::load(MfcArchive &file) {
-	warning("STUB: Movement::load");
 	return true;
 }
 
 bool Movement::load(MfcArchive &file, AniObject *ani) {
+	// Movement_load (430790, 200404): the frames are named by the id of the animation
+	if (g_ngi->usesEngine1997())
+		g_ngi->_loadOwnerId = ani->_id;
+
 	loadHead(file);
 	_x = file.readSint32LE();
 	_y = file.readSint32LE();
@@ -2740,7 +2962,11 @@ bool Movement::load(MfcArchive &file, AniObject *ani) {
 
 	int dynCount = file.readUint16LE();
 
-	if (dynCount != 0xffff || _id == MV_MAN_TURN_LU) {
+	// Movement_load (411050, 199705): a movement without phases refers to another one
+	const int noPhases = g_ngi->usesEngine1997() ? 0 : 0xffff;
+
+	// Movement_ctorFromArchive (10032E50): no exception for the movement 486
+	if (dynCount != noPhases || (_id == MV_MAN_TURN_LU && !g_ngi->usesEngine2002())) {
 		_framePosOffsets.resize(dynCount + 2);
 
 		for (int i = 0; i < dynCount; i++) {
@@ -2818,10 +3044,18 @@ bool Movement::load(MfcArchive &file, AniObject *ani) {
 	_counter = 0;
 	updateCurrDynamicPhase();
 
+	g_ngi->_loadOwnerId = 0;
+
 	return true;
 }
 
 Common::Point Movement::getCurrDynamicPhaseXY() const {
+	if (g_ngi->usesEngine1997())
+		return _curPhase->getBottomThirdXY();
+
+	if (g_ngi->usesEngine2005())
+		return _curPhase->getDefXY();
+
 	if (_mirrorNext && _curPhase == _nextStatic)
 		return Common::Point(_curPhase->getDimensions().x - _curPhase->_someX, _curPhase->_someY);
 	return Common::Point(_curPhase->_someX, _curPhase->_someY);
@@ -2829,7 +3063,7 @@ Common::Point Movement::getCurrDynamicPhaseXY() const {
 
 // CMovement::GetMovementSize (EFEC2); idx 0: from the previous statics, 1: from the current phase
 Vector2 Movement::getCenterMovementSizeF(int idx, int dynidx) {
-	if (g_ngi->_gameVersion < 201509)
+	if (g_ngi->_gameVersion < 201501)
 		return getCenterMovementSizeWindows(idx, dynidx);
 
 	const int stopFrame = _stopFrame;
@@ -2966,8 +3200,16 @@ Common::Point Movement::getMovementSize(int idx, int dynidx) {
 
 		setCurFrame(0);
 
-		x = _curPhase->_someX + x1;
-		y = _curPhase->_someY + y1;
+		// Movement_getMovementSize (436110): Phase_getDefXY inits a phase that is not loaded yet
+		if (g_ngi->usesEngine2005()) {
+			const Common::Point anchor = _curPhase->getDefXY();
+
+			x = anchor.x + x1;
+			y = anchor.y + y1;
+		} else {
+			x = _curPhase->_someX + x1;
+			y = _curPhase->_someY + y1;
+		}
 	}
 
 	setPos(x, y);
@@ -3092,6 +3334,11 @@ int Movement::countPhasesWithFlag(int maxidx, int flag) {
 
 void Movement::setCurFrame(int index) {
 	debugC(7, kDebugAnimation, "Movement::setCurFrame(%d)", index);
+
+	// Movement_setFrame (433BD0)
+	if (_curFrame == index && g_ngi->usesEngine2005())
+		updateCurrDynamicPhase();
+
 	while (_curFrame < index)
 		setNext(nullptr, nullptr);
 
@@ -3116,7 +3363,7 @@ Phase *Movement::getPhase(int idx) {
 }
 
 uint Movement::load() {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// CMovement::Load (EF448)
 		uint size = 0;
 		for (uint i = 0; i < _phases.size(); ++i)
@@ -3139,7 +3386,7 @@ uint Movement::load() {
 }
 
 uint Movement::unload() {
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// CMovement::Unload (EF4B0)
 		uint size = 0;
 		for (uint i = 0; i < _phases.size(); ++i)
@@ -3157,7 +3404,7 @@ uint Movement::unload() {
 
 // CMovement::IsTextureLoaded (EEAEE): the current phase
 bool Movement::isTextureLoaded() const {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return _curFrame >= 0 && static_cast<uint>(_curFrame) < _phases.size() && _phases[_curFrame]->isTextureLoaded();
 	return _curPhase && _curPhase->isTextureLoaded();
 }
@@ -3190,6 +3437,13 @@ void Movement::removeFirstPhase() {
 }
 
 bool Movement::setNext(void (*callback1)(int, Common::Point *point, int, int), void (*callback2)(int *), bool mirror) {
+	if (g_ngi->usesEngine2002())
+		return setNextScaled(callback1, callback2);
+
+	return setNextUnscaled(callback1, callback2, mirror);
+}
+
+bool Movement::setNextUnscaled(void (*callback1)(int, Common::Point *point, int, int), void (*callback2)(int *), bool mirror) {
 	debugC(8, kDebugAnimation, "Movement::setNext()");
 
 	if (!callback2) {
@@ -3314,6 +3568,9 @@ bool Movement::setNext(void (*callback1)(int, Common::Point *point, int, int), v
 bool Movement::gotoPrevFrame(bool mirror) {
 	debugC(8, kDebugAnimation, "Movement::gotoPrevFrame()");
 
+	if (g_ngi->usesEngine2002())
+		return gotoPrevFrameScaled();
+
 	if (!_curFrame) {
 		setLast();
 		return false;
@@ -3360,6 +3617,200 @@ bool Movement::gotoPrevFrame(bool mirror) {
 		_x = oldX - (_x - oldX);
 
 	return true;
+}
+
+namespace {
+
+// the truncating conversion of the original: (int)((double)value * scale)
+int scaled(int value, float scale) {
+	return static_cast<int>(static_cast<double>(value) * scale);
+}
+
+} // namespace
+
+// Movement_setNext (100349C0): the centres of the phases and the sizes of a mirror follow the scale
+bool Movement::setNextScaled(void (*callback1)(int, Common::Point *point, int, int), void (*callback2)(int *)) {
+	Movement *parent = _currMovement;
+	const PointList &offsets = parent ? parent->_framePosOffsets : _framePosOffsets;
+	const Common::Array<Phase *> &list = parent ? parent->_phases : _phases;
+
+	if (list.empty() || !_curPhase)
+		return false;
+
+	if (!callback2 && static_cast<uint>(_curFrame) == list.size() - 1 && !list.back()->_countdown)
+		return false;
+
+	if (_curPhase->_countdown) {
+		_curPhase->_countdown--;
+
+		return true;
+	}
+
+	bool result = true;
+	const int oldX = _x;
+	const int oldY = _y;
+
+	_x -= scaled(_curPhase->_someX, _scale);
+	_y -= scaled(_curPhase->_someY, _scale);
+
+	// the size of a phase of the movement that is mirrored; -1 is its own frame
+	int deltaX = 0;
+
+	if (parent)
+		deltaX = scaled(parent->getPhaseSize(_curFrame == -1 ? parent->_curFrame : _curFrame).x, _scale);
+
+	const int oldFrame = _curFrame;
+
+	if (callback2)
+		callback2(&_curFrame);
+	else
+		_curFrame++;
+
+	if (static_cast<int>(list.size()) <= _curFrame) {
+		_curFrame = list.size() - 1;
+		result = callback2 == nullptr;
+	}
+
+	if (_curFrame < 0) {
+		_curFrame = 0;
+		result = false;
+	}
+
+	if (!offsets.empty()) {
+		if (parent) {
+			if (callback1) {
+				Common::Point point = offsets[_curFrame];
+
+				callback1(_curFrame, &point, _x, _y);
+				_x += deltaX - point.x;
+				_y += point.y;
+				_x -= parent->getPhaseSize(_curFrame == -1 ? parent->_curFrame : _curFrame).x;
+			} else if (oldFrame >= _curFrame) {
+				for (int i = oldFrame; i > _curFrame; i--) {
+					_x += deltaX;
+					deltaX = scaled(parent->getPhaseSize(i == -1 ? parent->_curFrame : i).x, _scale);
+					_x += offsets[i].x;
+					_y -= offsets[i].y;
+					_x -= scaled(parent->getPhaseSize(i - 1 == -1 ? parent->_curFrame : i - 1).x, _scale);
+				}
+			} else {
+				for (int i = oldFrame + 1; i <= _curFrame; i++) {
+					_x += deltaX;
+					deltaX = scaled(parent->getPhaseSize(i == -1 ? parent->_curFrame : i).x, _scale);
+					_x -= offsets[i].x;
+					_y += offsets[i].y;
+					_x -= scaled(parent->getPhaseSize(i == -1 ? parent->_curFrame : i).x, _scale);
+				}
+			}
+		} else if (callback1) {
+			Common::Point point = offsets[_curFrame];
+
+			callback1(_curFrame, &point, _x, _y);
+			_x += point.x;
+			_y += point.y;
+		} else if (oldFrame >= _curFrame) {
+			for (int i = oldFrame; i > _curFrame; i--) {
+				_x -= offsets[i].x;
+				_y -= offsets[i].y;
+			}
+		} else {
+			for (int i = oldFrame + 1; i <= _curFrame; i++) {
+				_x += offsets[i].x;
+				_y += offsets[i].y;
+			}
+		}
+	}
+
+	updateCurrDynamicPhase();
+
+	_x += scaled(_curPhase->_someX, _scale);
+	_y += scaled(_curPhase->_someY, _scale);
+
+	// a scaled movement stands where the scaled centres of the frames put it
+	if (_scale != 1.0f) {
+		const PointList &places = parent ? parent->_scaledCenters : _scaledCenters;
+
+		if (_curFrame < static_cast<int>(places.size())) {
+			Common::Point prev;
+			const Common::Point current = places[_curFrame];
+
+			if (_curFrame > 0)
+				prev = places[_curFrame - 1];
+
+			if (parent) {
+				_x = oldX - current.x + prev.x;
+			} else {
+				_x = oldX + current.x - prev.x;
+			}
+
+			_y = oldY + current.y - prev.y;
+		}
+	}
+
+	_curPhase->_countdown = _curPhase->_delay;
+
+	return result;
+}
+
+// Movement_gotoPrevFrame (10034FF0)
+bool Movement::gotoPrevFrameScaled() {
+	Movement *parent = _currMovement;
+	const PointList &offsets = parent ? parent->_framePosOffsets : _framePosOffsets;
+	const int count = parent ? parent->_phases.size() : _phases.size();
+
+	if (!_curFrame) {
+		// the movement runs to its last frame
+		while (count != 1 && _curFrame != count - 1)
+			setNextScaled(nullptr, nullptr);
+
+		return false;
+	}
+
+	if (!offsets.empty() && _curFrame < static_cast<int>(offsets.size())) {
+		if (parent) {
+			_x += offsets[_curFrame].x;
+			_y -= offsets[_curFrame].y;
+		} else {
+			_x -= offsets[_curFrame].x;
+			_y -= offsets[_curFrame].y;
+		}
+	}
+
+	if (--_curFrame < 0)
+		_curFrame = count - 1;
+
+	updateCurrDynamicPhase();
+
+	return true;
+}
+
+// sub_100347F0, sub_100348B0: the offsets as positions, then the offsets and centres scaled
+void Movement::scaleOffsets() {
+	if (_cumulative.empty()) {
+		_cumulative.resize(_phases.size());
+		_scaledCenters.resize(_phases.size());
+
+		Common::Point sum;
+
+		for (uint i = 0; i < _phases.size() && i < _framePosOffsets.size(); i++) {
+			sum.x += _framePosOffsets[i].x;
+			sum.y += _framePosOffsets[i].y;
+			_cumulative[i] = sum;
+		}
+	}
+
+	Common::Point previous;
+
+	for (uint i = 0; i < _phases.size() && i < _framePosOffsets.size(); i++) {
+		const Common::Point &position = _cumulative[i];
+		const Dims size = _phases[i]->getDimensions();
+
+		_framePosOffsets[i].x = scaled(position.x - previous.x, _scale);
+		_framePosOffsets[i].y = scaled(position.y - previous.y, _scale);
+		_scaledCenters[i].x = scaled(size.x / 2 + position.x, _scale);
+		_scaledCenters[i].y = scaled(position.y + size.y / 2, _scale);
+		previous = position;
+	}
 }
 
 // CMovement::GetTexture (EED6C)
@@ -3676,6 +4127,9 @@ bool Movement::isSlidingEnd(float x, float y, float endX, float endY) const {
 }
 
 Common::Point Movement::getCenter() const {
+	if (g_ngi->usesEngine2005())
+		_curPhase->getRect();
+
 	Common::Rect rect(_curPhase->_rect);
 
 	if (_currMovement) {
@@ -3696,16 +4150,24 @@ Phase::Phase() {
 	_data = nullptr;
 }
 
+// Statics_getSomeXY (410F40), Movement_getCurrDynamicPhaseXY (411D80): the middle, the bottom third
+Common::Point Phase::getBottomThirdXY() const {
+	const Dims size = getDimensions();
+	const int third = 2 * (size.y / 3);
+
+	return Common::Point(size.x / 2, (size.y - third) / 2 + third);
+}
+
 // CPhase::CPhase (EF508)
 Phase::Phase(const XmlNode &node, int sceneId, int aniId, int movementId, int index, bool dxt, bool locale) : Phase() {
 	_phaseAniId = aniId;
 	const Common::Path path = PathManager::makePhasePath(sceneId, aniId, movementId, index, locale);
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		_texture = createTexture(path);
 	else
 		createTexture(*this, path);
 	_flags = node.attrInt("flags", 0);
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		_offsetX = node.attrFloat("x", 0.0f);
 		_offsetY = node.attrFloat("y", 0.0f);
 	} else {
@@ -3731,7 +4193,7 @@ Phase::Phase(Phase *src, bool reverse) {
 
 	debugC(1, kDebugAnimation, "Phase::Phase(src, %d)", reverse);
 
-	if (!reverse && g_ngi->_gameVersion >= 201509) {
+	if (!reverse && g_ngi->_gameVersion >= 201501) {
 		// CPhase::CPhase(CPhase *) (EF3B4): the texture of the path of the source
 		_texture = createTexture(src->getTexture()->getFileName());
 		_offsetX = src->_offsetX;
@@ -3759,7 +4221,7 @@ Phase::Phase(Phase *src, bool reverse) {
 		_dataSize = src->_dataSize;
 
 		if (g_ngi->_currArchive) {
-			_mfield_14 = 0;
+			_fromFile = 0;
 			_libHandle = g_ngi->_currArchive;
 		}
 
@@ -3768,7 +4230,7 @@ Phase::Phase(Phase *src, bool reverse) {
 		_someX = src->_someX;
 		_someY = src->_someY;
 	} else {
-		_mfield_14 = src->_mfield_14;
+		_fromFile = src->_fromFile;
 		_mfield_8 = src->_mfield_8;
 		_mflags = src->_mflags;
 
@@ -3823,7 +4285,7 @@ Vector2 Phase::setCurrent(int objectId, bool load, bool silent) {
 	if (!silent) {
 		if (load)
 			g_ngi->_preloadManager->onLoadMove(loadTexture());
-		if (g_ngi->_gameVersion >= 201509) {
+		if (g_ngi->_gameVersion >= 201501) {
 			if (_soundId)
 				g_ngi->_soundManager.play(_soundId, _loopSound, -1.0f, -1.0f, _phaseAniId);
 		} else if (_soundId && g_ngi->_soundEnabled) {
@@ -3835,11 +4297,11 @@ Vector2 Phase::setCurrent(int objectId, bool load, bool silent) {
 }
 
 float Phase::getX() const {
-	return g_ngi->_gameVersion >= 201509 ? _offsetX : static_cast<float>(_x);
+	return g_ngi->_gameVersion >= 201501 ? _offsetX : static_cast<float>(_x);
 }
 
 float Phase::getY() const {
-	return g_ngi->_gameVersion >= 201509 ? _offsetY : static_cast<float>(_y);
+	return g_ngi->_gameVersion >= 201501 ? _offsetY : static_cast<float>(_y);
 }
 
 // CPhase::ExecCmd (EF7D0)
@@ -3865,14 +4327,13 @@ bool Phase::load(MfcArchive &file) {
 	_rect.right = file.readSint32LE();
 	_rect.bottom = file.readSint32LE();
 
-	assert(g_ngi->_gameProjectVersion >= 1);
+	if (g_ngi->_gameProjectVersion >= 1) {
+		_someX = file.readSint32LE();
+		_someY = file.readSint32LE();
+	}
 
-	_someX = file.readSint32LE();
-	_someY = file.readSint32LE();
-
-	assert(g_ngi->_gameProjectVersion >= 12);
-
-	_flags = file.readUint32LE();
+	if (g_ngi->_gameProjectVersion >= 12)
+		_flags = file.readUint32LE();
 
 	return true;
 }
@@ -3896,9 +4357,10 @@ bool StaticPhase::load(MfcArchive &file) {
 	_delay = file.readUint16LE();
 	_field_6A = file.readUint16LE();
 
-	assert(g_ngi->_gameProjectVersion >= 12);
-
-	_command.reset(file.readClass<Command>());
+	if (g_ngi->_gameProjectVersion >= 12)
+		_command.reset(file.readClass<Command>());
+	else
+		_messageNum = file.readUint16LE();
 
 	return true;
 }

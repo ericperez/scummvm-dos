@@ -52,9 +52,10 @@ enum CommandKind {
 	kCmdStartAnimEx = 8,
 	kCmdUnused9 = 9,              // no-op in the original
 	kCmdShow2 = 10,
-	kCmdUnused11 = 11,            // no-op
+	kCmdUnused11 = 11,            // no-op; the dialog say of the 2005 build
 	kCmdUnused12 = 12,            // no-op
 	kCmdMessage = 17,             // Android MESSAGE, _messageNum selects the message
+	kCmdPostQueueHead = 23,       // 200408: posts the first command of the queue of the ani
 	kCmdQueue = 18,               // Android QUEUE
 	kCmdMoveToStatic = 19,
 	kCmdStartSliding = 20,        // Android START_SLIDING
@@ -106,6 +107,7 @@ enum MessageKind {
 	kMsgSetScene = 62,
 	kMsgResetDest = 64,           // Android MSG_RESETDEST
 	kMsgInventory = 65,           // _auxParam selects slide (10) or item click (11)
+	kMsgRButtonDown2004 = 38,     // 200408: the right button, handled as the left click without the scroll offset
 	kMsgRButtonDown = 107
 };
 
@@ -145,7 +147,8 @@ class Command : public Message {
 	/** START_MOVEMENT "reverse": the movement plays backwards (CAniObject::StartMovement a6) */
 	bool _reverse = false;
 	int _messageNum;
-	int _field_3C;
+	/** bFree: 1 = the queue frees the command */
+	int _freeWithQueue;
 	int _excFlags;
 	int _parId;
 
@@ -163,6 +166,9 @@ class Command : public Message {
 	bool load(MfcArchive &file) override;
 
 	virtual Command *createClone();
+
+	/** ExCommand_dropSpecial (46CE40, 200008): the command of the story start loses its object */
+	void dropSpecial();
 
 	/** CCommand::GetParamFloat: the attribute of the XML command, the default when it has none */
 	float getParamFloat(const char *name, float defaultValue) const;
@@ -193,7 +199,7 @@ class Command : public Message {
 	void setObjectCopy(int copyId);
 	bool handleMessage();
 	/** CMessageQueue::Execute: the handlers get the command, a scene message goes to its controller
-	    by name (ExecuteCmdMsg); the queue polls it, the command is not deleted (>= 201509) */
+	    by name (ExecuteCmdMsg); the queue polls it, the command is not deleted (>= 201501) */
 	int dispatch();
 	void sendMessage();
 	void postMessage();
@@ -249,13 +255,23 @@ class MessageQueue : public GameObject {
 	bool _deleteAfter = false;
 	/** +64: the interrupt state (CanInterrupt, SetIntState); -1 until the first Run of an XML queue */
 	int _interruptState = 0;
-	/** +52: 0 stopped, 1 running (in Next), 2 waiting for the command, 3 paused (>= 201509) */
+	/** +52: 0 stopped, 1 running (in Next), 2 waiting for the command, 3 paused (>= 201501) */
 	int _state = 0;
 	/** +56: the current command, -1 when not running; the commands stay in the queue */
 	int _curIndex = -1;
+	/** MessageQueue +48 (199705): the queue holds the commands of another queue and frees none of
+	    them but the owned ones (_excFlags 2) */
+	bool _sharesCommands = false;
 
   private:
 	Common::List<Command *> _commands;
+
+	/** MessageQueue_next (40A990) and MessageQueue_update (40A8D0), 199705 */
+	void next1997();
+	void update1997();
+	/** MessageQueue_next (46DAE0) and MessageQueue_update (46D940), 200008 */
+	void next2000();
+	void update2000();
 
  public:
 	MessageQueue();
@@ -284,17 +300,21 @@ class MessageQueue : public GameObject {
 	Command *getCommandByIndex(uint idx);
 	void removeCommand(uint idx, bool doFree);
 
+	/** the commands of mq go to the end; from 201501 they are copied and mq is deleted */
 	void mergeQueue(MessageQueue *mq);
 
 	void setObjectCopy(int key1, int key2);
 
-	/** `ani` will own `this` if `run` returns true; from _gameVersion >= 201509 the scene owns the
+	/** MessageQueue_next (430A40, 200502): the dialog animations get the flag 0x80 around say */
+	void wrapDialogRun();
+
+	/** `ani` will own `this` if `run` returns true; from _gameVersion >= 201501 the scene owns the
 	    queue (Scene::runQueueObject) and polls it in CScene::Update */
 	bool run(AniObject *ani);
 	void update();
 	void next();
 
-	/** The Android queue (>= 201509): Run (10F6F4) starts at the first command, Next (10F690) runs
+	/** The Android queue (>= 201501): Run (10F6F4) starts at the first command, Next (10F690) runs
 	    them (Execute 10F59C) up to one that waits, Update (10FD44) polls it (UpdateCmd*) */
 	void run(int interruptState);
 	/** CMessageQueue::Next (10F690) */
@@ -411,11 +431,16 @@ public:
 	void deleteQueueById(int id);
 	void removeQueueById(int id);
 	void disableQueueById(int id);
+	/** GlobalMessageQueueList_deleteAllById (403F60): the queues of the data id and their commands */
+	void deleteAllById(int dataId);
 	/** `msg` becomes owned by `this` */
 	void addMessageQueue(MessageQueue *msg);
 	void clear();
 
 	int compact();
+
+	/** dword_4E95A0 (200008): a queue that ends deletes its parent instead of going on with it */
+	bool _deleteParent = false;
 };
 
 struct MessageHandler {
@@ -438,6 +463,10 @@ void clearMessageHandlers();
 void processMessages();
 void updateGlobalMessageQueue(int id, int objid);
 void clearMessages();
+/** exCommandList_removeByParId (4328E0): the pending commands of the queue (_parId), the count */
+int exCommandList_removeByParId(int parId);
+/** exCommandList_removeByCmdAndNum (432940): the pending commands of kind and number, the count */
+int exCommandList_removeByCmdAndNum(int cmd, int messageNum);
 void clearGlobalMessageQueueList();
 void clearGlobalMessageQueueList1();
 /** Id of a queue of the Android build (_gameVersion >= 201509); never given twice */
@@ -445,7 +474,7 @@ int newQueueId();
 
 bool runQueue(int queueId, int flags);
 bool runQueueByIdWithAni(AniObject *obj, int queueId, int flags, Scene *scene = nullptr);
-void postExCommand(int parentId, int keyCode, int x, int y, int f20, int f16);
+void postExCommand(int parentId, int keyCode, int x, int y, int f14, int f20);
 
 } // End of namespace NGI
 

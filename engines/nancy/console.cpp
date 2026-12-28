@@ -543,6 +543,7 @@ bool NancyConsole::Cmd_loadScene(int argc, const char **argv) {
 	if (argc != 2) {
 		debugPrintf("Loads a scene\n");
 		debugPrintf("Usage: %s <sceneID>\n", argv[0]);
+		debugPrintf("From Nancy19 on, scenes can also go by name, e.g. %s s1112a_SC\n", argv[0]);
 		return true;
 	}
 
@@ -550,6 +551,18 @@ bool NancyConsole::Cmd_loadScene(int argc, const char **argv) {
 		debugPrintf("Not in the kScene state\n");
 		return true;
 	}
+
+#ifdef ENABLE_NANCY_V4
+	// Nancy19 and later scenes are scripts, which can have a name instead of a
+	// number. One that can't be loaded leaves the player where they are. A
+	// number keeps its leading zeros, as in the names of the scenes of the
+	// Dossier games ("s0200").
+	if (g_nancy->getGameType() >= kGameTypeNancy19) {
+		const Common::String name = argv[1];
+		NancySceneState.changeScene(Common::isDigit(name[0]) ? "s" + name : name, 0);
+		return cmdExit(0, nullptr);
+	}
+#endif
 
 	// Nancy19 and later scenes are scripts, and one that can't be loaded leaves
 	// the player where they are
@@ -606,59 +619,6 @@ void NancyConsole::printActionRecord(const Action::ActionRecord *record, bool no
 	}
 }
 
-// Nancy15 gives every playable character their own inventory, so the console
-// has to name the one it reports on. The PCUI chunk holds the image names the
-// characters are known by, e.g. "PUI_CRE_Nancy".
-static Common::String playerCharacterName(uint characterIndex) {
-	const PCUI *pcui = GetEngineData(PCUI);
-	if (pcui && characterIndex < pcui->characters.size()) {
-		const Common::String &imageName = pcui->characters[characterIndex].imageName;
-		size_t lastSeparator = imageName.findLastOf('_');
-		if (lastSeparator != Common::String::npos) {
-			return imageName.substr(lastSeparator + 1);
-		}
-
-		if (!imageName.empty()) {
-			return imageName;
-		}
-	}
-
-	return Common::String::format("character %u", characterIndex);
-}
-
-static uint numPlayerCharacters() {
-	if (g_nancy->getGameType() < kGameTypeNancy15) {
-		return 1;
-	}
-
-	// Nancy26 has no characters to pick from, and a single inventory
-	const PCUI *pcui = GetEngineData(PCUI);
-	return pcui && !pcui->characters.empty() ? MIN<uint>(pcui->characters.size(), kMaxPlayerCharacters) : 1;
-}
-
-// The name of an inventory item, from wherever the game keeps it: the inventory
-// data, Nancy17's item table, or Nancy16's list of names next to the event flags
-static Common::String inventoryItemName(uint itemID) {
-	const INV *inventoryData = GetEngineData(INV);
-	if (inventoryData) {
-		return itemID < inventoryData->itemDescriptions.size() ? inventoryData->itemDescriptions[itemID].name : "Invalid";
-	}
-
-	const INVD *itemTable = GetEngineData(INVD);
-	if (itemTable) {
-		for (const INVD::Item &item : itemTable->items) {
-			if (item.id == (int16)itemID) {
-				return item.name;
-			}
-		}
-
-		return "Invalid";
-	}
-
-	const EVNT *names = (const EVNT *)g_nancy->getEngineData("EVNT");
-	return names && itemID < names->itemNames.size() ? names->itemNames[itemID] : "Invalid";
-}
-
 void NancyConsole::recursePrintDependencies(const Action::DependencyRecord &record) {
 	using namespace Action;
 
@@ -671,13 +631,13 @@ void NancyConsole::recursePrintDependencies(const Action::DependencyRecord &reco
 		case DependencyType::kInventory:
 			debugPrintf("kInventory, item %u, %s, %s",
 				dep.label,
-				inventoryItemName((uint16)dep.label).c_str(),
+				g_nancy->getItemName((uint16)dep.label).c_str(),
 				dep.condition == g_nancy->_true ? "true" : "false");
 
 			// Nancy15+ can ask about a character other than the one being played
 			if (g_nancy->getGameType() >= kGameTypeNancy15 && dep.hours >= 0 &&
 					dep.hours != kPlayerCharacterActive) {
-				debugPrintf(", %s", playerCharacterName(dep.hours).c_str());
+				debugPrintf(", %s", g_nancy->getPlayerCharacterName(dep.hours).c_str());
 			}
 
 			break;
@@ -729,7 +689,7 @@ void NancyConsole::recursePrintDependencies(const Action::DependencyRecord &reco
 		case DependencyType::kCursorType:
 			debugPrintf("kCursorType, item %u, %s",
 				dep.label,
-				inventoryItemName((uint16)dep.label).c_str());
+				g_nancy->getItemName((uint16)dep.label).c_str());
 			break;
 		case DependencyType::kPlayerTOD:
 			debugPrintf("kPlayerTOD, %s",
@@ -1477,6 +1437,27 @@ static int parseEventFlagNumber(const char *arg) {
 	return label;
 }
 
+// A flag given by its number or its name, or -1 for none
+static int findEventFlag(const char *arg) {
+	if (Common::isDigit(arg[0])) {
+		return parseEventFlagNumber(arg);
+	}
+
+	// From Nancy12 on, the flags of the game are the ones of the EVNT chunk,
+	// numbered from 2000
+	auto *eventFlags = GetEngineData(EVNT);
+	const int baseLabel = g_nancy->getGameType() >= kGameTypeNancy3 ? 1000 : 0;
+	const uint firstLabel = eventFlags ? (uint)EVNT::kFirstEventFlag : (uint)baseLabel;
+	const uint numFlags = eventFlags ? eventFlags->eventFlagNames.size() : g_nancy->getStaticData().numEventFlags;
+	for (uint i = 0; i < numFlags; ++i) {
+		if (g_nancy->getEventFlagName(firstLabel + i).equalsIgnoreCase(arg)) {
+			return firstLabel + i;
+		}
+	}
+
+	return -1;
+}
+
 bool NancyConsole::Cmd_getEventFlags(int argc, const char **argv) {
 	if (g_nancy->getState() != NancyState::kScene) {
 		debugPrintf("Not in the kScene state\n");
@@ -1502,7 +1483,7 @@ bool NancyConsole::Cmd_getEventFlags(int argc, const char **argv) {
 		}
 	} else {
 		for (int i = 1; i < argc; ++i) {
-			int label = parseEventFlagNumber(argv[i]);
+			int label = findEventFlag(argv[i]);
 			if (label < 0) {
 				debugPrintf("\nInvalid flag %s", argv[i]);
 				continue;
@@ -1527,27 +1508,8 @@ bool NancyConsole::Cmd_setEventFlags(int argc, const char **argv) {
 		return true;
 	}
 
-	// Event flags are addressed by label (numbered from 1000 in Nancy3 and later)
-	int baseLabel = g_nancy->getGameType() >= kGameTypeNancy3 ? 1000 : 0;
-	auto *eventFlags = GetEngineData(EVNT);
-
 	for (int i = 1; i < argc; i += 2) {
-		int label = -1;
-		if (Common::isDigit(argv[i][0])) {
-			label = parseEventFlagNumber(argv[i]);
-		} else {
-			// By name. From Nancy12 on, the flags of the game are the ones of the
-			// EVNT chunk, numbered from 2000.
-			const uint firstLabel = eventFlags ? (uint)EVNT::kFirstEventFlag : (uint)baseLabel;
-			const uint numFlags = eventFlags ? eventFlags->eventFlagNames.size() : g_nancy->getStaticData().numEventFlags;
-			for (uint j = 0; j < numFlags; ++j) {
-				if (g_nancy->getEventFlagName(firstLabel + j).equalsIgnoreCase(argv[i])) {
-					label = firstLabel + j;
-					break;
-				}
-			}
-		}
-
+		const int label = findEventFlag(argv[i]);
 		if (label < 0) {
 			debugPrintf("Invalid flag %s\n", argv[i]);
 			continue;
@@ -1588,7 +1550,7 @@ static int findInventoryItem(const char *arg) {
 	}
 
 	for (uint i = 0; i < numItems; ++i) {
-		if (inventoryItemName(i).equalsIgnoreCase(text)) {
+		if (g_nancy->getItemName(i).equalsIgnoreCase(text)) {
 			return i;
 		}
 	}
@@ -1597,7 +1559,7 @@ static int findInventoryItem(const char *arg) {
 }
 
 void NancyConsole::printInventoryItem(uint itemID) {
-	debugPrintf("\nItem %u, %s", itemID, inventoryItemName(itemID).c_str());
+	debugPrintf("\nItem %u, %s", itemID, g_nancy->getItemName(itemID).c_str());
 
 	// Nancy26 names the scene that shows an item
 	const INVD *itemTable = GetEngineData(INVD);
@@ -1620,7 +1582,7 @@ void NancyConsole::printInventoryItem(uint itemID) {
 		debugPrintf(", %s", keep == 0 ? "UseThenLose" : keep == 1 ? "KeepAlways" : keep == 2 ? "ReturnToInventory" : "NewSceneView");
 	}
 
-	uint numCharacters = numPlayerCharacters();
+	uint numCharacters = g_nancy->getNumPlayerCharacters();
 	if (numCharacters == 1) {
 		debugPrintf(", %s", NancySceneState.hasItem(itemID) == g_nancy->_true ? "true" : "false");
 		return;
@@ -1630,7 +1592,7 @@ void NancyConsole::printInventoryItem(uint itemID) {
 	// dependencies can ask about any of them, so list them all
 	for (uint i = 0; i < numCharacters; ++i) {
 		debugPrintf(", %s: %s",
-			playerCharacterName(i).c_str(),
+			g_nancy->getPlayerCharacterName(i).c_str(),
 			NancySceneState.hasCharacterItem(i, itemID) == g_nancy->_true ? "true" : "false");
 	}
 }
@@ -1645,13 +1607,13 @@ bool NancyConsole::Cmd_getInventory(int argc, const char **argv) {
 
 	debugPrintf("Total number of inventory items: %u\n", numItems);
 
-	if (numPlayerCharacters() > 1) {
-		debugPrintf("Playing as %s\n", playerCharacterName(g_nancy->getPlayerCharacter()).c_str());
+	if (g_nancy->getNumPlayerCharacters() > 1) {
+		debugPrintf("Playing as %s\n", g_nancy->getPlayerCharacterName(g_nancy->getPlayerCharacter()).c_str());
 	}
 
 	const int16 heldItem = NancySceneState.getHeldItem();
 	if (heldItem >= 0) {
-		debugPrintf("In hand: item %d, %s\n", heldItem, inventoryItemName(heldItem).c_str());
+		debugPrintf("In hand: item %d, %s\n", heldItem, g_nancy->getItemName(heldItem).c_str());
 	}
 
 	if (argc == 1) {
@@ -1693,7 +1655,7 @@ bool NancyConsole::Cmd_setInventory(int argc, const char **argv) {
 		}
 
 		int requestedCharacter = atoi(argv[2]);
-		if (requestedCharacter < 0 || requestedCharacter >= (int)numPlayerCharacters()) {
+		if (requestedCharacter < 0 || requestedCharacter >= (int)g_nancy->getNumPlayerCharacters()) {
 			debugPrintf("Invalid character %s\n", argv[2]);
 			return true;
 		}
@@ -1709,8 +1671,8 @@ bool NancyConsole::Cmd_setInventory(int argc, const char **argv) {
 		return true;
 	}
 
-	Common::String targetDescription = numPlayerCharacters() > 1 ?
-		Common::String::format("the inventory of %s", playerCharacterName(characterIndex).c_str()) :
+	Common::String targetDescription = g_nancy->getNumPlayerCharacters() > 1 ?
+		Common::String::format("the inventory of %s", g_nancy->getPlayerCharacterName(characterIndex).c_str()) :
 		Common::String("inventory");
 
 	for (int i = firstItemArg; i < argc; i += 2) {
@@ -1724,13 +1686,13 @@ bool NancyConsole::Cmd_setInventory(int argc, const char **argv) {
 			NancySceneState.addItemToCharacterInventory(characterIndex, itemID);
 			debugPrintf("Added item %i, %s, to %s\n",
 				itemID,
-				inventoryItemName(itemID).c_str(),
+				g_nancy->getItemName(itemID).c_str(),
 				targetDescription.c_str());
 		} else if (Common::String(argv[i + 1]).compareTo("false") == 0) {
 			NancySceneState.removeItemFromCharacterInventory(characterIndex, itemID);
 			debugPrintf("Removed item %i, %s, from %s\n",
 				itemID,
-				inventoryItemName(itemID).c_str(),
+				g_nancy->getItemName(itemID).c_str(),
 				targetDescription.c_str());
 		} else {
 			debugPrintf("Invalid value %s\n", argv[i + 1]);
@@ -1829,7 +1791,7 @@ bool NancyConsole::Cmd_holdItem(int argc, const char **argv) {
 		}
 	}
 
-	debugPrintf("Holding item %d, %s\n", itemID, inventoryItemName(itemID).c_str());
+	debugPrintf("Holding item %d, %s\n", itemID, g_nancy->getItemName(itemID).c_str());
 	return cmdExit(0, nullptr);
 }
 
@@ -1882,7 +1844,7 @@ bool NancyConsole::Cmd_getMoney(int argc, const char **argv) {
 
 	// Money is UI resource 0; the purse formats it using that record's settings
 	const UIRC::ItemRecord &item = resourceData->items[0];
-	uint numCharacters = numPlayerCharacters();
+	uint numCharacters = g_nancy->getNumPlayerCharacters();
 
 	if (numCharacters == 1) {
 		int32 value = NancySceneState.getUIResource(0);
@@ -1891,12 +1853,12 @@ bool NancyConsole::Cmd_getMoney(int argc, const char **argv) {
 	}
 
 	// From Nancy15 every player character carries their own money
-	debugPrintf("Playing as %s\n", playerCharacterName(g_nancy->getPlayerCharacter()).c_str());
+	debugPrintf("Playing as %s\n", g_nancy->getPlayerCharacterName(g_nancy->getPlayerCharacter()).c_str());
 
 	for (uint i = 0; i < numCharacters; ++i) {
 		int32 value = NancySceneState.getUIResource(0, (byte)i);
 		debugPrintf("%s: %s (%d)\n",
-			playerCharacterName(i).c_str(),
+			g_nancy->getPlayerCharacterName(i).c_str(),
 			formatUIResourceValue(item, value).c_str(),
 			value);
 	}
@@ -1958,7 +1920,7 @@ bool NancyConsole::Cmd_setMoney(int argc, const char **argv) {
 		}
 
 		int requestedCharacter = atoi(argv[2]);
-		if (requestedCharacter < 0 || requestedCharacter >= (int)numPlayerCharacters()) {
+		if (requestedCharacter < 0 || requestedCharacter >= (int)g_nancy->getNumPlayerCharacters()) {
 			debugPrintf("Invalid character %s\n", argv[2]);
 			return true;
 		}
@@ -1994,9 +1956,9 @@ bool NancyConsole::Cmd_setMoney(int argc, const char **argv) {
 
 	NancySceneState.setUIResource(0, value, (byte)characterIndex);
 
-	if (numPlayerCharacters() > 1) {
+	if (g_nancy->getNumPlayerCharacters() > 1) {
 		debugPrintf("Set the money %s carries to %s\n",
-			playerCharacterName(characterIndex).c_str(),
+			g_nancy->getPlayerCharacterName(characterIndex).c_str(),
 			formatUIResourceValue(item, value).c_str());
 	} else {
 		debugPrintf("Set money to %s\n", formatUIResourceValue(item, value).c_str());

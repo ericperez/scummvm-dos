@@ -32,7 +32,7 @@ namespace NGI {
 
 // CMovement::GetMovementSize (2015): center to center, floats
 static Vector2 moveSize(Movement *mov, int idx, int dynidx) {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return mov->getCenterMovementSizeF(idx, dynidx);
 	const Common::Point point = mov->getMovementSize(idx, dynidx);
 	Vector2 size;
@@ -43,7 +43,7 @@ static Vector2 moveSize(Movement *mov, int idx, int dynidx) {
 
 // the phases of a movement; the Windows ones count through the dynamic movement
 static int phaseCount(Movement *mov) {
-	if (g_ngi->_gameVersion < 201509 && mov->_currMovement)
+	if (g_ngi->_gameVersion < 201501 && mov->_currMovement)
 		return mov->_currMovement->_phases.size();
 	return mov->_phases.size();
 }
@@ -54,13 +54,16 @@ void AniHandler::detachAllObjects() {
 
 // CMctrlMessageQueue(scene, 1, 1) in 201509, the Windows queue gets a global id
 MessageQueue *AniHandler::newQueue() {
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return new MctrlMessageQueue(_scene, true, 1);
 	return new MessageQueue(g_ngi->_globalMessageQueueList->compact());
 }
 
-MessageQueue *AniHandler::makeQueue(AniObject *ani, int staticsIndex, int staticsId, int *, Common::Point **) {
+MessageQueue *AniHandler::makeQueue(AniObject *ani, int staticsIndex, int staticsId, int *resStatId, Common::Point **) {
 	debugC(4, kDebugPathfinding, "AniHandler::makeQueue(*%d, %d, id, res, point)", ani->_id, staticsIndex);
+
+	if (g_ngi->_gameVersion >= 201501)
+		return makeQueueAndroid(ani, staticsIndex, staticsId, resStatId, nullptr);
 
 	int idx = getIndex(ani->_id);
 
@@ -106,11 +109,7 @@ MessageQueue *AniHandler::makeQueue(AniObject *ani, int staticsIndex, int static
 	do {
 		subidx = startidx + endidx * _items[idx].statics.size();
 
-		// CAniHandler::MakeQueue (1A8548) calls CMovement::GetMovementSize and does not use the result
-		if (g_ngi->_gameVersion >= 201509)
-			moveSize(_items[idx].transitions[subidx].movement, 0, -1);
-		else
-			point = _items[idx].transitions[subidx].movement->getMovementSize(0, -1);
+		point = _items[idx].transitions[subidx].movement->getMovementSize(0, -1);
 
 #if 0
 		if (pointArr) {
@@ -133,7 +132,7 @@ MessageQueue *AniHandler::makeQueue(AniObject *ani, int staticsIndex, int static
 
 		ex->_param = ani->_copyId;
 		ex->setMovementParams(ani->_id, _items[idx].transitions[subidx].movement->_id, ani->_copyId, false, false, false, -1, -1);
-		ex->_field_3C = 1;
+		ex->_freeWithQueue = 1;
 		ex->_wait = 1;
 
 		mq->addCommandToEnd(ex);
@@ -160,6 +159,59 @@ MessageQueue *AniHandler::makeQueue(AniObject *ani, int staticsIndex, int static
 	return mq;
 }
 
+// CAniHandler::MakeQueue (1A8548)
+MessageQueue *AniHandler::makeQueueAndroid(AniObject *ani, int staticsIndex, int staticsId, int *resStatId, const Vector2 *pointArr) {
+	const int idx = getIndex(ani->_id);
+	if (idx == -1)
+		return nullptr;
+
+	int startStatic = staticsId;
+	if (startStatic == 0)
+		startStatic = ani->currMovement() ? ani->currMovement()->_nextStaticId : ani->getStaticsId();
+	if (startStatic == staticsIndex)
+		return newQueue();
+
+	int startIdx = getStaticIndex(idx, startStatic);
+	const int endIdx = getStaticIndex(idx, staticsIndex);
+	const uint staticsCount = _items[idx].statics.size();
+	uint subIdx = startIdx + endIdx * staticsCount;
+
+	if (!_items[idx].transitions[subIdx].movement) {
+		clearVisitsList(idx);
+		seekWay(idx, startIdx, endIdx, false, true);
+	}
+	if (!_items[idx].transitions[subIdx].movement)
+		return nullptr;
+
+	MessageQueue *mq = newQueue();
+	uint step = 0;
+	do {
+		subIdx = startIdx + endIdx * staticsCount;
+		const MGMSubItem &sub = _items[idx].transitions[subIdx];
+
+		// the result is not used, the call moves the movement (Start, SetCurFrame, Stop)
+		moveSize(sub.movement, 0, -1);
+
+		Command *command = new Command(kCmdStartMovement, true);
+		command->setParamInt("aniId", ani->_id);
+		if (pointArr) {
+			command->setParamFloat("stepX", pointArr[step].x);
+			// (unsigned)float: a negative value saturates to 0 on ARM
+			command->setParamInt("stepY", pointArr[step].y > 0.0f ? static_cast<int>(pointArr[step].y) : 0);
+		}
+		command->setParamInt("moveId", sub.movement->_id);
+		command->setParamInt("copy", static_cast<uint16>(ani->_copyId));
+		mq->addCommandToEnd(command);
+
+		if (resStatId)
+			*resStatId = sub.movement->_id;
+		startIdx = sub.staticsIndex;
+		step += sub.movement->_phases.size();
+	} while (startIdx != endIdx);
+
+	return mq;
+}
+
 MGMItem::MGMItem() {
 	objId = 0;
 }
@@ -176,11 +228,27 @@ MGMSubItem::MGMSubItem() {
 void AniHandler::attachObject(int objId) {
 	debugC(4, kDebugPathfinding, "AniHandler::addItem(%d)", objId);
 
+	// the 2005 build: AniHandler_attachObjectById (43E370)
+	if (g_ngi->usesEngine2005()) {
+		AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(objId, -1);
+
+		if (ani)
+			attachObject(ani);
+		return;
+	}
+
 	if (getIndex(objId) == -1) {
 		_items.push_back(MGMItem());
 		_items.back().objId = objId;
 	}
 	resetData(objId);
+}
+
+void AniHandler::attachIfMissing(int objId) {
+	const int idx = getIndex(objId);
+
+	if (idx < 0 || _items[idx].statics.empty())
+		attachObject(objId);
 }
 
 void AniHandler::resetData(int objId) {
@@ -197,7 +265,7 @@ void AniHandler::resetData(int objId) {
 	_items[idx].visitedMovements.clear();
 
 	AniObject *obj;
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// FindAni (F7A08) in the scene of the handler (+8), copy 0
 		if (!_scene) {
 			warning("STUB/untested: CAniHandler::ResetData: the handler has no scene yet (the original reads it unchecked)");
@@ -214,7 +282,7 @@ void AniHandler::resetData(int objId) {
 	debugC(1, kDebugPathfinding, "WWW rebuild. idx: %d, size: %d", idx, obj->_staticsList.size() * obj->_staticsList.size());
 	Common::Array<Statics *> staticsList(obj->_staticsList);
 	Common::Array<Movement *> movements(obj->_movements);
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		// CAniObject keeps both in a std::map<id, ...> and CAniHandler::ResetData walks them in id order;
 		// seekWay keeps the first of two equal chains, so the order decides which movements are used
 		Common::sort(staticsList.begin(), staticsList.end(), [](Statics *a, Statics *b) { return (uint16)a->_id < (uint16)b->_id; });
@@ -250,7 +318,7 @@ MessageQueue *AniHandler::makeRunQueue(MakeQueueStruct *mkQueue) {
 	if (!mkQueue->ani)
 		return nullptr;
 
-	if (g_ngi->_gameVersion >= 201509)
+	if (g_ngi->_gameVersion >= 201501)
 		return makeRunQueueAndroid(mkQueue);
 
 	Movement *mov = mkQueue->ani->currMovement();
@@ -533,7 +601,8 @@ Vector2 AniHandler::getTransitionSize(int objectId, int staticsId1, int staticsI
 
 	if (!_items[idx].transitions[subidx].movement) {
 		clearVisitsList(idx);
-		seekWay(idx, st1idx, st2idx, false, true);
+		// the 2005 builds pass allowReverse in both calls (43CF6F)
+		seekWay(idx, st1idx, st2idx, g_ngi->usesEngine2005(), true);
 
 		if (!_items[idx].transitions[subidx].movement) {
 			clearVisitsList(idx);
@@ -604,6 +673,10 @@ int AniHandler::seekWay(int idx, int st1idx, int st2idx, bool allowReverse, bool
 
 	for (uint i = 0; i < item.movements.size(); i++) {
 		Movement *mov = item.movements[i];
+
+		// the 2005 builds skip a movement that ends in its own statics (43C740)
+		if (g_ngi->usesEngine2005() && mov->_prevStatic == mov->_nextStatic)
+			continue;
 
 		if (mov->_prevStatic == item.statics[st1idx]) {
 			if (item.visitedMovements[i] || (linkedOnly && !mov->_link))
@@ -680,6 +753,10 @@ int AniHandler::getNumMovements(int objectId, int idx1, int idx2) {
 		int from = getStaticIndex(idx, idx1);
 		int to = getStaticIndex(idx, idx2);
 
+		// the original reads before the table for a statics that is not there
+		if (from < 0 || to < 0)
+			return -1;
+
 		debugC(1, kDebugPathfinding, "WWW 6, want idx: %d, off: %d", idx, from + to * _items[idx].statics.size());
 		const MGMSubItem &sub = _items[idx].transitions[from + to * _items[idx].statics.size()];
 
@@ -725,7 +802,7 @@ Common::Point AniHandler::getNumCycles(Movement *mov, int x, int y, int *mult, i
 			while (abs(p1y * newmult + size(0, phase).y) < abs(y)) {
 				sz = mov->_currMovement ? mov->_currMovement->_phases.size() : mov->_phases.size();
 
-				if (phase > sz)
+				if (phase >= sz)
 					break;
 
 				phase++;
@@ -833,7 +910,8 @@ Command *AniHandler::createCommand(Movement *mov, bool mirror, int aniId, float 
 	return command;
 }
 
-ExCommand2 *AniHandler::createCommand(Movement *mov, int objId, int x1, int y1, Common::Point &x2, Common::Point &y2, int len) {
+// CAniHandler::createCommand (43F9D0, dobrynya 43DC80): slide extra pixels every slide steps
+ExCommand2 *AniHandler::createCommand(Movement *mov, int objId, int x1, int y1, Common::Point &x2, Common::Point &y2, int len, int slide) {
 	debugC(2, kDebugPathfinding, "AniHandler::createCommand(mov, %d, %d, %d, [%d, %d], [%d, %d], %d)", objId, x1, y1, x2.x, x2.y, y2.x, y2.y, len);
 
 	uint cnt;
@@ -848,25 +926,77 @@ ExCommand2 *AniHandler::createCommand(Movement *mov, int objId, int x1, int y1, 
 
 	PointList points(cnt);
 
+	int slideX = 0;
+	int slideY = 0;
+	int stepX = 1;
+	int stepY = 1;
+	int absY = ABS(y2.y);
+	int absX = ABS(y2.x);
+
+	if (absY >= absX) {
+		if (absY > absX)
+			slideY = slide;
+	} else {
+		slideX = slide;
+	}
+
 	for (uint i = 0; i < cnt; i++) {
 		int flags = mov->getPhase(i)->getDynFlags();
 
 		if (flags & 1) {
-			points[i].x = x1 + x2.x;
+			points[i].x = x1;
+
+			if (stepX == slideX) {
+				stepX = 1;
+
+				if (y2.x > 0) {
+					points[i].x = x1 + 1;
+					y2.x--;
+				} else if (y2.x < 0) {
+					points[i].x = x1 - 1;
+					y2.x++;
+				}
+			} else if (slideX) {
+				stepX++;
+			}
+
+			points[i].x += x2.x;
+
+			bool done = y2.x == x2.x;
 
 			y2.x -= x2.x;
 
-			if (!y2.x)
+			if (done) {
 				x2.x = 0;
+				slideX = 0;
+			}
 		}
 
 		if (flags & 2) {
-			points[i].y = y1 + x2.y;
+			points[i].y = y1;
+
+			if (stepY == slideY) {
+				stepY = 1;
+
+				if (y2.y > 0) {
+					points[i].y = y1 + 1;
+					y2.y--;
+				} else if (y2.y < 0) {
+					points[i].y = y1 - 1;
+					y2.y++;
+				}
+			} else if (slideY) {
+				stepY++;
+			}
+
+			points[i].y += x2.y;
 
 			y2.y -= x2.y;
 
-			if (!y2.y)
+			if (!y2.y) {
 				x2.y = 0;
+				slideY = 0;
+			}
 		}
 	}
 

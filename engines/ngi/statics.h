@@ -56,16 +56,24 @@ class StaticPhase : protected Texture {
 	int16 _countdown;
 	int16 _messageNum;
 	int16 _field_6A;
+	/** 2000 builds: a second message of the phase (+76), set by the scene code */
+	int16 _secondMessage = 0;
 	Common::ScopedPtr<Command> _command;
 
   public:
 	StaticPhase();
+	/** StaticPhase_ctor (431DF0, 200502): the picture is the library file */
+	explicit StaticPhase(const Common::Path &name);
+	/** StaticPhase_setCommand (4320C0, 200502): the old command goes */
+	void setCommand(Command *command);
 
 	using Texture::_x;
 	using Texture::_y;
 	// the archive projects: the phase is the texture, these work on its own pixels and palette
 	using Texture::getAlpha;
+	using Texture::drawOverlay;
 	using Texture::getConvertedBitmap;
+	using Texture::getOverlayAlpha;
 	using Texture::getPaletteData;
 	using Texture::getPixelData;
 	using Texture::hit;
@@ -100,7 +108,7 @@ protected:
 
 class Phase : public StaticPhase {
  public:
-	/** CPhase +4, +8 (x, y): floats from 201509; the archives keep ints in the texture (_x, _y) */
+	/** CPhase +4, +8 (x, y): floats from 201501; the archives keep ints in the texture (_x, _y) */
 	float _offsetX = 0.0f;
 	float _offsetY = 0.0f;
 	int _someX;
@@ -119,6 +127,18 @@ class Phase : public StaticPhase {
 
   public:
 	Phase();
+	/** Phase_ctor (432180, 200502) */
+	explicit Phase(const Common::Path &name);
+	/** Phase_init (432620, 200502): the picture, then the rect and the point from its size */
+	void init() override;
+	/** the point of the 199705 files, which do not store one */
+	Common::Point getBottomThirdXY() const;
+	/** Phase_getRect (432640) and Phase_getDefXY (432660): the picture is loaded first (200502) */
+	const Common::Rect &getRect();
+	Common::Point getDefXY();
+	/** Phase_setDefaultRectBottomThird (432100), Phase_setDefXY (432150) */
+	void setDefaultRect();
+	void setDefaultXY();
 	/** CPhase::CPhase (EF508): the PHASE node of a movement */
 	Phase(const XmlNode &node, int sceneId, int aniId, int movementId, int index, bool dxt, bool locale);
 	Phase(Phase *src, bool reverse);
@@ -146,6 +166,8 @@ class Statics : public GameObject, public Phase {
 
   public:
 	Statics();
+	/** Statics_ctor (432770, 200502) */
+	explicit Statics(const Common::Path &name);
 	/** CStatics::CStatics (F0500) */
 	Statics(Scene *scene, int aniId);
 	Statics(Statics *src, bool reverse);
@@ -158,6 +180,8 @@ class Statics : public GameObject, public Phase {
 
 	Common::Point getSomeXY() const;
 	Common::Point getCenter() const;
+	/** Statics_getMirrorBaseId (4363C0, 200601): the id without the mirror bit, 0 for a plain one */
+	int16 getMirrorBaseId() const;
 };
 
 class AniObject;
@@ -190,12 +214,12 @@ class Movement : public GameObject {
 	bool _reverse = false;
 	/** CMovement +63: false holds the frame, the phase timer stands (SetCurFrame) */
 	bool _timerRuns = true;
-	/** CMovement +80, +84 (>= 201509): the slide, for the phases with the flag 1 (x) or 2 (y) */
+	/** CMovement +80, +84 (>= 201501): the slide, for the phases with the flag 1 (x) or 2 (y) */
 	float _slideX = 0.0f;
 	float _slideY = 0.0f;
-	/** CMovement +92 (>= 201509): the last frame of the run, -1 before Start */
+	/** CMovement +92 (>= 201501): the last frame of the run, -1 before Start */
 	int _stopFrame = -1;
-	/** CMovement +116 (>= 201509): the mirror of the run, set by Start and Slide */
+	/** CMovement +116 (>= 201501): the mirror of the run, set by Start and Slide */
 	bool _mirror = false;
 	/** CMovement +40, +44: nIdPrev, nIdNext, resolved by CAniObject::Init */
 	int _prevStaticId = -1;
@@ -214,6 +238,11 @@ class Movement : public GameObject {
 	int _field_78;
 	PointList _framePosOffsets;
 	Movement *_currMovement;
+	/** 2002 (+136): the scale of the animation, the centres of the phases are (int)(value * _scale) */
+	float _scale = 1.0f;
+	/** 2002 (+76, +80): the frame offsets as positions and the scaled places of the frame centres */
+	PointList _cumulative;
+	PointList _scaledCenters;
 	int _field_84;
 	Phase *_curPhase;
 	int _field_8C;
@@ -268,6 +297,13 @@ public:
 	void removeFirstPhase();
 	bool setNext(void (*_callback1)(int, Common::Point *point, int, int), void (*callback2)(int *), bool mirror = false);
 	bool gotoPrevFrame(bool mirror = false);
+	/** The 2002 core: Movement_setNext (100349C0), Movement_gotoPrevFrame (10034FF0) */
+	bool setNextScaled(void (*callback1)(int, Common::Point *point, int, int), void (*callback2)(int *));
+	/** The setNext of the other builds, with the dimension of the phases unscaled */
+	bool setNextUnscaled(void (*callback1)(int, Common::Point *point, int, int), void (*callback2)(int *), bool mirror = false);
+	bool gotoPrevFrameScaled();
+	/** sub_100347F0, sub_100348B0: the offsets of the frames of a movement for its scale */
+	void scaleOffsets();
 	/** CMovement::GetTexture (EED6C): the texture size of frame +88, false outside */
 	bool getTextureSize(float &width, float &height) const;
 	/** CMovement::SetFrame (EF8B8): x, y is the top left of the object */
@@ -302,6 +338,11 @@ public:
 	Texture *getTexture() const;
 
 	void draw(bool flipFlag, int angle);
+	/** Movement_draw (412360, 199705) */
+	void draw1997(bool flipFlag);
+	/** Movement_draw (433C20, 200502): scale is the factor of AniObject +152, mode of +160;
+	 * virtual slot 12 of the movement (vladimir: CMovement draws its textures) */
+	virtual void draw(bool flipFlag, int angle, double scale, int mode);
 };
 
 class AniObject : public VisibleObject {
@@ -313,8 +354,14 @@ class AniObject : public VisibleObject {
 	int _shadowsOn;
 	int16 _encodedRotation;
 	int16 _field_32;
-	int _field_34;
+	/** 1: the end of a movement releases the queue that waited for it */
+	int _queueReleaseMode;
 	int _initialCounter;
+	/** AniObject +124 to +136 (199705): the object walks by the step up to the limit */
+	int _stepLimitX = 0;
+	int _stepLimitY = 0;
+	int _stepX = 0;
+	int _stepY = 0;
 	void (*_callback1)(int, Common::Point *point, int, int);
 	void (*_callback2)(int *);
 	/** list items are owned */
@@ -323,15 +370,15 @@ class AniObject : public VisibleObject {
 	Common::Array<Statics *> _staticsList;
 	StepArray _stepArray;
 	int16 _field_96;
-	/** the Windows queue id; 0 for _gameVersion >= 201509 (see _queue) */
+	/** the Windows queue id; 0 for _gameVersion >= 201501 (see _queue) */
 	int _messageQueueId;
-	/** CVisibleObject +104 (>= 201509): the queue that moves the object, owned by its scene */
+	/** CVisibleObject +104 (>= 201501): the queue that moves the object, owned by its scene */
 	MessageQueue *_queue = nullptr;
 	int _messageNum;
 	int _animExFlag;
 	/** CAniObject +168: the id of the movement started last, kept when it stops */
 	int _lastMovementId = 0;
-	/** CAniObject +172: the time of the current phase (>= 201509) */
+	/** CAniObject +172: the time of the current phase (>= 201501) */
 	int _movementTime = 0;
 	int _counter;
 	int _targetFrame;
@@ -355,7 +402,7 @@ public:
 	/** CAniObject::GetXmlData (F2BC4); COldAniObject::GetXmlData 161A54 adds isUnlock */
 	void getXmlData(Common::String &text) override;
 
-	/** the Windows view of the position, the pivot (_x/_y hold the top left from 201509) */
+	/** the Windows view of the position, the pivot (_x/_y hold the top left from 201501) */
 	int pivotX() const override;
 	int pivotY() const override;
 	/** the pivot with the fraction of the stored top left */
@@ -377,7 +424,7 @@ public:
 	bool load(MfcArchive &file) override;
 
 	void setPos(int x, int y) override;
-	/** setPos with the fraction kept from 201509 */
+	/** setPos with the fraction kept from 201501 */
 	void setPosF(float x, float y);
 	void setOldAniPos(float x, float y, float z);
 	void setPositionF(float x, float y) override;
@@ -447,6 +494,22 @@ public:
 	void preloadMovements(MovTable *mt);
 
 	void setTargetFrame(int val) { _targetFrame = val; }
+	/** AniObject_getPos (436D20), getPosX (436D40), getPosY (436D50): the movement's position while
+	 * a movement is set (200502) */
+	Common::Point getPos() const;
+	int getPosX() const;
+	int getPosY() const;
+	/** AniObject_getMovementByIndex (4360C0): 1 based, none outside */
+	Movement *getMovementByIndex(int index) const;
+	/** AniObject_stopMovementClearAnimEx (4353D0) */
+	void stopMovementClearAnimEx();
+	/** AniObject_render (435910, 200502): the animation as it is drawn, scaled by _scale */
+	void renderScaled(int angle);
+	/** 200502: +152 (double, 1.0) the factor and +160 (2) the mode of bitmap_scale */
+	double _scale = 1.0;
+	/** The 2002 core: AniObject_setScale (10037100), +84 as a float */
+	void setScaleFactor(float scale);
+	int _scaleMode = 2;
 	void adjustSomeXY();
 	/** CAniObject::StopMovementToPrev (F10F4) */
 	void stopMovementToPrev(bool keepSounds);
@@ -460,7 +523,7 @@ public:
 	bool startMovementAndroid(int movementId, int stopFrame, bool mirror, bool cycled, bool reverse, int startFrame, bool silent);
 	bool startAnimEx(int movid, int parId, int flag1, int flag2);
 	void startSliding(int movementId, int messageQueueId, int x, int y, const PointList &points, int someDynamicPhaseIndex, bool mirror, bool cycled = false);
-	/** CAniObject::StartSliding (F0E3C), >= 201509: one slide vector for the whole movement */
+	/** CAniObject::StartSliding (F0E3C), >= 201501: one slide vector for the whole movement */
 	bool startSliding(int movementId, bool cycled, int stopFrame, bool mirror, float stepX, float stepY);
 
 	void hide();

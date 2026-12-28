@@ -25,6 +25,8 @@
 #include "common/savefile.h"
 #include "common/system.h"
 
+#include "graphics/primitives.h"
+
 #include "image/png.h"
 
 #include "engines/nancy/cursor.h"
@@ -49,6 +51,10 @@
 #include "engines/nancy/ui/ndui/button.h"
 #include "engines/nancy/ui/ndui/common.h"
 #include "engines/nancy/ui/ndui/manager.h"
+
+#ifdef ENABLE_NANCY_V5
+#include "engines/nancy/script/v5/gamefunctions.h"
+#endif
 
 namespace Nancy {
 namespace Script {
@@ -83,6 +89,16 @@ bool getFlagByName(const Common::String &name, bool &value) {
 	const int16 label = findFlag(name);
 	if (label < 0) {
 		return false;
+	}
+
+	// The scripts check Bonus_FL for the content of the Bonus Editions, and set
+	// it to false when a new game starts. Nancy22 names it Bonus_Content_FL.
+	// From Nancy23 on, a new game also copies it to the flag of the cellphone
+	// games, so these are on in games saved before the option was turned on.
+	const bool isBonusFlag = name.equalsIgnoreCase("Bonus_FL") || name.equalsIgnoreCase("Bonus_Content_FL") || name.equalsIgnoreCase("Cellphone_Enable_Games_FL");
+	if (isBonusFlag && ConfMan.getBool("bonus_edition")) {
+		value = true;
+		return true;
 	}
 
 	value = NancySceneState.getEventFlag(label, g_nancy->_true);
@@ -406,6 +422,27 @@ void pushKey(lua_State *L, Common::KeyCode key) {
 	pushValue(L, kKeyType, (int)key);
 }
 
+// Key events pass the named keys as keys, and any other key as a string holding
+// the character of its Windows key code: an uppercase letter or a digit. Scripts
+// compare with both, e.g. key == "1" or key == Key.numpad1.
+void pushKeyEvent(lua_State *L, Common::KeyCode key) {
+	for (const KeyName &name : kKeyNames) {
+		if (name.key == key) {
+			pushKey(L, key);
+			return;
+		}
+	}
+
+	if (Common::isAlnum(key)) {
+		const char text[] = { (char)toupper(key), '\0' };
+		lua_pushstring(L, text);
+		return;
+	}
+
+	// The Windows key codes of the other keys aren't known here
+	pushKey(L, key);
+}
+
 Common::KeyCode checkKey(lua_State *L, int index) {
 	return (Common::KeyCode)*(const int *)checkUserData(L, index, kKeyType);
 }
@@ -418,12 +455,6 @@ static int keyIndex(lua_State *L) {
 			pushKey(L, key.key);
 			return 1;
 		}
-	}
-
-	// A letter or a digit stands for its own key
-	if (name[0] != 0 && name[1] == 0 && Common::isAlnum(name[0])) {
-		pushKey(L, (Common::KeyCode)tolower(name[0]));
-		return 1;
 	}
 
 	lua_pushnil(L);
@@ -580,9 +611,51 @@ static Graphics::ManagedSurface *checkDrawTarget(lua_State *L) {
 	return target;
 }
 
-static uint32 getDrawColor(const Graphics::ManagedSurface &target, uint32 argb) {
-	return target.format.ARGBToColor(argb >> 24, (argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);
+// The original draws its shapes onto the screen with alpha blending, so shapes
+// that overlap add up. Here they go onto a transparent picture that is drawn
+// over the screen later, which has to come out the same: a pixel is drawn over
+// what the picture has there, and covers as much of it as its alpha says.
+// The strings of the backing puzzle in Nancy23 are lines drawn over each other
+// in fainter and fainter colors, which wiped out the line below them.
+static void blendPixel(Graphics::ManagedSurface &target, int x, int y, uint32 argb) {
+	if (x < 0 || y < 0 || x >= target.w || y >= target.h) {
+		return;
+	}
+
+	const uint srcAlpha = argb >> 24;
+	if (srcAlpha == 0) {
+		return;
+	}
+
+	if (srcAlpha == 255) {
+		target.setPixel(x, y, target.format.ARGBToColor(255, (argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF));
+		return;
+	}
+
+	uint8 dstAlpha, dstR, dstG, dstB;
+	target.format.colorToARGB(target.getPixel(x, y), dstAlpha, dstR, dstG, dstB);
+
+	// How much of the pixel below still shows
+	const uint below = dstAlpha * (255 - srcAlpha) / 255;
+	const uint alpha = srcAlpha + below;
+	const uint r = (((argb >> 16) & 0xFF) * srcAlpha + dstR * below) / alpha;
+	const uint g = (((argb >> 8) & 0xFF) * srcAlpha + dstG * below) / alpha;
+	const uint b = ((argb & 0xFF) * srcAlpha + dstB * below) / alpha;
+	target.setPixel(x, y, target.format.ARGBToColor(alpha, r, g, b));
 }
+
+// Lines are drawn a pixel at a time, so that each one gets blended
+class BlendedLines : public Graphics::Primitives {
+public:
+	BlendedLines(Graphics::ManagedSurface &target) : _target(target) {}
+
+	void drawPoint(int x, int y, uint32 color, void *data) override {
+		blendPixel(_target, x, y, color);
+	}
+
+private:
+	Graphics::ManagedSurface &_target;
+};
 
 // A place given as a point, a vector or a table with x and y
 static void checkDrawPlace(lua_State *L, int index, double &x, double &y) {
@@ -610,8 +683,10 @@ static int drawRect(lua_State *L) {
 
 	Common::Rect area = rect.toRect();
 	area.clip(Common::Rect(target->w, target->h));
-	if (!area.isEmpty()) {
-		target->fillRect(area, getDrawColor(*target, color));
+	for (int y = area.top; y < area.bottom; ++y) {
+		for (int x = area.left; x < area.right; ++x) {
+			blendPixel(*target, x, y, color);
+		}
 	}
 
 	return 0;
@@ -625,7 +700,7 @@ static int drawLine(lua_State *L) {
 	const uint32 color = checkColor(L, 4);
 	Graphics::ManagedSurface *target = checkDrawTarget(L);
 
-	target->drawLine((int)x0, (int)y0, (int)x1, (int)y1, getDrawColor(*target, color));
+	BlendedLines(*target).drawLine((int)x0, (int)y0, (int)x1, (int)y1, color, nullptr);
 	return 0;
 }
 
@@ -672,7 +747,7 @@ static int drawTri(lua_State *L) {
 				argb |= (uint32)CLIP<int>((int)(channel + 0.5), 0, 255) << shift;
 			}
 
-			target->setPixel(px, py, getDrawColor(*target, argb));
+			blendPixel(*target, px, py, argb);
 		}
 	}
 
@@ -698,7 +773,7 @@ static int drawCircle(lua_State *L) {
 
 	const uint32 color = checkColor(L, 3);
 	Graphics::ManagedSurface *target = checkDrawTarget(L);
-	const uint32 drawColor = getDrawColor(*target, color);
+	BlendedLines lines(*target);
 
 	int lastX = 0;
 	int lastY = 0;
@@ -707,7 +782,7 @@ static int drawCircle(lua_State *L) {
 		const int x = (int)(cos(angle) * radius + centerX);
 		const int y = (int)(sin(angle) * radius + centerY);
 		if (i > 0) {
-			target->drawLine(lastX, lastY, x, y, drawColor);
+			lines.drawLine(lastX, lastY, x, y, color, nullptr);
 		}
 
 		lastX = x;
@@ -937,9 +1012,13 @@ static int saveData(lua_State *L) {
 
 	ScriptSavedData *saved = (ScriptSavedData *)NancySceneState.getPuzzleData(ScriptSavedData::getTag());
 
-	// Saving nil removes the value: Dossier1 looks for a player's name that way
+	// Saving nil removes the value: Dossier1 looks for a player's name that way.
+	// It also deletes a picture the camera took by that name, as the original
+	// keeps both in one store: Nancy23's photo manager deletes the pictures it
+	// no longer needs this way, and checks that they are gone.
 	if (lua_isnil(L, 3)) {
 		saved->values.erase(name);
+		((ScriptPictureData *)NancySceneState.getPuzzleData(ScriptPictureData::getTag()))->pictures.erase(name);
 		return 0;
 	}
 
@@ -1076,14 +1155,34 @@ static int saveGetScreenshotNames(lua_State *L) {
 	return 1;
 }
 
-// Save:Game(key), which saves the game under the autotext of the key. The second
-// chances load it by the same key, through Message:Send: Nancy19 scene 3192.
-static int saveGame(lua_State *L) {
-	const char *key = luaL_checkstring(L, 2);
-	Common::String name;
-	if (!findText(key, name)) {
-		return luaL_error(L, "Save game autotext reference '%s' does not exist", key);
+// The name of a saved game for the functions of Resorting to Danger, which is
+// the key of an autotext entry unless the argument after it says otherwise. A
+// name that can't be a file name is an error.
+static Common::String checkSaveName(lua_State *L, int index, const char *functionName) {
+	Common::String name = luaL_checkstring(L, index);
+	if (lua_gettop(L) <= index || lua_toboolean(L, index + 1)) {
+		Common::String text;
+		if (!findText(name, text)) {
+			luaL_error(L, "%s game autotext reference '%s' does not exist", functionName, name.c_str());
+		}
+
+		name = text;
 	}
+
+	UI::NDUI::Manager *ui = NancySceneState.getNDUI();
+	if (!ui || !ui->isValidSaveName(name)) {
+		luaL_error(L, "%s game file name '%s' is an invalid name", functionName, name.c_str());
+	}
+
+	return name;
+}
+
+// Save:Game(key[, isKey]), which saves the game under the autotext of the key.
+// The second chances load it by the same key, through Message:Send: Nancy19
+// scene 3192. Resorting to Danger saves the profile of the player under its own
+// name, with isKey false.
+static int saveGame(lua_State *L) {
+	const Common::String name = checkSaveName(L, 2, "Save");
 
 	UI::NDUI::Manager *ui = NancySceneState.getNDUI();
 	if (ui) {
@@ -1154,28 +1253,6 @@ static int saveExists(lua_State *L) {
 	UI::NDUI::Manager *ui = NancySceneState.getNDUI();
 	lua_pushboolean(L, ui && ui->hasSave(name));
 	return 1;
-}
-
-// The name of a saved game for the functions of Resorting to Danger, which is
-// the key of an autotext entry unless the argument after it says otherwise. A
-// name that can't be a file name is an error.
-static Common::String checkSaveName(lua_State *L, int index, const char *functionName) {
-	Common::String name = luaL_checkstring(L, index);
-	if (lua_gettop(L) <= index || lua_toboolean(L, index + 1)) {
-		Common::String text;
-		if (!findText(name, text)) {
-			luaL_error(L, "%s game autotext reference '%s' does not exist", functionName, name.c_str());
-		}
-
-		name = text;
-	}
-
-	UI::NDUI::Manager *ui = NancySceneState.getNDUI();
-	if (!ui || !ui->isValidSaveName(name)) {
-		luaL_error(L, "%s game file name '%s' is an invalid name", functionName, name.c_str());
-	}
-
-	return name;
 }
 
 // Save:CanSave(), Resorting to Danger: whether the scripts allow saving now
@@ -1658,6 +1735,12 @@ static int sceneInclude(lua_State *L) {
 	SceneContext *context = checkContext(L);
 	const char *name = luaL_checkstring(L, 2);
 
+#ifdef ENABLE_NANCY_V5
+	if (g_nancy->getGameType() >= kGameTypeNancy26 && includeScummVMSaveLoad(L, name)) {
+		return 0;
+	}
+#endif
+
 	// A scene can't include itself
 	if (!context->getSceneName().equalsIgnoreCase(name)) {
 		context->include(name);
@@ -1749,7 +1832,9 @@ static int sceneBeginStream(lua_State *L) {
 			return luaL_argerror(L, 2, "ends field must be \"manual\", \"withScene\" or \"withStream\"");
 		}
 
-		// TODO: "isUI", which no script sets
+		// TODO: "isUI", which Dossier2 sets for its InventoryStream and
+		// CreditsStream. The original puts such a stream under the UI instead
+		// of the viewport, with z counted from 100.
 		readField(L, 2, "captureInput", flags.capturesInput);
 		readField(L, 2, "restartParent", flags.restartsParent);
 

@@ -41,6 +41,7 @@ struct NancyInput;
 namespace UI {
 namespace NDUI {
 
+class CheatDialog;
 class Panel;
 class Control;
 class Tooltip;
@@ -88,6 +89,7 @@ public:
 		bool hasFollowUpAction = false;	// a quit or load follows the save
 	};
 
+	Manager();
 	~Manager();
 
 	Request takeRequest();
@@ -96,6 +98,12 @@ public:
 	// Nancy18 scenes save and load games by name, which is how it does second chances
 	void requestSave(const Common::String &name);
 	void requestLoad(const Common::String &name);
+	void requestSave(int slot, const Common::String &name);
+	void requestLoad(int slot);
+
+	// The ScummVM dialog, when picked over the game's own. Returns the slot, or
+	// -1 when the player backs out of it.
+	int runScummVMSaveLoadDialog(bool isSave, Common::String &saveName);
 
 	// Nancy26's scripts start new games and quit by themselves
 	void requestNewGame() { _request.type = kRequestNewGame; }
@@ -131,6 +139,10 @@ public:
 	// be taken down before the scripts go away, since their controls call into them.
 	Panel *addPanel(byte kind);
 	void removePanels(const void *owner);
+
+	// Sorts a panel among the others by its z, e.g. the save dialogs of Nancy23,
+	// which are created before the panels they are shown over
+	void setPanelZ(Panel *panel, double z);
 
 	// The control whose event is being handled by a script
 	const Common::String &getEventSender() const { return _eventSender; }
@@ -196,6 +208,11 @@ public:
 	// The background color outside of the viewport, picked in the options
 	void applyMatteColor();
 
+	// Nancy17 to Nancy25: the cheat dialog the developers left in, which gets
+	// the keys before the rest of the game. The game stands still while it is open.
+	void handleCheatKeys(NancyInput &input);
+	bool isCheatDialogOpen() const;
+
 private:
 	struct ValueDisplay {
 		int16 index = 0;
@@ -237,10 +254,11 @@ private:
 	void onFlagsAction(const Action &action);
 	void askToSaveFirst(const Action &action);
 	uint fillSaveList(const Common::String &listName);
-	int runScummVMSaveLoadDialog(bool isSave, Common::String &saveName);
 	void setSaveScreenshot(const Graphics::ManagedSurface &image, const Common::Rect &src);
 
 	bool isItemButton(const Common::String &name) const;
+	// Whether saved games keep the state of a panel or control
+	bool isStateSaved(const Common::String &name) const;
 	InvButton *findItemButton(int16 itemID) const;
 
 	Common::Array<Panel *> _panels;
@@ -299,6 +317,8 @@ private:
 	bool _isAutosavePending = false;
 
 	Request _request;
+
+	CheatDialog *_cheatDialog = nullptr;
 
 	// Resorting to Danger saves on the spot, so a load, new game or quit asked
 	// for before a save goes on after it: "Save & Exit" asks for a new game,

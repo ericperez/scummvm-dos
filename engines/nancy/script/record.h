@@ -154,12 +154,14 @@ public:
 	void hold();
 	void release();
 
-	// The game is about to be saved, which is when the records that keep
-	// something across scenes store it
-	virtual void onSave() {}
+	// The game is about to be saved under the given name, which is when the
+	// records that keep something across scenes store it. The name is empty
+	// when the scene is left.
+	virtual void onSave(const Common::String &saveName) {}
 
-	// The scene of the record is being taken down
-	virtual void onDie() {}
+	// The scene of the record is being taken down. Nancy26 lets every record's
+	// script know with OnDie; before, only an Override has it.
+	virtual void onDie();
 
 	// Whether messages sent to the given name are for this record
 	virtual bool hasMessagingName(const Common::String &name) { return false; }
@@ -227,6 +229,10 @@ public:
 	// Nancy26: the part of the screen the Transformers the record is under let it
 	// draw in; empty for all of it
 	Common::Rect getScreenClip() const;
+
+	// Nancy26: whether a point of the screen is in the clip rects of those
+	// Transformers, which keep the mouse away from what they cut off
+	bool isInClip(const Common::Point32 &point) const;
 
 	// A color what the record draws gets multiplied with, made as see-through
 	// as the record is

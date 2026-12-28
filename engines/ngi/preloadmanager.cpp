@@ -229,8 +229,7 @@ void PreloadManager::loadAll() {
 		_anis += scene->loadAnis();
 		_roamings += scene->loadRoamings(true);
 		_additional += scene->loadAdditional();
-		if (scene->_controller)
-			scene->_controller->onResetRender();
+		scene->onResetRender();
 	}
 	g_ngi->_inputController->load();
 	loadInventory();
@@ -251,8 +250,7 @@ void PreloadManager::unloadAll() {
 		_anis -= scene->unloadAnis();
 		_roamings -= scene->unloadRoamings(true);
 		_additional -= scene->unloadAdditional();
-		if (scene->_controller)
-			scene->_controller->onLostDevice();
+		scene->onLostDevice();
 	}
 	g_ngi->_inputController->unload();
 	unloadInventory();
@@ -275,8 +273,8 @@ void PreloadManager::loadFonts() {
 	_fonts += g_ngi->loadFonts();
 }
 
+// CFontController::Unload (F9378) frees the glyph textures; only the engine end runs it
 void PreloadManager::unloadFonts() {
-	warning("STUB/untested: CFontController::Unload: the fonts stay loaded");
 }
 
 // CPreloadManager::LoadRoamings (11A5C8)

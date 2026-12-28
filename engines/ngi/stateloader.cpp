@@ -21,8 +21,8 @@
 
 #include "ngi/ngi.h"
 
-#include "ngi/fullpipe/constants.h"
-#include "ngi/fullpipe/mobile/statemanager.h"
+#include "ngi/adv/fullpipe/constants.h"
+#include "ngi/adv/fullpipe/mobile/statemanager.h"
 #include "ngi/detection.h"
 #include "ngi/gameloader.h"
 #include "ngi/interaction.h"
@@ -62,7 +62,7 @@ bool GameLoader::readSavegame(const char *fname) {
 	Common::ScopedPtr<Common::InSaveFile> saveFile(g_system->getSavefileManager()->openForLoading(fname));
 
 	if (!saveFile) {
-		warning("Cannot open save %s for loading", fname);
+		warning("Cannot open save %s for loading", transCyrillic(fname));
 		return false;
 	}
 
@@ -203,7 +203,7 @@ bool GameLoader::readSavegame(Common::SeekableReadStream &stream) {
 
 		clearGlobalMessageQueueList1();
 		// CSettings::Load: StopAllQueues of the scene of the stack
-		if (g_ngi->_gameVersion >= 201509 && g_ngi->_currentScene)
+		if (g_ngi->_gameVersion >= 201501 && g_ngi->_currentScene)
 			g_ngi->_currentScene->stopAllQueues();
 
 		if (g_ngi->_currentScene)
@@ -224,9 +224,11 @@ bool GameLoader::readSavegame(Common::SeekableReadStream &stream) {
 			_preloadCallback(preloadItem, 100);
 
 		ex->postMessage();
+		return true;
 	}
 
-	return true;
+	// GameLoader_readSavegame (44AD10): a state without the SAVEGAME node does not change the scene
+	return false;
 }
 
 void GameLoader::addVar(GameVar *var, GameVar *subvar) {
@@ -260,7 +262,7 @@ void gameLoaderSavegameCallback(MfcArchive *archive, bool mode) {
 }
 
 bool NGIEngine::loadGam(const char *fname, int scene) {
-	_gameLoader.reset(new GameLoader());
+	_gameLoader.reset(g_ngi->_game->createGameLoader());
 
 	if (!_gameLoader->loadFile(fname))
 		return false;
@@ -349,10 +351,7 @@ bool GameProject::load(MfcArchive &file) {
 	_field_4 = 0;
 	_field_10 = 12;
 
-	if (g_ngi->getGameGID() == GID_MDREAM)
-		g_ngi->_gameProjectVersion = 1;
-	else
-		g_ngi->_gameProjectVersion = file.readUint32LE();
+	g_ngi->_gameProjectVersion = g_ngi->_game->readProjectVersion(file);
 
 	g_ngi->_pictureScale = file.readUint16LE();
 	g_ngi->_scrollSpeed = file.readUint32LE();
@@ -362,7 +361,7 @@ bool GameProject::load(MfcArchive &file) {
 	debugC(1, kDebugLoading, "_gameProjectVersion = %d", g_ngi->_gameProjectVersion);
 	debugC(1, kDebugLoading, "_pictureScale = %d", g_ngi->_pictureScale);
 	debugC(1, kDebugLoading, "_scrollSpeed = %d", g_ngi->_scrollSpeed);
-	debugC(1, kDebugLoading, "_headerFilename = %s", _headerFilename.c_str());
+	debugC(1, kDebugLoading, "_headerFilename = %s", transCyrillic(_headerFilename));
 
 	_sceneTagList.reset(new SceneTagList());
 
@@ -568,6 +567,144 @@ GameVar *GameVar::getSubVarByIndex(int idx) {
 	}
 
 	return sub;
+}
+
+// GameVar_getChildByAttrString (44CA40)
+GameVar *GameVar::getChildByAttrString(const char *name, const char *value) {
+	for (GameVar *child = _subVars; child; child = child->_nextVarObj) {
+		GameVar *attr = child->getAttr(name);
+
+		if (attr && attr->_varType == 2 && !scumm_stricmp(attr->_value.stringValue, value))
+			return child;
+	}
+
+	return nullptr;
+}
+
+// GameVar_getChildByAttrInt (44CAA0)
+GameVar *GameVar::getChildByAttrInt(const char *name, int value) {
+	for (GameVar *child = _subVars; child; child = child->_nextVarObj) {
+		GameVar *attr = child->getAttr(name);
+
+		if (attr && attr->_value.intValue == value)
+			return child;
+	}
+
+	return nullptr;
+}
+
+// GameVar_getAttr (44CCE0)
+GameVar *GameVar::getAttr(const char *name) {
+	for (GameVar *attr = _firstChild; attr; attr = attr->_nextVarObj) {
+		if (!scumm_stricmp(attr->_varName.c_str(), name))
+			return attr;
+	}
+
+	return nullptr;
+}
+
+// GameVar_getAttrAsInt (44CD20)
+int GameVar::getAttrAsInt(const char *name) {
+	GameVar *attr = getAttr(name);
+
+	if (!attr || attr->_varType != 0)
+		return 0;
+
+	return attr->_value.intValue;
+}
+
+// GameVar_getAttrAsFloat (44CD40)
+double GameVar::getAttrAsFloat(const char *name) {
+	GameVar *attr = getAttr(name);
+
+	if (!attr || attr->_varType != 1)
+		return 0.0;
+
+	return attr->_value.floatValue;
+}
+
+// GameVar_getAttrAsString (44CD70)
+const char *GameVar::getAttrAsString(const char *name) {
+	GameVar *attr = getAttr(name);
+
+	if (!attr || attr->_varType != 2)
+		return nullptr;
+
+	return attr->_value.stringValue;
+}
+
+// GameVar_addAttr (44CD90)
+bool GameVar::addAttr(GameVar *attr) {
+	GameVar *last = _firstChild;
+
+	if (last) {
+		for (GameVar *i = last->_nextVarObj; i; i = i->_nextVarObj)
+			last = i;
+
+		last->_nextVarObj = attr;
+		attr->_prevVarObj = last;
+		attr->_parentVarObj = this;
+
+		return true;
+	}
+
+	_firstChild = attr;
+	attr->_parentVarObj = this;
+
+	return true;
+}
+
+// GameVar_setAttrAsInt (44CDD0)
+bool GameVar::setAttrAsInt(const char *name, int value) {
+	GameVar *attr = getAttr(name);
+
+	if (attr) {
+		if (attr->_varType != 0)
+			return false;
+
+		attr->_value.intValue = value;
+
+		return true;
+	}
+
+	attr = new GameVar();
+	attr->_varType = 0;
+	attr->_value.intValue = value;
+	attr->_varName = name;
+
+	if (addAttr(attr))
+		return true;
+
+	delete attr;
+
+	return false;
+}
+
+// GameVar_setAttrAsString (44CED0)
+bool GameVar::setAttrAsString(const char *name, const char *value) {
+	GameVar *attr = getAttr(name);
+
+	if (attr) {
+		if (attr->_varType != 2)
+			return false;
+
+		free(attr->_value.stringValue);
+		attr->_value.stringValue = scumm_strdup(value);
+
+		return true;
+	}
+
+	attr = new GameVar();
+	attr->_varType = 2;
+	attr->_varName = name;
+	attr->_value.stringValue = scumm_strdup(value);
+
+	if (addAttr(attr))
+		return true;
+
+	delete attr;
+
+	return false;
 }
 
 bool PicAniInfo::load(MfcArchive &file) {

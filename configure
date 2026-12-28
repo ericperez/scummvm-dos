@@ -257,6 +257,7 @@ _cygwin_build=no
 _ext_sse2=auto
 _ext_avx2=auto
 _ext_neon=auto
+_response_files=auto
 # Default commands
 _ar="ar cr"
 _as="as"
@@ -313,6 +314,7 @@ _indeo45=auto
 _hmi_audio=auto
 _hnm=auto
 _jyv1=auto
+_mpeg4=auto
 _msmpeg4=auto
 _qdm2=auto
 _fmtowns_pc98_audio=auto
@@ -367,6 +369,7 @@ add_component theoradec "libtheoradec" "_theoradec" "USE_THEORADEC"
 add_component midi "MIDI synthesis" "_midi" "USE_MIDI"
 add_component mpc "MPC" "_libmpcdec" "USE_MPCDEC"
 add_component mpeg2 "mpeg2" "_mpeg2" "USE_MPEG2"
+add_component mpeg4 "MPEG-4 Part 2 Simple Profile" "_mpeg4" "USE_MPEG4"
 add_component msmpeg4 "Microsoft MPEG-4 v3" "_msmpeg4" "USE_MSMPEG4"
 add_component qdm2 "QDM2" "_qdm2" "USE_QDM2"
 add_component sid_audio "SID audio" "_sid_audio" "USE_SID_AUDIO"
@@ -1070,6 +1073,7 @@ Optional Features:
                            integration
   --disable-cloud          don't build cloud support
   --disable-system-dialogs don't build support for system dialogs
+  --enable-mpeg4           build the MPEG-4 Part 2 Simple Profile decoder [auto]
   --enable-vkeybd          build virtual keyboard support
   --enable-dlc             build scummvm dlc downloading support
   --enable-scummvmdlc      build scummvm dlc downloading support using ScummVM
@@ -1099,6 +1103,9 @@ Optional Features:
   --disable-windows-console do not show console output on Windows
   --enable-windows-unicode  use Windows Unicode APIs (default)
   --disable-windows-unicode use Windows ANSI APIs
+  --enable-response-files  pass object lists to ar and the linker in @files
+                           (needs GNU or LLVM tools) [autodetect]
+  --disable-response-files pass object lists on the command line
   --enable-ext-sse2        allow code to use sse2 extensions on x86/amd64
   --enable-ext-avx2        allow code to use avx2 extensions on x86/amd64
   --enable-ext-neon        allow code to use neon extensions on ARM
@@ -1356,6 +1363,8 @@ for ac_option in $@; do
 	--disable-nasm)               _nasm=no               ;;
 	--enable-mpeg2)               _mpeg2=yes             ;;
 	--disable-mpeg2)              _mpeg2=no              ;;
+	--enable-mpeg4)               _mpeg4=yes; _component_mpeg4_enabled=yes ;;
+	--disable-mpeg4)              _mpeg4=no;  _component_mpeg4_enabled=no  ;;
 	--enable-mikmod)              _libmikmod=yes         ;;
 	--disable-mikmod)             _libmikmod=no          ;;
 	--enable-openmpt)             _libopenmpt=yes        ;;
@@ -1461,6 +1470,8 @@ for ac_option in $@; do
 	--disable-ext-avx2)          _ext_avx2=no            ;;
 	--enable-ext-neon)           _ext_neon=yes           ;;
 	--disable-ext-neon)          _ext_neon=no            ;;
+	--enable-response-files)     _response_files=yes     ;;
+	--disable-response-files)    _response_files=no      ;;
 	--prefer-sdl3)               _prefer_sdl3=yes        ;;
 	--with-fluidsynth-prefix=*)
 		arg=`echo $ac_option | cut -d '=' -f 2`
@@ -5186,6 +5197,20 @@ esac
 echo_n "Checking whether to have a verbose build... "
 echo "$_verbose_build"
 add_to_config_mk_if_yes "$_verbose_build" 'VERBOSE_BUILD = 1'
+
+#
+# Check whether to pass object lists to ar and the linker in response files
+#
+echo_n "Checking whether to use response files... "
+if test "$_response_files" = auto ; then
+	# Windows limits a command line to 32767 characters
+	case $_host_os in
+		mingw*) _response_files=yes ;;
+		*)      _response_files=no  ;;
+	esac
+fi
+echo "$_response_files"
+add_to_config_mk_if_yes "$_response_files" 'USE_RESPONSE_FILES = 1'
 
 
 #

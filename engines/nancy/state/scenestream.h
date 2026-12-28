@@ -103,7 +103,7 @@ public:
 	void handleInput(NancyInput &input);
 
 	// Nancy19: the scripts of the scene store what they keep in a saved game
-	void onSave();
+	void onSave(const Common::String &saveName);
 	void onPause(bool isPaused) { _actionManager.onPause(isPaused); }
 
 	// Nancy19: hands a message to the scene. Returns false when it isn't for it.
@@ -143,9 +143,19 @@ public:
 	int32 getZOffset() const { return _zOffset; }
 #ifdef ENABLE_NANCY_V4
 	Script::SceneContext *getScriptScene() const { return _scriptScene; }
+
+	// Dossier2: when the stream began, among the records. A stream that keeps
+	// the input is in their order for it, which goes by when they were made.
+	uint32 getInputOrder() const { return _inputOrder; }
+	void setInputOrder(uint32 order) { _inputOrder = order; }
 #endif
 	const Common::String &getSceneName() const { return _sceneName; }
 	SceneChangeDescription &getSceneInfo() { return _sceneInfo; }
+
+	// Nancy17-18: the video the scene shows, and how long the scene has run in
+	// milliseconds
+	const Common::Path &getBackgroundName() const { return _backgroundName; }
+	uint32 getSceneTime() const;
 	Action::ActionManager &getActionManager() { return _actionManager; }
 #ifdef ENABLE_NANCY_V4
 	Script::ScriptMatrix &getTransform() { return _transform; }
@@ -179,6 +189,8 @@ private:
 
 	Common::String _sceneName;
 	SceneChangeDescription _sceneInfo;
+	Common::Path _backgroundName;
+	uint32 _sceneStartTime = 0;
 	Action::ActionManager _actionManager;
 	UI::Viewport *_background = nullptr;
 
@@ -187,6 +199,7 @@ private:
 	Script::SceneContext *_scriptScene = nullptr;
 
 	Script::ScriptMatrix _transform;	// Nancy21
+	uint32 _inputOrder = 0;
 #endif
 #ifdef ENABLE_NANCY_V5
 	Script::StreamNodeState _nodeState;	// Nancy26
@@ -221,18 +234,27 @@ public:
 	// instead of with the next frame
 	void loadNow(const Common::String &name);
 
+	// Loads the scene of a stream that was just begun and runs its records
+	// right away, as the next frame would
+	void runNow(const Common::String &name);
+
 	void registerGraphics();
 
 	void changeScene(const Common::String &name, const SceneChangeDescription &sceneDescription);
 	void changeScene(const Common::String &name, const Common::String &sceneName, uint16 frameID);
 	Common::String getSceneName(const Common::String &name) const;
 
-	// Nancy23: how long the scene the stream is in has been running, or -1 when
-	// there is none
+	// Nancy23: how long the scene the stream is in has been running, in seconds,
+	// or -1 when there is none
 	double getSceneTime(const Common::String &name) const;
 
 	// Nancy24: the frame of the scene the stream is in, or -1 when there is none
 	int getSceneFrame(const Common::String &name) const;
+
+	// For the cheat dialog: the background of the scene the stream is in, and
+	// the stream that began it; empty when there is none
+	Common::String getBackgroundName(const Common::String &name) const;
+	Common::String getCreatorName(const Common::String &name) const;
 
 	bool isRunning(const Common::String &name) const { return find(name) != nullptr; }
 
@@ -245,6 +267,13 @@ public:
 	void process();
 	void onPause(bool isPaused);
 	bool handleInput(NancyInput &input, bool beforeMainStream);
+
+#ifdef ENABLE_NANCY_V4
+	// Dossier2 to Nancy25: the records of every stream get the input in one
+	// order by z, after the viewport
+	void handleScriptInput(NancyInput &input);
+	bool hasCapturingStream() const;	// one that keeps the input from the ones behind it
+#endif
 
 	void clear();
 	bool isEmpty() const { return _streams.empty(); }

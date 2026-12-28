@@ -40,16 +40,34 @@ class BigPicture;
 class BitmapFont;
 class MessageQueue;
 
+/** dobrynya: one item that a recipe makes (wIdItemRes, nResItemCount) */
+struct InventoryResult {
+	int16 itemId;
+	byte count;
+};
+
+/** dobrynya: the item combined with this one (wIdItem), what it makes and the flags (UnionFlags:
+ * 1 uses up the selected item, 2 the clicked one, 4 the recipe is off) */
+struct InventoryRecipe {
+	int16 itemId;
+	Common::Array<InventoryResult> results;
+	int flags;
+};
+
 struct InventoryPoolItem {
 	int16 id;
 	int16 pictureObjectNormal;
 	int16 pictureObjectId1;
 	int16 pictureObjectHover;
 	int16 pictureObjectSelected;
-	int16 field_A;
-	int field_C;
+	int16 max;
+	int state;
 	int obj;
 	int flags;
+	/** popovich +24: the fourth picture, drawn at the cursor while hovered (0 without one) */
+	int16 pictureObjectExtra = 0;
+	/** dobrynya +28: the recipes of the item */
+	Common::Array<InventoryRecipe> recipes;
 };
 
 typedef Common::Array<InventoryPoolItem> InventoryPoolItems;
@@ -69,15 +87,21 @@ class InventoryData : public CObject {
 	InventoryData() { _sceneId = 0; }
 
 	bool load(MfcArchive &file) override;
+	/** the 2005 build reads the scene of the inventory from the XML */
+	void setSceneId(int16 sceneId) { _sceneId = sceneId; }
 
 	int getInventoryPoolItemIndexById(int itemId);
 	uint getItemsPoolCount() { return _itemsPool.size(); }
+	/** dobrynya: the pool record with the recipes (493C4C +12, 32 byte records) */
+	InventoryPoolItem &getPoolItem(uint index) { return _itemsPool[index]; }
 	bool setItemFlags(int itemId, int flags);
 };
 
 struct InventoryEntry {
 	int16 itemId;
 	int16 count;
+	/** popovich +4: a dword that the scene code keeps with the item */
+	int extra = 0;
 
 	InventoryEntry() { itemId = count = 0; }
 	InventoryEntry(int id, int cnt) : itemId(id), count(cnt) {}
@@ -89,6 +113,8 @@ struct InventoryIcon {
 	PictureObject *pictureObjectNormal;
 	PictureObject *pictureObjectHover;
 	PictureObject *pictureObjectSelected;
+	/** popovich +16: the fourth picture of the pool item */
+	PictureObject *pictureObjectExtra;
 	int x1;
 	int y1;
 	int x2;
@@ -125,7 +151,7 @@ class Inventory2 : public InventoryData {
 
 	int getInventoryItemIndexById(int itemId);
 	int getInventoryPoolItemIdAtIndex(int itemId);
-	int getInventoryPoolItemFieldCById(int itemId);
+	int getInventoryPoolItemStateById(int itemId);
 	int getCountItemsWithId(int itemId);
 	int getItemFlags(int itemId);
 
@@ -147,9 +173,25 @@ class Inventory2 : public InventoryData {
 	int putOnCursor(int itemId);
 	bool unselectItem(bool flag);
 
-	void render();
+	void render(bool immediate = false);
 
 	void removeAllItems();
+
+	// The 2005 build (popovich/inventory.cpp)
+	/** Inventory_getItemAt (441800): null for a negative index */
+	InventoryEntry *getItemAt(int idx);
+	/** Inventory_setItemExtra (442680), getItemExtra (4426B0) */
+	bool setItemExtra(int itemId, int extra);
+	int getItemExtra(int itemId);
+	/** Inventory_setItemCursorPicture (441690): the picture must be in the scene of the inventory */
+	bool setItemCursorPicture(int itemId, int pictureId);
+	/** Inventory_onMouseMove (4423A0): the panel slides by the mouse, the id of the icon under it */
+	int onMouseMove(const Common::Point &point);
+	/** Inventory_recalcItemPos (441A90) and Inventory_render (441E90) */
+	void recalcItemPos2005();
+	void render2005(bool immediate = false);
+	/** Inventory_onMouseLKeyDown (446970, 200601): the icon under the click, the recipes */
+	bool onMouseLKeyDown2006(Command *cmd);
 };
 
 /** CInventoryItem: an item of the inventory bar (egg, coin, ...); pictures are in scene SC_INV */
@@ -167,6 +209,10 @@ public:
 	void setXmlData(const XmlNode &node);
 	/** CInventoryItem::CleanXml (1080B2): no counter */
 	void cleanXml() { _counter = 0; }
+	/** CInventoryItem::Load (1080B8) and Unload (1080D8): the pictures */
+	using CObject::load;
+	uint load();
+	uint unload();
 	/** CInventoryItem::OnUpdate: the queue and the growing of the picture when an item is added */
 	void onUpdate(uint32 elapsed);
 
@@ -211,7 +257,7 @@ public:
 	int _counter = 0; // +80
 	const BitmapFont *_counterFont = nullptr; // +84
 	const BitmapFont *_textFont = nullptr; // +88: the font of the name under the cursor
-	MessageQueue *_queue = nullptr; // +92: "QUEUE" on add (STUB: XML node queues are not read)
+	MessageQueue *_queue = nullptr; // +92: "QUEUE" on add
 	bool _hovered = false; // +96
 	bool _clickable = true; // +97
 	int _scaleState = 0; // +100: 1 growing, 2 shrinking after the item was added
@@ -258,6 +304,9 @@ public:
 	void renderBottom();
 	void renderTop();
 	void renderAssembly();
+	/** CInventory::LoadAdditonal (10BC7C) and UnloadAdditonal (10BCB2): the pictures of the items */
+	uint loadAdditional() override;
+	uint unloadAdditional() override;
 	void onShow() override { Scene::onShow(); }
 	void onHide() override;
 	void onStartQueue();

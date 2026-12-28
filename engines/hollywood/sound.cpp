@@ -76,6 +76,13 @@ void SoundChannel::setVolume(byte volume) {
 	updateVolume();
 }
 
+void SoundChannel::setPosition(const Common::Point &position, byte volume) {
+	_positional = true;
+	_position = position;
+	_volume = volume;
+	updateVolume();
+}
+
 void SoundChannel::setListenerPosition(int x) {
 	if (!_positional || _listenerX == x) {
 		return;
@@ -103,7 +110,8 @@ void SoundChannel::mixerLevels(byte &volume, int8 &balance) const {
 	}
 	// Project the source onto stereo speakers with equal-power panning.
 	// Express the two gains using the mixer's volume and linear balance.
-	const float pan = atan2(x, fabs(z)) / M_PI + 0.5f;
+	// At full left or right, rounding can put the pan just outside [0, 1].
+	const float pan = CLIP<float>(atan2(x, fabs(z)) / M_PI + 0.5f, 0.0f, 1.0f);
 	const float left = sqrt(1.0f - pan);
 	const float right = sqrt(pan);
 	const float loudest = MAX(left, right);

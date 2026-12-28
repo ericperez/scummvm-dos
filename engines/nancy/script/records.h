@@ -74,7 +74,7 @@ public:
 	// Scripts order what they draw with numbers of their own. The scene also
 	// tells which stream it is in, which can zoom into what it draws.
 	// Before Nancy26, records of the same z draw in the order they were made
-	void setScriptZ(double z, const SceneContext &context, uint32 recordOrder = 0);
+	void setScriptZ(double z, const SceneContext &context, uint32 recordOrder = 0, uint8 partOrder = 0);
 
 	// Draws something that isn't a record at a script z, in a stream that is the
 	// given steps in front
@@ -257,9 +257,10 @@ public:
 
 	void updateGraphics() override;
 	void registerGraphics() override;
-	void onSave() override { callFunction("OnSave"); }
+	void onSave(const Common::String &saveName) override;
 	void onDie() override { callFunction("OnDie"); }
 	bool hasMessagingName(const Common::String &name) override;
+	bool isSkippable() const override;
 
 	// Nancy22: takes a name to get messages under, or gives it up with an empty one
 	bool setMessagingName(const Common::String &name, bool takeOver);
@@ -279,6 +280,7 @@ private:
 	// what it shows
 	Graphics::ManagedSurface _renderSurface;
 	RecordGraphic *_canvas = nullptr;
+	bool _isCanvasClear = true;	// whether none of what the canvas shows can be seen
 
 	Common::String _messagingName;	// Nancy22, from SetMessagingName
 };
@@ -471,6 +473,7 @@ public:
 
 	void onSkip() override;
 	bool skipSpeech() override;
+	void onDie() override;
 	void stopIfPlaying();
 
 	// The channel the sound of the record plays on, while it does
@@ -497,6 +500,9 @@ private:
 
 	// The names of the sounds at the index, a name or a table of them
 	void readNames(lua_State *L, int index);
+
+	// Takes down what the sound says, unless another caption has replaced it
+	void clearCaption();
 
 #ifdef ENABLE_NANCY_V5
 	// Nancy26 has the UI show what a sound says through messages to "CC": its

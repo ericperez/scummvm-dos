@@ -37,6 +37,7 @@
 #include "engines/nancy/ui/ndui/control.h"
 #include "engines/nancy/ui/ndui/button.h"
 #include "engines/nancy/ui/ndui/editbox.h"
+#include "engines/nancy/ui/ndui/cheatdialog.h"
 
 namespace Nancy {
 namespace UI {
@@ -49,7 +50,15 @@ static const uint16 kFirstPanelZ = 60000;
 static const uint16 kUICursor = 14;
 static const char *const kUICursorName = "Menu";
 
+Manager::Manager() {
+	if (g_nancy->getGameType() >= kGameTypeNancy17 && g_nancy->getGameType() <= kGameTypeNancy25) {
+		_cheatDialog = new CheatDialog(*this);
+	}
+}
+
 Manager::~Manager() {
+	delete _cheatDialog;
+
 	for (Panel *panel : _panels) {
 		delete panel;
 	}
@@ -57,6 +66,16 @@ Manager::~Manager() {
 	for (auto &texture : _textures) {
 		delete texture._value;
 	}
+}
+
+void Manager::handleCheatKeys(NancyInput &input) {
+	if (_cheatDialog) {
+		_cheatDialog->handleInput(input);
+	}
+}
+
+bool Manager::isCheatDialogOpen() const {
+	return _cheatDialog && _cheatDialog->isOpen();
 }
 
 void Manager::load(const Common::String &name) {
@@ -99,6 +118,33 @@ Panel *Manager::addPanel(byte kind) {
 	Panel *panel = new Panel(this, (uint16)(kFirstPanelZ + _panels.size()), kind);
 	_panels.push_back(panel);
 	return panel;
+}
+
+void Manager::setPanelZ(Panel *panel, double z) {
+	for (uint i = 0; i < _panels.size(); ++i) {
+		if (_panels[i] == panel) {
+			_panels.remove_at(i);
+			break;
+		}
+	}
+
+	panel->setScriptZ(z);
+
+	// Inserted after the panels with the same z, so it is drawn over them like
+	// any newer panel
+	uint position = _panels.size();
+	while (position > 0 && _panels[position - 1]->getScriptZ() > z) {
+		--position;
+	}
+
+	_panels.insert_at(position, panel);
+
+	// The panels of the scenes are placed among the records instead
+	for (uint i = 0; i < _panels.size(); ++i) {
+		if (!_panels[i]->isInViewport()) {
+			_panels[i]->setZOrder((uint16)(kFirstPanelZ + i));
+		}
+	}
 }
 
 // Only the panels of the scene that goes: Nancy21 scene 4899 adds the box for
@@ -227,10 +273,22 @@ void Manager::restoreState(const Common::Array<UIStateData::Change> &changes) {
 			continue;
 		}
 
+		// Older saved games have the state of every panel
+		if (!isStateSaved(change.name)) {
+			continue;
+		}
+
+		// The commands of the wolf in Nancy16 are shown by the record of their scene.
+		// Older saved games may have them shown in other scenes too.
+		if (change.name.equalsIgnoreCase("WolfCommandDialog")) {
+			continue;
+		}
+
 		takeAction(change.action, change.name, 0.0);
 	}
 
 	for (Panel *panel : _panels) {
+		panel->finishRestoring();
 		panel->finishBlending();
 	}
 }
@@ -294,6 +352,16 @@ bool Manager::isItemButton(const Common::String &name) const {
 	}
 
 	return false;
+}
+
+bool Manager::isStateSaved(const Common::String &name) const {
+	for (const Panel *panel : _panels) {
+		if (panel->getName().equalsIgnoreCase(name) || panel->hasControl(name)) {
+			return panel->savesState();
+		}
+	}
+
+	return true;
 }
 
 Panel *Manager::findPanel(const Common::String &name) const {

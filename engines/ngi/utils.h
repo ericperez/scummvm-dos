@@ -32,7 +32,6 @@
 namespace NGI {
 
 class CObject;
-class NGIArchive;
 
 typedef Common::HashMap<void *, int> ObjHash;
 
@@ -99,6 +98,7 @@ enum ObjType {
 	kObjTypeMovGraphLink,
 	kObjTypeMovGraphNode,
 	kObjTypeMctlCompound,
+	kObjTypeMctlLadder,
 	kObjTypeObjstateCommand,
 	kObjTypePictureObject,
 	kObjTypeStaticANIObject,
@@ -148,14 +148,16 @@ class MemoryObject : CObject {
 	int _mfield_8;
 	int _mfield_C;
 	int _mfield_10;
-	char _mfield_14;
+	char _fromFile;
 	byte *_data;
 	int _dataSize;
 	int _mflags;
-	NGIArchive *_libHandle;
+	Common::Archive *_libHandle;
 
  public:
 	MemoryObject();
+	/** MemoryObject_ctor (429EA0, 200502): the name only, the data is read when asked for */
+	explicit MemoryObject(const Common::Path &name);
 	~MemoryObject() override;
 
 	bool load(MfcArchive &file) override;
@@ -168,6 +170,8 @@ class MemoryObject : CObject {
 	int getDataSize() const { return _dataSize; }
 
 	bool testFlags();
+	/** MemoryObject_setFlag1 (42A160, 200502): bit 0 of the flags */
+	void setFlag1(bool on);
 
 	void freeData();
 };

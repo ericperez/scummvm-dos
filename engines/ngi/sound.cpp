@@ -54,7 +54,7 @@ bool SoundList::load(MfcArchive &file, const Common::Path &fname) {
 	_soundItems.resize(count);
 
 	if (!fname.empty()) {
-		_libHandle.reset(makeNGIArchive(fname));
+		_libHandle.reset(g_ngi->_game->createLibrary(fname));
 	} else {
 		_libHandle.reset();
 	}
@@ -306,7 +306,7 @@ void SoundManager::stopAllSoundsByFlag(int flags) {
 	}
 }
 
-bool Sound::load(MfcArchive &file, NGIArchive *archive) {
+bool Sound::load(MfcArchive &file, Common::Archive *archive) {
 	debugC(5, kDebugLoading, "Sound::load()");
 
 	MemoryObject::load(file);
@@ -314,9 +314,9 @@ bool Sound::load(MfcArchive &file, NGIArchive *archive) {
 	_id = file.readUint32LE();
 	/*_description = */file.readPascalString();
 
-	assert(g_ngi->_gameProjectVersion >= 6);
-
-	_objectId = file.readSint16LE();
+	// SoundEntry_ctor (401000, 199705): the sounds have no object
+	if (g_ngi->_gameProjectVersion >= 6)
+		_objectId = file.readSint16LE();
 
 	if (archive && archive->hasFile(_memfilename)) {
 		Common::SeekableReadStream *s = archive->createReadStreamForMember(_memfilename);
@@ -337,7 +337,7 @@ void Sound::updateVolume() {
 
 void Sound::setPanAndVolumeByStaticAni() {
 	// the 2015 build does not pan by the position of the animation
-	if (!_objectId || g_ngi->_gameVersion >= 201509)
+	if (!_objectId || g_ngi->_gameVersion >= 201501)
 		return;
 
 	AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(_objectId);
@@ -450,7 +450,7 @@ void Sound::attenuateByFlag(int flags) {
 
 // CSound::Play (125338)
 void Sound::play(int loop, int creator, float volume, float pan, int sceneId) {
-	if (g_ngi->_gameVersion < 201509) {
+	if (g_ngi->_gameVersion < 201501) {
 		playWave(loop, sceneId);
 		return;
 	}
@@ -492,26 +492,74 @@ bool Sound::startSource(bool loop) {
 		stream = Audio::makeVorbisStream(data, DisposeAfterUse::YES);
 #endif
 	if (!stream) {
-		warning("Could not play sound %d (%s)", _id, _memfilename.toString().c_str());
+		warning("Could not play sound %d (%s)", _id, transCyrillic(_memfilename.toString()));
 		return false;
 	}
 
 	const bool music = _flags == kMusic;
 	Audio::AudioStream *audioStream = new Audio::LoopingAudioStream(stream, (loop && !music) ? 0 : 1);
 	g_ngi->_mixer->playStream(music ? Audio::Mixer::kMusicSoundType : Audio::Mixer::kSFXSoundType, _handle, audioStream, -1, 0);
-	debugC(3, kDebugEvents, "Playing sound %d (%s), loop %d", _id, _memfilename.toString().c_str(), loop);
+	debugC(3, kDebugEvents, "Playing sound %d (%s), loop %d", _id, transCyrillic(_memfilename.toString()), loop);
 	return true;
+}
+
+// sound_loadWave (4394C0) makes the buffer from the whole data chunk; the port drops a half sample
+static void dropHalfSample(byte *data, uint size) {
+	if (size < 12 || READ_BE_UINT32(data) != MKTAG('R', 'I', 'F', 'F'))
+		return;
+
+	uint blockAlign = 0;
+
+	for (uint pos = 12; pos + 8 <= size;) {
+		const uint32 tag = READ_BE_UINT32(data + pos);
+		const uint32 length = READ_LE_UINT32(data + pos + 4);
+
+		if (tag == MKTAG('f', 'm', 't', ' ') && length >= 16 && pos + 24 <= size) {
+			if (READ_LE_UINT16(data + pos + 8) == 1)
+				blockAlign = READ_LE_UINT16(data + pos + 20);
+		} else if (tag == MKTAG('d', 'a', 't', 'a')) {
+			if (blockAlign && length % blockAlign)
+				WRITE_LE_UINT32(data + pos + 4, length - length % blockAlign);
+
+			return;
+		}
+
+		pos += 8 + length + (length & 1);
+	}
 }
 
 void Sound::playWave(int loop, int sceneId) {
 	byte *soundData = loadData();
+
+	if (g_ngi->_gameVersion == 200404)
+		dropHalfSample(soundData, getDataSize());
+
 	Common::MemoryReadStream *data = new Common::MemoryReadStream(soundData, getDataSize());
 	Audio::RewindableAudioStream *stream = Audio::makeWAVStream(data, DisposeAfterUse::YES);
 	if (!stream) {
-		warning("Could not play sound %d (%s)", _id, _memfilename.toString().c_str());
+		warning("Could not play sound %d (%s)", _id, transCyrillic(_memfilename.toString()));
 		return;
 	}
 	Audio::AudioStream *audioStream = new Audio::LoopingAudioStream(stream, (loop == 1) ? 0 : 1);
+
+	// Sound_play (4381F0): a sound that still plays starts again on a duplicate, up to 7 at once
+	if (g_ngi->_gameVersion < 200408 && isPlaying()) {
+		for (int i = (int)_sources.size() - 1; i >= 0; i--) {
+			if (!g_ngi->_mixer->isSoundHandleActive(_sources[i]))
+				_sources.remove_at(i);
+		}
+
+		if (_sources.size() >= 6) {
+			delete audioStream;
+			return;
+		}
+
+		Audio::SoundHandle duplicate;
+		g_ngi->_mixer->playStream(Audio::Mixer::kSFXSoundType, &duplicate, audioStream);
+		g_ngi->_mixer->setChannelVolume(duplicate, g_ngi->_mixer->getChannelVolume(*_handle));
+		_sources.push_back(duplicate);
+		return;
+	}
 
 	g_ngi->_mixer->stopHandle(*_handle);
 	g_ngi->_mixer->playStream(Audio::Mixer::kSFXSoundType, _handle, audioStream);
@@ -521,7 +569,7 @@ void Sound::playWave(int loop, int sceneId) {
 	else
 		_sceneId = g_ngi->getCurrentScene() ? g_ngi->getCurrentScene()->_sceneId : 0;
 	_hasSource = true;
-	debugC(3, kDebugEvents, "Playing sound %d (%s), loop %d", _id, _memfilename.toString().c_str(), loop);
+	debugC(3, kDebugEvents, "Playing sound %d (%s), loop %d", _id, transCyrillic(_memfilename.toString()), loop);
 }
 
 bool Sound::isPlaying() const {
@@ -558,7 +606,7 @@ bool Sound::isPaused(int sceneId) const {
 
 // CSound::Pause (124C30), CSound::Resume (124D10)
 void Sound::pause(bool paused) {
-	if (g_ngi->_gameVersion < 201509) {
+	if (g_ngi->_gameVersion < 201501) {
 		g_ngi->_mixer->pauseHandle(*_handle, paused);
 		return;
 	}
@@ -600,7 +648,7 @@ void Sound::stop() {
 	for (const Audio::SoundHandle &handle : _sources)
 		g_ngi->_mixer->stopHandle(handle);
 	_sources.clear();
-	if (g_ngi->_gameVersion >= 201509) {
+	if (g_ngi->_gameVersion >= 201501) {
 		unloadSample();
 		_hasSource = false;
 		_sceneId = 0;
@@ -746,7 +794,7 @@ void NGIEngine::playOggSound(const Common::Path &trackName, Audio::SoundHandle &
 
 	Common::File *track = new Common::File();
 	if (!track->open(trackName)) {
-		warning("Could not open %s", trackName.toString().c_str());
+		warning("Could not open %s", transCyrillic(trackName.toString()));
 		delete track;
 		return;
 	}
@@ -786,6 +834,23 @@ Sound *NGIEngine::findSound(int id) const {
 }
 
 void NGIEngine::playSound(int id, int flag, int creator, float volume, float pan) {
+	// playSound (405210): every current sound list that holds the id plays it
+	if (_gameVersion < 200408) {
+		bool found = false;
+
+		for (int i = 0; i < _currSoundListCount; i++) {
+			Sound *snd = _currSoundList1[i]->getSound(id);
+			if (snd) {
+				snd->play(flag, creator, volume, pan);
+				found = true;
+			}
+		}
+
+		if (!found)
+			warning("playSound: Can't find sound with ID %d", id);
+		return;
+	}
+
 	Sound *sound = findSound(id);
 	if (!sound) {
 		warning("playSound: Can't find sound with ID %d", id);
@@ -816,7 +881,7 @@ void NGIEngine::setMusicSetting(int volume) {
 void NGIEngine::syncSoundSettings() {
 	Engine::syncSoundSettings();
 
-	if (_gameVersion >= 201509) {
+	if (_gameVersion >= 201501) {
 		// the gain of every sound carries the volume (CSound::Attenuate), the mixer takes it at full
 		_mixer->setVolumeForSoundType(Audio::Mixer::kSFXSoundType, Audio::Mixer::kMaxMixerVolume);
 		_mixer->setVolumeForSoundType(Audio::Mixer::kMusicSoundType, Audio::Mixer::kMaxMixerVolume);
@@ -892,7 +957,7 @@ void global_messageHandler_handleSound(Command *cmd) {
 		return;
 
 	if (cmd->_z & 1) {
-		if (g_ngi->_gameVersion >= 201509) {
+		if (g_ngi->_gameVersion >= 201501) {
 			snd->play(cmd->_param);
 			return;
 		}
@@ -941,8 +1006,11 @@ void NGIEngine::stopAllSoundInstances(int id) {
 }
 
 void NGIEngine::updateSoundVolume() {
-	ConfMan.setInt("sfx_volume", MAX((_sfxVolume + 10000) / 39, 255));
-	syncSoundSettings();
+	// updateSoundVolume (444040) only attenuates the sounds; the config sync is Android glue
+	if (_gameVersion >= 201501) {
+		ConfMan.setInt("sfx_volume", MAX((_sfxVolume + 10000) / 39, 255));
+		syncSoundSettings();
+	}
 
 	for (int i = 0; i < _currSoundListCount; i++)
 		for (int j = 0; j < _currSoundList1[i]->getCount(); j++) {

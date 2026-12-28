@@ -147,12 +147,16 @@ bool SceneContext::load() {
 		}
 	}
 
+	return _lua->loadScript(_sceneName);
+}
+
+// The original runs it after it took down the scene that was there before, so
+// the records of that one have stored their state and died. The master sudoku
+// of Nancy23 (scene 2012) reads what its smaller sudokus stored as it loads.
+bool SceneContext::activate() {
 	_isLoading = true;
-	const bool hasRun = _lua->runScript(_sceneName);
+	_lua->runLoadedScript(_sceneName);
 	_isLoading = false;
-	if (!hasRun) {
-		return false;
-	}
 
 	// Nothing can be made before there is a summary. A scene can go on to make
 	// more of them, and so can the scripts it includes; the last one that names
@@ -371,11 +375,11 @@ void SceneContext::end() {
 	// game is saved. The cryptograms of Nancy20 scene 5298 keep their letters
 	// that way. Before Nancy20, a function of the scene can do it instead.
 	if (g_nancy->getGameType() < kGameTypeNancy20) {
-		onSave();
+		onSave(Common::String());
 	} else {
 		const Common::Array<Record *> records = _records;
 		for (Record *record : records) {
-			record->onSave();
+			record->onSave(Common::String());
 		}
 	}
 
@@ -385,7 +389,7 @@ void SceneContext::end() {
 }
 
 // A scene that has a function for it runs that in place of its records
-void SceneContext::onSave() {
+void SceneContext::onSave(const Common::String &saveName) {
 	if (callSceneFunction("OnSave", 0)) {
 		return;
 	}
@@ -393,7 +397,7 @@ void SceneContext::onSave() {
 	// A record can make others, or take some down, while it stores its state
 	const Common::Array<Record *> records = _records;
 	for (Record *record : records) {
-		record->onSave();
+		record->onSave(saveName);
 	}
 }
 
@@ -492,6 +496,18 @@ void SceneContext::run(double elapsedTime) {
 
 	for (Record *record : _records) {
 		record->updateGraphics();
+	}
+
+	// From Dossier2 on, the records made this frame show as well. The fidgets of
+	// Nancy25 and Nancy26 make the movie of a stage as it starts and hide the
+	// one before it, which would leave a frame without either: Nancy26's
+	// Prof Bakhoum (scene 3213) flickered. Earlier games only draw the records
+	// that have joined, so a Render can count on what Run set: the Dossier1 map
+	// (scene 6600) fades in its skip button that way.
+	if (g_nancy->getGameType() >= kGameTypeNancyDossier2) {
+		for (Record *record : _newRecords) {
+			record->updateGraphics();
+		}
 	}
 }
 
@@ -734,9 +750,12 @@ void SceneContext::handleInput(NancyInput &input) {
 		sendMouseEvent(kEventLeftDown, point, inViewport);
 	}
 
+	// A click goes out before the release of the button, as in the original:
+	// the button logic of Nancy24's master lock puzzle (scene
+	// MasterLockScript_SC) forgets that its button was pressed on the release
 	if (input.input & NancyInput::kLeftMouseButtonUp) {
-		sendMouseEvent(kEventLeftUp, point, inViewport);
 		sendMouseEvent(kEventLeftClick, point, inViewport);
+		sendMouseEvent(kEventLeftUp, point, inViewport);
 	}
 
 	if (input.input & NancyInput::kRightMouseButtonDown) {
@@ -744,8 +763,8 @@ void SceneContext::handleInput(NancyInput &input) {
 	}
 
 	if (input.input & NancyInput::kRightMouseButtonUp) {
-		sendMouseEvent(kEventRightUp, point, inViewport);
 		sendMouseEvent(kEventRightClick, point, inViewport);
+		sendMouseEvent(kEventRightUp, point, inViewport);
 	}
 
 	// Every record tracks mouse wheel events, one notch at a time; up is 1
@@ -756,9 +775,17 @@ void SceneContext::handleInput(NancyInput &input) {
 		}
 	}
 
+	Common::Array<KeyEvent> keyEvents;
+	takeKeyEvents(input, keyEvents);
+	for (const KeyEvent &keyEvent : keyEvents) {
+		sendKeyEvent(keyEvent.event, keyEvent.key);
+	}
+}
+
+void SceneContext::takeKeyEvents(const NancyInput &input, Common::Array<KeyEvent> &events) {
 	// The keys that went down last frame have no release of their own
 	for (Common::KeyCode key : _pressedKeys) {
-		sendKeyEvent(kEventKeyUp, key);
+		events.push_back({ kEventKeyUp, key });
 	}
 
 	_pressedKeys.clear();
@@ -768,17 +795,17 @@ void SceneContext::handleInput(NancyInput &input) {
 		const bool wasHeld = (_heldMoveKeys & moveKey.input) != 0;
 
 		if (isHeld && !wasHeld) {
-			sendKeyEvent(kEventKeyDown, moveKey.key);
+			events.push_back({ kEventKeyDown, moveKey.key });
 		} else if (!isHeld && wasHeld) {
-			sendKeyEvent(kEventKeyUp, moveKey.key);
+			events.push_back({ kEventKeyUp, moveKey.key });
 		}
 	}
 
 	_heldMoveKeys = input.input;
 
 	for (const Common::KeyState &key : input.otherKbdInput) {
-		sendKeyEvent(kEventKeyDown, key.keycode);
-		sendKeyEvent(kEventKey, key.keycode);
+		events.push_back({ kEventKeyDown, key.keycode });
+		events.push_back({ kEventKey, key.keycode });
 		_pressedKeys.push_back(key.keycode);
 	}
 }

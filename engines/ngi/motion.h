@@ -190,6 +190,8 @@ public:
 
 public:
 	MctlLadder();
+	/** CMctlLadder::CMctlLadder (1ACCDC), with the scene */
+	explicit MctlLadder(Scene *scene);
 	~MctlLadder() override;
 	int getCurrentStep(AniObject *man);
 
@@ -387,6 +389,8 @@ public:
 	virtual MessageQueue *startMove(AniObject *ani, GrPathDesc *movarr, int staticsId);
 
 	double putToLink(Common::Point *point, MovGraphLink *link, int fuzzyMatch);
+	/** CMovGraph::PutToLink (1AEA58) */
+	double putToLink(Vector2 *point, MovGraphLink *link, int fuzzyMatch);
 	void recalcLinkParams();
 	bool getNearestPoint(int unusedArg, Common::Point *p, GrPathDesc *movarr);
 	MovGraphNode *findNearestNode(int ox, int oy);

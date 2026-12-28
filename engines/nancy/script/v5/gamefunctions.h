@@ -98,6 +98,11 @@ struct ScriptGameState : public EngineData {
 		Record *hovered = nullptr;
 		Record *pressed[2] = { nullptr, nullptr };
 
+		// The hotspot the mouse is over, held down or not, and whether the
+		// mouse went from one to another while a hotspot was held down
+		Record *dragOver = nullptr;
+		bool isDragging = false;
+
 		uint32 lastClickTime[2] = { 0, 0 };
 		Common::Point32 lastClickPoint[2];
 		bool isDoubleClick[2] = { false, false };
@@ -113,6 +118,11 @@ struct ScriptGameState : public EngineData {
 // Nancy29: applies the Brain flags of the inventory items, which equip them
 // in the hand or on the face, or remove them from there. Called every frame.
 void updateEquippedItems();
+
+// Nancy26 and up make their save and load screens in scripts, which the menus
+// include. When ScummVM's dialogs are picked over the game's own, one of those
+// opens in place of the script. Returns false for the other scripts.
+bool includeScummVMSaveLoad(lua_State *L, const Common::String &name);
 
 // What Nancy26 adds to the objects of the earlier games: the saved games and
 // settings in Game, the inventory by the names of the items, Flags:All(),

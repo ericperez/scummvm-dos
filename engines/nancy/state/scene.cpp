@@ -25,6 +25,7 @@
 #include "common/random.h"
 
 #include "engines/nancy/nancy.h"
+#include "engines/nancy/cheatsheet.h"
 #include "engines/nancy/resource/iff.h"
 #include "engines/nancy/input.h"
 #include "engines/nancy/sound.h"
@@ -1748,7 +1749,7 @@ void Scene::synchronize(Common::Serializer &ser) {
 
 #ifdef ENABLE_NANCY_V4
 	if (ser.isSaving() && _scriptScene) {
-		_scriptScene->onSave();
+		_scriptScene->onSave(g_nancy->getSaveName());
 	}
 #endif
 
@@ -1795,6 +1796,15 @@ void Scene::synchronize(Common::Serializer &ser) {
 		if (g_nancy->getGameType() < kGameTypeNancy19) {
 			load(true);
 		}
+#ifdef ENABLE_NANCY_V4
+		else if (_scriptScene) {
+			// Until then the main stream has no scene, which the managers
+			// that run before it check for
+			_scriptScene->end();
+			delete _scriptScene;
+			_scriptScene = nullptr;
+		}
+#endif
 	}
 
 	ser.syncAsUint16LE(_sceneState.pushedScene.sceneID);
@@ -2045,12 +2055,14 @@ UI::Clock *Scene::getClock() {
 }
 
 void Scene::init() {
-	// A design may have been picked before the game itself started, so refresh
-	// the engine data the widgets below are built from
+	// A new game starts with the starting character, even after the last one
+	// ended with another. A loaded game switches to its own after this. A design
+	// may have been picked before the game itself started, so this also refreshes
+	// the engine data the widgets below are built from.
 	// Nancy26 has no player characters to pick from
 	const PCUI *pcui = GetEngineData(PCUI);
 	if (g_nancy->getGameType() >= kGameTypeNancy15 && (!pcui || !pcui->characters.empty())) {
-		g_nancy->setPlayerCharacter(g_nancy->getPlayerCharacter());
+		g_nancy->setPlayerCharacter(g_nancy->getStartPlayerCharacter());
 	}
 
 	auto *bootSummary = GetEngineData(BSUM)
@@ -2389,6 +2401,25 @@ void Scene::loadScriptedScene(bool fromSaveFile) {
 	}
 
 	delete _scriptScene;
+	_scriptScene = nullptr;
+
+	debugC(0, kDebugScene, "Loading new scene %s, frame %i", sceneName.c_str(), _sceneState.nextScene.frameID);
+
+	// The name moves along with the description, so the two always describe the
+	// same scene
+	_sceneState.currentScene = _sceneState.nextScene;
+	_scriptSceneName = _nextScriptSceneName;
+	_nextScriptSceneName.clear();
+
+	// The script of the new scene runs once the outgoing one is gone
+	_streams.beginSceneLoad(scriptScene);
+	const bool isActive = scriptScene->activate();
+	_streams.endSceneLoad();
+
+	if (!isActive) {
+		error("Scene %s has no summary", sceneName.c_str());
+	}
+
 	_scriptScene = scriptScene;
 
 	// Nancy26 puts the background at the bottom of the main stream's band
@@ -2399,14 +2430,6 @@ void Scene::loadScriptedScene(bool fromSaveFile) {
 	_viewport.setExactZ(Script::RecordGraphic::getBackgroundExactZ());
 
 	g_nancy->_graphics->suppressNextDraw();
-
-	debugC(0, kDebugScene, "Loading new scene %s, frame %i", sceneName.c_str(), _sceneState.nextScene.frameID);
-
-	// The name moves along with the description, so the two always describe the
-	// same scene
-	_sceneState.currentScene = _sceneState.nextScene;
-	_scriptSceneName = _nextScriptSceneName;
-	_nextScriptSceneName.clear();
 
 	Script::SummaryRecord *summary = _scriptScene->getSummary();
 	_sceneState.summary.description = sceneName;
@@ -2421,7 +2444,13 @@ void Scene::loadScriptedScene(bool fromSaveFile) {
 	_viewport.setViewTransform(_streams.getViewTransform(SceneStreamManager::getMainStreamName()));
 
 	if (hasBackground) {
-		_viewport.loadVideo(_sceneState.summary.videoFile, _sceneState.currentScene.frameID, 0, kPanNone, kLargeVideoFormat);
+		// A frame the background doesn't have is ignored. Nancy22 scene 2917 goes
+		// back to the frame a scene before it left in its variables, so it asks
+		// for frame 5 of scene 2903, which has one.
+		_viewport.loadVideo(_sceneState.summary.videoFile, 0, 0, kPanNone, kLargeVideoFormat);
+		if (_sceneState.currentScene.frameID != 0 && _sceneState.currentScene.frameID < _viewport.getFrameCount()) {
+			_viewport.setFrame(_sceneState.currentScene.frameID);
+		}
 	}
 
 	// Turning around in a scene is up to its summary
@@ -2573,6 +2602,26 @@ void Scene::run() {
 		return;
 	}
 
+	// The cheat sheet opens between two frames, and the game stands still while
+	// it is open. What it changes, like the scene, is in place before anything
+	// runs again.
+	if (_isCheatSheetRequested) {
+		_isCheatSheetRequested = false;
+		g_nancy->openCheatSheet(_cheatSheetPage);
+		return;
+	}
+
+	if (g_nancy->isCheatSheetOpen()) {
+		g_nancy->updateCheatSheet();
+		return;
+	}
+
+	if (_isQuickLoadRequested) {
+		_isQuickLoadRequested = false;
+		g_nancy->loadGameState(g_nancy->findSaveSlot(getQuickSaveName()));
+		return;
+	}
+
 	// Up to Nancy20, a pause stops the clock of the whole game. Later games
 	// stop what runs in the game window, and the in-game time.
 	const bool isClockStopped = _isGamePaused && g_nancy->getGameType() <= kGameTypeNancy20;
@@ -2639,7 +2688,10 @@ void Scene::run() {
 		_hotspotDebug.setNeedsRedraw(true);
 	}
 
-	_streams.process();
+	// Only the UI goes on while the cheat dialog is open
+	if (!_ndui || !_ndui->isCheatDialogOpen()) {
+		_streams.process();
+	}
 
 	// The scenes of a loaded game have all started by now
 	_loadName.clear();
@@ -2667,6 +2719,9 @@ void Scene::run() {
 		UI::NDUI::Manager::Request request = _ndui->takeRequest();
 		switch (request.type) {
 		case UI::NDUI::Manager::kRequestNewGame:
+			// A new game stops every sound, like loading one does. Nancy22's credits
+			// start one when clicked, while their music plays.
+			g_nancy->_sound->stopAllSounds();
 			setDestroyOnExit();
 			g_nancy->setState(NancyState::kScene);
 			return;
@@ -2962,6 +3017,36 @@ void Scene::closeActivePopups() {
 	if (_cellPhonePopup.isVisible())    _cellPhonePopup.close();
 }
 
+// Ctrl+Shift+Tab, or Ctrl+Shift+Backspace in The Vampire Diaries, turns the
+// cheat mode on or off. With it on, C asks for the cheat sheet, as long as no
+// menu has paused the game. Nancy16 also has a quick save on F8, which F7 loads.
+bool Scene::handleCheatSheetKeys(const NancyInput &input) {
+	const Common::KeyCode toggleKey = g_nancy->getGameType() == kGameTypeVampire ? Common::KEYCODE_BACKSPACE : Common::KEYCODE_TAB;
+	for (const Common::KeyState &key : input.otherKbdInput) {
+		if (key.keycode == toggleKey && (key.flags & Common::KBD_CTRL) && (key.flags & Common::KBD_SHIFT)) {
+			_isCheatMode = !_isCheatMode;
+		} else if (!_isCheatMode || _isGamePaused) {
+			continue;
+		} else if (key.keycode == Common::KEYCODE_c) {
+			requestCheatSheet(CheatSheet::kPageGeneral);
+			return true;
+		} else if (key.keycode == Common::KEYCODE_F8 && g_nancy->getGameType() == kGameTypeNancy16) {
+			if (!g_nancy->saveGameByName(getQuickSaveName())) {
+				warning("Failed to save quick saved game");
+			}
+		} else if (key.keycode == Common::KEYCODE_F7 && g_nancy->getGameType() == kGameTypeNancy16) {
+			if (g_nancy->findSaveSlot(getQuickSaveName()) == -1) {
+				warning("Failed to load quick save game");
+			} else {
+				_isQuickLoadRequested = true;
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
 void Scene::handleInput() {
 	// While a UI prep scene is running the player shouldn't be able to interact
 	// with the (hidden, videoless) prep scenes. Swallow all input until the
@@ -2977,6 +3062,15 @@ void Scene::handleInput() {
 	}
 
 	NancyInput input = g_nancy->_input->getInput();
+
+	// Nancy17 and later open a cheat panel of the UI instead
+	if (g_nancy->getGameType() <= kGameTypeNancy16 && handleCheatSheetKeys(input)) {
+		return;
+	}
+
+	if (_ndui) {
+		_ndui->handleCheatKeys(input);
+	}
 
 #ifdef ENABLE_NANCY_V5
 	if (g_nancy->getGameType() >= kGameTypeNancy26) {
@@ -3075,7 +3169,7 @@ void Scene::handleInput() {
 	}
 
 	// What is behind the menu that paused the game doesn't get the input
-	if (_isGamePaused) {
+	if (_isGamePaused || (_ndui && _ndui->isCheatDialogOpen())) {
 		return;
 	}
 
@@ -3125,8 +3219,15 @@ void Scene::handleInput() {
 		getClock()->handleInput(input);
 	}
 
-	// The streams in front of the main one get the input first, and may keep it
+	// The streams in front of the main one get the input first, and may keep it.
+	// From Dossier2 on, the records of all streams get it in one order by z,
+	// once the viewport picked its cursor.
+#ifdef ENABLE_NANCY_V4
+	const bool hasScriptInputOrder = _scriptScene && g_nancy->getGameType() >= kGameTypeNancyDossier2;
+	const bool isInputCaptured = hasScriptInputOrder ? _streams.hasCapturingStream() : _streams.handleInput(input, true);
+#else
 	const bool isInputCaptured = _streams.handleInput(input, true);
+#endif
 
 	if (!cameraActive && !isInputCaptured) {
 		_viewport.handleInput(input);
@@ -3139,6 +3240,11 @@ void Scene::handleInput() {
 		g_nancy->_sound->recalculateSoundEffects();
 	}
 
+#ifdef ENABLE_NANCY_V4
+	if (hasScriptInputOrder) {
+		_streams.handleScriptInput(input);
+	} else
+#endif
 	if (!cameraActive && !isInputCaptured) {
 #ifdef ENABLE_NANCY_V4
 		if (_scriptScene) {
@@ -3440,7 +3546,10 @@ void Scene::initUI() {
 }
 
 // Nancy22 begins the stream of the managers along with the game. They keep what
-// the scripts of every scene ask them for, and send each other messages.
+// the scripts of every scene ask them for, and send each other messages. Up to
+// Nancy25, they run once before any scene loads, as they set themselves up in
+// RunOnce: e.g. the timer manager reads its timers back from a saved game, and
+// Nancy25's StackingWin_SC starts a timer as soon as it loads.
 void Scene::beginManagers() {
 	// Nancy26's are in front of everything
 	StreamFlags flags;
@@ -3450,7 +3559,11 @@ void Scene::beginManagers() {
 
 	const char *sceneName = g_nancy->getGameType() >= kGameTypeNancy26 ? "MANAGER_MAIN_SC" : "ManagerMain_SC";
 	_streams.begin(SceneStreamManager::getManagerStreamName(), sceneName, 0, flags);
-	_streams.loadNow(SceneStreamManager::getManagerStreamName());
+	if (g_nancy->getGameType() >= kGameTypeNancy26) {
+		_streams.loadNow(SceneStreamManager::getManagerStreamName());
+	} else {
+		_streams.runNow(SceneStreamManager::getManagerStreamName());
+	}
 }
 
 #ifdef ENABLE_NANCY_V4

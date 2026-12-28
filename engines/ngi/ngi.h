@@ -38,6 +38,7 @@
 #include "ngi/console.h"
 #include "ngi/debugchannels.h"
 #include "ngi/fader.h"
+#include "ngi/gamemodule.h"
 #include "ngi/gobject.h"
 #include "ngi/render.h"
 #include "ngi/savefiles.h"
@@ -48,10 +49,38 @@ class SoundHandle;
 }
 
 namespace Common {
+class Archive;
 class Serializer;
 }
 
 namespace NGI {
+
+struct XmlCheck;
+
+namespace Fullpipe {
+class Lift;
+class FlyPack;
+class TaskManager;
+class TutorialManager;
+class HintManager;
+class Help;
+class NoActionLogger;
+class AchievementsManager;
+class ObjHelperManager;
+class ObjHelperHint;
+class ExitManager;
+class Tremble;
+class Map;
+class Settings;
+class ArcadeInterface;
+class CatalogManager;
+class ChapterManager;
+class StateManager;
+class Notebook;
+class SplashScreen;
+class WaitScreen;
+class Vars;
+} // End of namespace Fullpipe
 
 enum NGIActions {
 	kActionNone,
@@ -84,24 +113,10 @@ class GuiManager;
 class Cursor;
 struct Entrance;
 class Command;
-class FlyPack;
-class TaskManager;
-class TutorialManager;
-class HintManager;
-class Help;
-class NoActionLogger;
-class AchievementsManager;
 class PreloadManager;
-class ObjHelperManager;
-class ObjHelperHint;
-class ExitManager;
-class Tremble;
-class Map;
-class Settings;
 class SaveExtension;
 class PhysMaterials;
 class PhysRegistrator;
-class ArcadeInterface;
 class DialogController;
 class MoviePlayer;
 class MessageQueueBuilder;
@@ -109,10 +124,6 @@ class Debugger;
 class BitmapFont;
 class TextContainer;
 class XmlNode;
-class CatalogManager;
-class ChapterManager;
-class StateManager;
-class Notebook;
 class GameProject;
 class VisibleObject;
 class GlobalMessageQueueList;
@@ -122,14 +133,11 @@ class AniHandler;
 class NGIArchive;
 class PictureObject;
 class SceneTag;
-class SplashScreen;
-class WaitScreen;
 struct WinPreloadItem;
 class Scene;
 class Sound;
 class SoundList;
 class AniObject;
-class Vars;
 typedef Common::Array<int16> MovTable;
 typedef Common::Array<Common::Point> PointList;
 
@@ -174,7 +182,6 @@ protected:
 	bool splashWanted() const;
 	Common::Error initScreen(int width, int height);
 	void setupXmlKeymaps();
-	bool handleGuiEvent(const Common::Event &event);
 
 public:
 	NGIEngine(OSystem *syst, const NGIGameDescription *gameDesc);
@@ -189,18 +196,50 @@ public:
 	// Detection related functions
 	const NGIGameDescription *_gameDescription;
 	// Engine revision of the build as YYYYMM, compared in code that differs between builds
-	// (200502 XML projects, 201509 Full Pipe 2015 Android; NGI_PROJECT_NOTES.md)
+	// (200502 popovich, 201509 Full Pipe 2015 Android; NGI_PROJECT_NOTES.md)
 	const uint32 _gameVersion;
 	const EngineLine _engineLine;
-	bool usesXMLProject() const { return _gameVersion >= 200502; }
+	/** g_scrollOffsetX/Y (4859A8/AC of 200408): scroll offset of the click, always 0 */
+	int _clickScrollX = 0;
+	int _clickScrollY = 0;
+	// The Android XML project of 2015 (Windows XML games from 200502 on use usesEngine2005)
+	bool usesXMLProject() const { return _gameVersion >= 201501; }
+	// The 1997 Windows engine (mdream, 1999, 2004): 8 bit virtual screen, the oldest formats
+	bool usesEngine1997() const { return _gameVersion == 199705 || _gameVersion == 199907 || _gameVersion == 200404; }
+	// The 2000 Windows engine (New Barmaley, Barmaley Returns, Halge, AniGames): 1997 project, NL libs
+	bool usesEngine2000() const {
+		return _gameVersion == 200008 || _gameVersion == 200010 || _gameVersion == 200103 || _gameVersion == 200110 || _gameVersion == 200212;
+	}
+	// The 2002 revision of the Barmaley core (AniGames): where it differs from Halge
+	bool usesEngine2002() const { return _gameVersion == 200212; }
+	// The 2004 Windows engine (pilot7): the Windows path with the changes of 200408
+	bool usesEngine2004() const { return _gameVersion >= 200408 && _gameVersion < 201501; }
+	// The 2005 Windows engine (popovich, later XML games): the Windows path with the 200502 changes
+	bool usesEngine2005() const { return _gameVersion >= 200502 && _gameVersion < 201501; }
+	// The 2006 Windows engine (lostpilots, later classic XML games): the 200601 changes on top of 2005
+	bool usesEngine2006() const { return _gameVersion >= 200601 && _gameVersion < 201501; }
+	// The 8 bit virtual screen of Ngi32 (1997 builds), pictures are copied with the palette indices
+	bool usesScreen8() const { return _gameVersion == 199705 || _gameVersion == 199907 || _gameVersion == 200404; }
+	// The 16 bit virtual screen of Ngi32 (ngiTuneDirectDraw 0x1004 pilot7, 0x2004 AniGames), RGB565
+	bool usesScreen16() const { return _gameVersion == 200408 || _gameVersion == 200212; }
 	// Full Pipe scene logic only (fullpipe/*.cpp); common code compares _gameVersion instead
 	bool isAndroidFullPipe() const;
 	uint32 getFeatures() const;
 	bool isDemo();
+	/** onInputEvent (E833C): the event of the window of the XML project */
+	bool handleGuiEvent(const Common::Event &event);
 	Common::Language getLanguage() const;
 	const char *getResourceLocale() const;
+	/** The data has the resources of the language (data/res_<locale>) */
+	bool hasResourceLocale(const Common::String &locale) const;
+	/** Switches the language of the game (D6514 - D6516) */
+	void setResourceLocale(const Common::String &locale);
+	/** The text of the language before the last switch as it is in the language now (D6516) */
+	Common::String retranslate(const Common::String &text) const { return _retranslation.getValOrDefault(text, text); }
+	/** The managers and GUI elements that keep texts take the ones of the new language */
+	void relocalizeTexts();
 	/** CSingleton<CArcadeInterface>::GetInst: created when first needed */
-	ArcadeInterface &arcadeInterface();
+	Fullpipe::ArcadeInterface &arcadeInterface();
 	/** CSingleton<CDialogController>::GetInst: created when first needed */
 	DialogController &dialogController();
 	/** CSingleton<CMoviePlayer>::GetInst (FC69C): created when first needed */
@@ -235,6 +274,7 @@ public:
 	// CRender +24 in surface pixels, 0 at 800x600
 	int _wideOfs = 0;
 	int gameWidth() const { return _render._width; }
+	int gameHeight() const { return _render._height; }
 	void initRender(int width, int height);
 
 	/** CRender +156: declared first, so it is destroyed after everything that holds a texture */
@@ -340,40 +380,42 @@ public:
 
 	Common::ScopedPtr<MovTable> _movTable;
 
-	Common::ScopedPtr<FlyPack> _floaters;
+	Common::ScopedPtr<Fullpipe::FlyPack> _floaters;
 	// 2015 revision (CSingleton<CTaskManager>, CSingleton<CChapterManager>); null in older builds
-	Common::ScopedPtr<TaskManager> _taskManager;
+	Common::ScopedPtr<Fullpipe::TaskManager> _taskManager;
 	/** CSingleton<CTutorialManager>: the tutorials of tutorials.xml (Android) */
-	Common::ScopedPtr<TutorialManager> _tutorialManager;
+	Common::ScopedPtr<Fullpipe::TutorialManager> _tutorialManager;
 	/** CSingleton<CHintManager> (hints.xml), <CHelp> (help.xml), <CNoActionLogger> */
-	Common::ScopedPtr<HintManager> _hintManager;
-	Common::ScopedPtr<Help> _help;
-	Common::ScopedPtr<NoActionLogger> _noActionLogger;
+	Common::ScopedPtr<Fullpipe::HintManager> _hintManager;
+	Common::ScopedPtr<Fullpipe::Help> _help;
+	Common::ScopedPtr<Fullpipe::NoActionLogger> _noActionLogger;
 	/** CSingleton<CObjHelperManager> (objhelpers.xml), CSingleton<CObjHelperHint> (objhints.xml) */
-	Common::ScopedPtr<ObjHelperManager> _objHelperManager;
-	Common::ScopedPtr<ObjHelperHint> _objHelperHint;
+	Common::ScopedPtr<Fullpipe::ObjHelperManager> _objHelperManager;
+	Common::ScopedPtr<Fullpipe::ObjHelperHint> _objHelperHint;
 	/** CSingleton<CPreloadManager>: the loading and freeing of the textures of the scenes (Android) */
 	Common::ScopedPtr<PreloadManager> _preloadManager;
 	/** CSingleton<CExitManager>: the exits of the scenes (Android) */
-	Common::ScopedPtr<ExitManager> _exitManager;
-	Common::ScopedPtr<Tremble> _tremble;
+	Common::ScopedPtr<Fullpipe::ExitManager> _exitManager;
+	Common::ScopedPtr<Fullpipe::Tremble> _tremble;
 	/** CSingleton<CMap>: the state of the map of the game (Android) */
-	Common::ScopedPtr<Map> _map;
-	Common::ScopedPtr<ArcadeInterface> _arcadeInterface;
+	Common::ScopedPtr<Fullpipe::Map> _map;
+	Common::ScopedPtr<Fullpipe::ArcadeInterface> _arcadeInterface;
 	Common::ScopedPtr<DialogController> _dialogController;
 	Common::ScopedPtr<MoviePlayer> _moviePlayer;
 	Common::ScopedPtr<MessageQueueBuilder> _messageQueueBuilder;
 	Common::ScopedPtr<Debugger> _debugger;
-	Common::ScopedPtr<ChapterManager> _chapterManager;
-	/** CSingleton<CStateManager>: objstates.xml (201509 and later), null in older builds */
-	Common::ScopedPtr<StateManager> _stateManager;
+	Common::ScopedPtr<Fullpipe::ChapterManager> _chapterManager;
+	/** CSingleton<CStateManager>: objstates.xml (201501 and later), null in older builds */
+	Common::ScopedPtr<Fullpipe::StateManager> _stateManager;
 	/** CSingleton<CAchievementsManager>: the achievements and their banners (achievements.xml) */
-	Common::ScopedPtr<AchievementsManager> _achievementsManager;
+	Common::ScopedPtr<Fullpipe::AchievementsManager> _achievementsManager;
 	/** CSingleton<CCatalogManager>: the characters of catalog.xml (Android) */
-	Common::ScopedPtr<CatalogManager> _catalogManager;
+	Common::ScopedPtr<Fullpipe::CatalogManager> _catalogManager;
 	/** CGame +112, made when first asked for (Android) */
-	Common::ScopedPtr<Settings> _settings;
-	Settings &settings();
+	Common::ScopedPtr<Fullpipe::Settings> _settings;
+	/** What differs from game to game (the scene switch, saving) */
+	Common::ScopedPtr<GameModule> _game;
+	Fullpipe::Settings &settings();
 	/** The files of the Saves folder (PP_App), in memory (D120) */
 	SaveFiles _saveFiles;
 	SaveFiles &saveFiles() { return _saveFiles; }
@@ -387,6 +429,8 @@ public:
 	Common::Array<Common::Point> _arcadeKeys;
 
 	void deleteModalObject();
+	void dismissOverlaysForLoad();
+	void endTutorialsAfterLoad();
 
 	void initMap();
 	void updateMap(WinPreloadItem *pre);
@@ -399,6 +443,10 @@ public:
 
 	void freeGameLoader();
 	void cleanup();
+	/** CGame::OnHide (FC16C): the scenes of the stack are hidden and the stack is emptied */
+	void onHide();
+	/** CGame::Destroy (FD124): the exit of the 2015 game */
+	void destroyGame();
 
 	bool _gameContinue;
 	bool _needRestart;
@@ -425,11 +473,11 @@ public:
 	/** CGame +116: the Android inventory (scene 0 made by inventory.xml), 0 if create_inv is off */
 	Inventory *_inventory = nullptr;
 	/** CGame +120: the wait screen (sc_waitscreen.xml, scene 1), made by CreateContent; owned */
-	Common::ScopedPtr<WaitScreen> _waitScreen;
+	Common::ScopedPtr<Fullpipe::WaitScreen> _waitScreen;
 	bool _gameRunning = false; // CGame +100 (set by Run FC19E, cleared by Destroy FD124)
 	bool _renderLock = false; // CGame +101 (CGame::Update FE5C4 and the wait and splash renders)
 	/** CGame +124: the splash scene (CGame::CreateSplashScreen) while the game starts, 0 afterwards */
-	Common::ScopedPtr<SplashScreen> _splashScreen;
+	Common::ScopedPtr<Fullpipe::SplashScreen> _splashScreen;
 	/** CGame::IncrementLoadingPercent (FC288): MSG_INC_LOAD_PERCENT to the splash, if any */
 	void incrementLoadingPercent(int count);
 	/** The settings and the start of the XML project (CSplashScreenController::StartGame) */
@@ -451,6 +499,8 @@ public:
 	int (*_updateCursorCallback)();
 
 	void drawAlphaRectangle(int x1, int y1, int x2, int y2, int alpha);
+	/** copyRectToScreen of the virtual screen, converted to the host format (popovich: 32 bit) */
+	void presentRect(int x, int y, int width, int height);
 	void sceneFade(Scene *sc, bool direction);
 
 	int _cursorId;
@@ -476,6 +526,8 @@ public:
 	void updateSceneLogic(uint32 elapsed);
 	bool doSetScene(const Entrance &entrance);
 	Scene *findScene(int sceneId);
+	/** findSceneEnsureLoaded (446900): findScene, then the loader loads the scene (200408) */
+	Scene *findSceneEnsureLoaded(int sceneId);
 	/** The scene if it is loaded already (findScene loads it otherwise); the inventory is scene 0 */
 	Scene *findLoadedScene(int sceneId);
 
@@ -525,7 +577,9 @@ public:
 	int getSceneEntrance(int scene);
 	int getSceneFromTag(int tag);
 
-	NGIArchive *_currArchive;
+	Common::Archive *_currArchive;
+	/** The id of the animation whose movement is being loaded (dword_45D578 of the 1997 builds) */
+	uint16 _loadOwnerId;
 
 	void openMap();
 	void openHelp();
@@ -546,7 +600,7 @@ public:
 
 	void getAllInventory();
 
-	Common::ScopedPtr<class Lift> _liftManager;
+	Common::ScopedPtr<Fullpipe::Lift> _liftManager;
 	AniObject *_lastLiftButton;
 	MessageQueue *_liftEnterMQ;
 	MessageQueue *_liftExitMQ;
@@ -558,10 +612,9 @@ public:
 	int lift_getButtonIdH(int objid);
 	int lift_getButtonIdN(int objid);
 	void lift_setButton(const char *name, int state);
-	void lift_resetButtons();
 	/** Android: opens the panel with the buttons of the lift of the scene (CLift::SwitchToBigView) */
 	/** CSingleton<CLift>::GetInst (Android; the Windows game has the lift_ functions) */
-	class Lift &lift();
+	Fullpipe::Lift &lift();
 	void lift_init(Scene *sc, int qu1, int qu2);
 	void lift_setButtonStatics(Scene *sc, int buttonId);
 	void lift_exitSeq(Command *ex);
@@ -586,6 +639,7 @@ public:
 	GameObjHMap _gameObjH;
 
 	Common::SharedPtr<TextContainer> _textContainer;
+	Common::StringMap _retranslation;
 	Common::HashMap<Common::String, Common::SharedPtr<BitmapFont> > _fonts;
 	Common::Array<BitmapFont *> _fontList; // CFontController: the order of GetFont
 
@@ -598,7 +652,7 @@ public:
 	Common::Error saveGameState(int slot, const Common::String &description, bool isAutosave = false) override;
 	Common::String getSaveStateName(int slot) const override;
 
-	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override { return !usesXMLProject() || _gameVersion >= 201509; }
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
 
 	// the extension block of a savegame of an XML project (fullpipe/mobile/savesections.cpp)
@@ -625,7 +679,10 @@ public:
 };
 
 extern NGIEngine *g_ngi;
-extern Vars *g_vars;
+
+/** The cursor callback of the scenes without their own: the common cursor of the engine */
+int defaultUpdateCursor();
+extern Fullpipe::Vars *g_vars;
 
 } // End of namespace NGI
 
